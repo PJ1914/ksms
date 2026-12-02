@@ -142,6 +142,12 @@ export default function MoreScreen() {
           show: can('category.manage'),
         },
         {
+          title: 'Fix buying prices',
+          art: icons.stockAdjust,
+          href: '/fix-costs',
+          show: can('stock.adjust') && can('report.inventory'),
+        },
+        {
           title: 'Alerts',
           art: icons.notification,
           href: '/notifications',

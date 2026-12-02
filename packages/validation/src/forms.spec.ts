@@ -127,7 +127,15 @@ describe('stock forms', () => {
       path: '/inventory/opening-stock',
       body: { productId: 'p1', unitId: 'kg', quantity: '100', unitCost: '50' },
     });
-    expect(validateStockForm({ ...opening, unitCost: '' })).toMatch(/cost/i);
+    expect(validateStockForm({ ...opening, unitCost: '' })).toMatch(/buying price/i);
+    expect(validateStockForm({ ...opening, unitCost: '60', sellingPrice: '55' })).toMatch(
+      /can't be more/,
+    );
+    // new stock arriving must carry its price; found stock may leave it empty
+    const delivery = { ...add, reason: 'RECEIVED', unitCost: '' };
+    expect(validateStockForm(delivery)).toMatch(/buying price/i);
+    expect(validateStockForm({ ...delivery, unitCost: '38', sellingPrice: '42' })).toBeNull();
+    expect(validateStockForm({ ...add, unitCost: '' })).toBeNull();
   });
 
   it('refuses a bad quantity or a missing reason', () => {

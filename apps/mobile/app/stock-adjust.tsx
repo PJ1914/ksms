@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
@@ -17,6 +18,7 @@ import { colors } from '@/theme/colors';
 import { useLoad } from '@/hooks/useLoad';
 import { useSubmit } from '@/hooks/useSubmit';
 import { formatDate, trimZeros } from '@/utils/format';
+import { buyingFeedback } from '@/utils/buying';
 
 type Mode = 'OPENING' | 'ADD' | 'REMOVE';
 const TITLES: Record<Mode, string> = {
@@ -44,8 +46,9 @@ export default function StockAdjustScreen() {
   const [unitId, setUnitId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState('');
   const [unitCost, setUnitCost] = useState('');
+  const [costTouched, setCostTouched] = useState(false);
   const [reason, setReason] = useState<string>(
-    mode === 'REMOVE' ? 'DAMAGE' : mode === 'ADD' ? 'FOUND' : '',
+    mode === 'REMOVE' ? 'DAMAGE' : mode === 'ADD' ? 'RECEIVED' : '',
   );
   const [notes, setNotes] = useState('');
   const [batchId, setBatchId] = useState('');
@@ -60,13 +63,39 @@ export default function StockAdjustScreen() {
   const tracked = product.trackBatch || product.trackExpiry;
   const chosenUnit = unitId ?? product.baseUnit.id;
   const unit = product.conversions.find((c) => c.unitId === chosenUnit);
+  const factor = new Decimal(unit?.factorToBase ?? '1');
+  // a delivery or opening stock needs the real buying price; corrections may use the average
+  const needsCost = mode === 'OPENING' || (mode === 'ADD' && reason === 'RECEIVED');
+  // last buying price, so the user only confirms it (in the chosen unit, to the paisa)
+  const lastBase = stock.lastBuyingCost ?? null;
+  const suggested =
+    lastBase && new Decimal(lastBase).gt(0)
+      ? new Decimal(lastBase).mul(factor).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2)
+      : '';
+  const costText = costTouched ? unitCost : needsCost ? suggested : '';
+  // selling price of one chosen unit: its own price, or the base price times the unit size
+  const ownPrice = product.prices.find(
+    (p) => p.isActive && p.unitId === chosenUnit && new Decimal(p.quantity).eq(1),
+  );
+  const basePrice = product.prices.find(
+    (p) => p.isActive && p.unitId === product.baseUnit.id && new Decimal(p.quantity).eq(1),
+  );
+  const sellingPrice = ownPrice
+    ? ownPrice.price
+    : basePrice
+      ? new Decimal(basePrice.price)
+          .mul(factor)
+          .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+          .toFixed(2)
+      : null;
+  const feedback = buyingFeedback(costText, sellingPrice, `each ${unit?.unitCode ?? 'unit'}`);
 
   const form: StockForm = {
     mode,
     productId: product.id,
     unitId: chosenUnit,
     quantity,
-    unitCost,
+    unitCost: costText,
     reason,
     notes,
     // only one batch to take from: use it without asking
@@ -75,6 +104,7 @@ export default function StockAdjustScreen() {
     expiryDate,
     tracked,
     supplierId,
+    sellingPrice,
   };
 
   async function save() {
@@ -119,21 +149,6 @@ export default function StockAdjustScreen() {
         }
       />
 
-      {mode !== 'REMOVE' ? (
-        <Field
-          label={
-            mode === 'OPENING'
-              ? `Cost of one ${unit?.unitCode ?? 'unit'} (₹)`
-              : `Cost of one ${unit?.unitCode ?? 'unit'} (₹, optional)`
-          }
-          value={unitCost}
-          onChangeText={setUnitCost}
-          keyboardType="decimal-pad"
-          placeholder="e.g. 40.50"
-          hint={mode === 'ADD' ? 'Leave empty to use the current average cost.' : undefined}
-        />
-      ) : null}
-
       {mode === 'ADD' ? (
         <Choice
           label="Reason"
@@ -142,6 +157,27 @@ export default function StockAdjustScreen() {
           onChange={setReason}
         />
       ) : null}
+      {mode !== 'REMOVE' ? (
+        <Field
+          label={`Buying price of one ${unit?.unitCode ?? 'unit'} (₹${needsCost ? '' : ', optional'})`}
+          value={costText}
+          onChangeText={(v) => {
+            setCostTouched(true);
+            setUnitCost(v);
+          }}
+          keyboardType="decimal-pad"
+          placeholder="e.g. 40.50"
+          error={feedback.error}
+          hint={
+            !needsCost && !costText
+              ? 'Leave empty to use the current average cost.'
+              : costText && costText === suggested && !costTouched
+                ? `Last time you paid ₹${suggested}. Change it if the price changed. ${feedback.hint}`
+                : feedback.hint
+          }
+        />
+      ) : null}
+
       {mode === 'REMOVE' ? (
         <Choice
           label="Reason"

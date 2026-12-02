@@ -79,6 +79,8 @@ export class FinanceReportsService {
       FROM stock_movements m
       WHERE m.organization_id = ${organizationId}::uuid AND m.branch_id = ${branchId}::uuid
         AND m.type IN ('DAMAGE', 'EXPIRY', 'ADJUSTMENT_OUT', 'ADJUSTMENT_IN')
+        -- new stock entered by hand is buying, not stock found: it never adds to profit
+        AND NOT EXISTS (SELECT 1 FROM stock_adjustments a WHERE a.movement_id = m.id AND a.reason = 'RECEIVED')
         AND m.occurred_at >= ${ts(r.fromTs)} AND m.occurred_at < ${ts(r.toTs)}`;
     return rows[0]?.lost ?? '0';
   }

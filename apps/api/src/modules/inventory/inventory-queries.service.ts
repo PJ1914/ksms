@@ -67,6 +67,8 @@ export class InventoryQueriesService {
       );
     }
     if (q.inStock === 'true') conditions.push(Prisma.sql`COALESCE(b.quantity_on_hand, 0) > 0`);
+    if (q.costMissing === 'true' && includeCost)
+      conditions.push(Prisma.sql`COALESCE(b.average_cost, 0) = 0`);
     const where = Prisma.join(conditions, ' AND ');
     const from = Prisma.sql`
       FROM products p
@@ -88,12 +90,16 @@ export class InventoryQueriesService {
           on_hand: string;
           reserved: string;
           average: string;
+          selling: string | null;
         }[]
       >`
         SELECT p.id, p.sku, p.name, p.type::text AS type, p.status::text AS status, u.code AS base_unit,
                p.min_stock_level::text AS min_stock, p.track_batch, p.track_expiry,
                COALESCE(b.quantity_on_hand, 0)::text AS on_hand, COALESCE(b.reserved_qty, 0)::text AS reserved,
-               COALESCE(b.average_cost, 0)::text AS average
+               COALESCE(b.average_cost, 0)::text AS average,
+               (SELECT pp.price::text FROM product_unit_prices pp
+                 WHERE pp.product_id = p.id AND pp.unit_id = p.base_unit_id AND pp.quantity = 1 AND pp.is_active
+                 LIMIT 1) AS selling
         ${from}
         WHERE ${where}
         ORDER BY p.name ASC, p.id ASC
@@ -121,6 +127,8 @@ export class InventoryQueriesService {
         isLowStock: minStock.gt(0) && onHand.lte(minStock),
         trackBatch: r.track_batch,
         trackExpiry: r.track_expiry,
+        /** Selling price of one base unit (null when none is set). */
+        sellingPrice: r.selling === null ? null : d(r.selling).toFixed(2),
         ...(includeCost
           ? {
               averageCost: d(r.average).toFixed(4),
@@ -148,7 +156,7 @@ export class InventoryQueriesService {
       },
     });
     if (!product) throw new AppException('NOT_FOUND', 'Product not found', 404);
-    const [balance, batches, movements] = await Promise.all([
+    const [balance, batches, movements, lastIn, lastFix] = await Promise.all([
       this.prisma.inventoryBalance.findUnique({
         where: { branchId_productId: { branchId, productId } },
       }),
@@ -162,7 +170,31 @@ export class InventoryQueriesService {
         take: 20,
         include: { batch: { select: { batchNumber: true } } },
       }),
+      // the latest buying price: a stock-in with a real cost, or a hand correction, whichever is newer
+      this.prisma.stockMovement.findFirst({
+        where: {
+          organizationId: t.organizationId,
+          branchId,
+          productId,
+          type: { in: ['OPENING', 'PURCHASE_RECEIPT', 'ADJUSTMENT_IN'] },
+          quantity: { gt: 0 },
+          unitCost: { gt: 0 },
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        select: { unitCost: true, occurredAt: true },
+      }),
+      this.prisma.stockCostCorrection.findFirst({
+        where: { organizationId: t.organizationId, branchId, productId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { newAverageCost: true, createdAt: true },
+      }),
     ]);
+    const lastBuyingCost =
+      lastFix && (!lastIn || lastFix.createdAt >= lastIn.occurredAt)
+        ? d(lastFix.newAverageCost)
+        : lastIn
+          ? d(lastIn.unitCost)
+          : null;
     const today = todayInIndia();
     const soon = addDays(today, EXPIRING_SOON_DAYS);
     const onHand = balance ? d(balance.quantityOnHand) : new Decimal(0);
@@ -177,7 +209,12 @@ export class InventoryQueriesService {
       minStockLevel: d(product.minStockLevel).toFixed(3),
       isLowStock: d(product.minStockLevel).gt(0) && onHand.lte(d(product.minStockLevel)),
       ...(includeCost
-        ? { averageCost: average.toFixed(4), stockValue: stockValue(onHand, average).toFixed(2) }
+        ? {
+            averageCost: average.toFixed(4),
+            stockValue: stockValue(onHand, average).toFixed(2),
+            /** Buying price of one base unit last time stock came in (or was corrected); null if never. */
+            lastBuyingCost: lastBuyingCost ? lastBuyingCost.toFixed(4) : null,
+          }
         : {}),
       batches: batches.map((b) => {
         const expiry = b.expiryDate ? b.expiryDate.toISOString().slice(0, 10) : null;

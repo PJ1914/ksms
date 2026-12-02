@@ -1,4 +1,5 @@
 import Decimal from 'decimal.js';
+import { buyingPriceProblem } from './buying-price';
 import { moneyString, quantityString } from './decimal';
 
 /** The three ways a kirana product is sold in this simple form. */
@@ -65,9 +66,10 @@ export function validateProductForm(input: ProductFormInput): string | null {
       return 'Opening stock must be more than zero (up to 3 decimals), or leave it empty.';
     }
   }
-  const cost = (input.openingCost ?? '').trim();
-  if (cost !== '' && !moneyString.safeParse(cost).success) {
-    return 'Cost price must be in rupees, like 40 or 40.50, or leave it empty.';
+  // stock on the shelf needs its buying price, or every sale of it would look like pure profit
+  if (qty !== '') {
+    const problem = buyingPriceProblem(input.openingCost ?? '', price);
+    if (problem) return problem;
   }
   return null;
 }
@@ -89,7 +91,7 @@ export function buildOpeningStockPayload(
     productId,
     unitId,
     quantity: qty,
-    unitCost: cost || '0',
+    unitCost: cost,
     ...(supplierId ? { supplierId } : {}),
   };
 }

@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js';
 import { randomUUID } from 'node:crypto';
 import {
   IntegrationApp,
@@ -122,7 +123,11 @@ suite('Phase 10 audit: GST billing (real database)', () => {
         productId: p.id,
         unitId: s.pcs,
         quantity: stock,
-        unitCost: '50',
+        // cost 50, or the price itself when it sells for less (a buying price is never above it)
+        unitCost: Decimal.min(
+          50,
+          (over as { prices?: { price: string }[] }).prices?.[0]?.price ?? '118',
+        ).toFixed(2),
       }).expect(201);
     return p;
   }

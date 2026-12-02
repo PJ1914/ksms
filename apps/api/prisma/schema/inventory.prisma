@@ -30,6 +30,7 @@ enum AdjustmentReason {
   LOSS
   FOUND
   OTHER
+  RECEIVED // new stock arrived (a delivery entered by hand): buying, never profit
 }
 
 enum TransferStatus {
@@ -138,6 +139,23 @@ model StockSupplierNote {
 
   @@index([organizationId, supplierId, createdAt])
   @@map("stock_supplier_notes")
+}
+
+/// A hand correction of a product's average buying cost (for stock entered without the right price).
+/// Append-only history; the balance row holds the current average.
+model StockCostCorrection {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  oldAverageCost Decimal  @map("old_average_cost") @db.Decimal(14, 4) // per base unit
+  newAverageCost Decimal  @map("new_average_cost") @db.Decimal(14, 4) // per base unit
+  quantityOnHand Decimal  @map("quantity_on_hand") @db.Decimal(14, 3) // stock the new cost applies to
+  createdById    String   @map("created_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([organizationId, branchId, productId, createdAt])
+  @@map("stock_cost_corrections")
 }
 
 model StockTransfer {

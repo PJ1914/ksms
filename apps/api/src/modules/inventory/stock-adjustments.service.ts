@@ -11,7 +11,7 @@ import { AuditService } from '../audit/audit.service';
 import { toBaseQuantity } from '../catalog/domain/units';
 import { ProductsService } from '../catalog/products.service';
 import { COST_SCALE } from './domain/stock';
-import type { OpeningStockDto, StockAdjustmentDto } from './inventory.dto';
+import type { CostCorrectionDto, OpeningStockDto, StockAdjustmentDto } from './inventory.dto';
 import { InventoryService, type StockContext } from './inventory.service';
 
 type Tx = Prisma.TransactionClient;
@@ -21,7 +21,7 @@ interface Meta {
 }
 
 const MUST_REMOVE = new Set(['DAMAGE', 'EXPIRY', 'LOSS']);
-const MUST_ADD = new Set(['FOUND']);
+const MUST_ADD = new Set(['FOUND', 'RECEIVED']);
 
 /**
  * User-initiated stock changes: opening stock and adjustments (damage, expiry, loss, found, count corrections).
@@ -71,6 +71,7 @@ export class StockAdjustmentsService {
           );
         }
 
+        await this.assertBuyingCost(tx, t, product, baseCost, true);
         await this.assertSupplier(tx, t, dto.supplierId);
         const referenceId = randomUUID();
         const result = await this.inventory.receive(tx, ctx, {
@@ -127,6 +128,11 @@ export class StockAdjustmentsService {
         'FOUND must add stock (use a positive quantity)',
       );
 
+    if (dto.reason === 'RECEIVED' && !(dto.unitCost && new Decimal(dto.unitCost).gt(0)))
+      throw new DomainError(
+        'UNIT_COST_REQUIRED',
+        'Enter the buying price of the new stock (more than ₹0)',
+      );
     if (dto.supplierId && signed.lt(0))
       throw new DomainError(
         'SUPPLIER_NOT_ALLOWED',
@@ -161,6 +167,8 @@ export class StockAdjustmentsService {
           signed.abs(),
           dto.unitCost,
         );
+        if (signed.gt(0) && dto.unitCost !== undefined)
+          await this.assertBuyingCost(tx, t, product, baseCost, dto.reason === 'RECEIVED');
         const adjustmentId = randomUUID();
         const reference = { type: 'ADJUSTMENT', id: adjustmentId };
         const tracked = product.trackBatch || product.trackExpiry;
@@ -253,6 +261,110 @@ export class StockAdjustmentsService {
         return view;
       },
     );
+  }
+
+  /** Correct the average buying cost of the stock on hand (for stock entered at ₹0 or a wrong price). */
+  async correctCost(t: TenantContext, key: string, dto: CostCorrectionDto, meta: Meta) {
+    const ctx = this.ctx(t);
+    return this.idempotency.execute(
+      { organizationId: t.organizationId, userId: t.userId },
+      key,
+      'POST /inventory/cost-corrections',
+      { branchId: ctx.branchId, ...dto },
+      async (tx) => {
+        const rules = await this.catalog.stockRules(tx, t.organizationId, dto.productId);
+        const { baseCost, product } = await this.convert(
+          tx,
+          t,
+          dto.productId,
+          dto.unitId ?? rules.baseUnitId,
+          new Decimal(1),
+          dto.unitCost,
+        );
+        await this.assertBuyingCost(tx, t, product, baseCost, true);
+        const { before, onHand } = await this.inventory.correctAverageCost(
+          tx,
+          ctx,
+          product.id,
+          baseCost,
+        );
+        const correction = await tx.stockCostCorrection.create({
+          data: {
+            organizationId: t.organizationId,
+            branchId: ctx.branchId,
+            productId: product.id,
+            oldAverageCost: before.toFixed(4),
+            newAverageCost: baseCost.toFixed(4),
+            quantityOnHand: onHand.toFixed(3),
+            createdById: t.userId,
+          },
+          select: { id: true },
+        });
+        const view = {
+          id: correction.id,
+          productId: product.id,
+          baseUnitCode: product.baseUnitCode,
+          oldAverageCost: before.toFixed(4),
+          averageCost: baseCost.toFixed(4),
+          quantityOnHand: onHand.toFixed(3),
+        };
+        await this.audit.record(tx, {
+          organizationId: t.organizationId,
+          branchId: ctx.branchId,
+          actorId: t.userId,
+          action: 'stock.cost_correction',
+          entityType: 'product',
+          entityId: product.id,
+          before: { averageCost: before.toFixed(4) } as Prisma.InputJsonValue,
+          after: view as unknown as Prisma.InputJsonValue,
+          ...meta,
+        });
+        return view;
+      },
+    );
+  }
+
+  /**
+   * A buying price must not be above what the product sells for (compared per base unit against the cheapest
+   * active selling price, so a bag's cost is compared with the bag's price). `positive` also refuses ₹0.
+   */
+  private async assertBuyingCost(
+    tx: Tx,
+    t: TenantContext,
+    product: {
+      id: string;
+      conversions: Map<string, { factorToBase: Decimal; unitCode: string }>;
+      baseUnitCode: string;
+    },
+    baseCost: Decimal,
+    positive: boolean,
+  ) {
+    if (positive && baseCost.lte(0))
+      throw new DomainError('UNIT_COST_REQUIRED', 'Enter the buying price (more than ₹0)');
+    const prices = await tx.productUnitPrice.findMany({
+      where: { organizationId: t.organizationId, productId: product.id, isActive: true },
+      select: { unitId: true, quantity: true, price: true },
+    });
+    let cheapest: Decimal | null = null;
+    for (const p of prices) {
+      const factor = product.conversions.get(p.unitId)?.factorToBase;
+      const per = new Decimal(p.quantity.toString()).mul(factor ?? 0);
+      if (per.lte(0)) continue;
+      const perBase = new Decimal(p.price.toString()).div(per);
+      cheapest = cheapest === null ? perBase : Decimal.min(cheapest, perBase);
+    }
+    if (
+      cheapest !== null &&
+      baseCost.gt(cheapest.toDecimalPlaces(COST_SCALE, Decimal.ROUND_HALF_UP))
+    )
+      throw new DomainError(
+        'COST_ABOVE_PRICE',
+        `The buying price is more than the selling price (₹${cheapest.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toFixed(2)} per ${product.baseUnitCode})`,
+        {
+          sellingPricePerBaseUnit: cheapest.toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toFixed(4),
+          baseUnitCode: product.baseUnitCode,
+        },
+      );
   }
 
   /** The supplier must be one of this shop's own, switched on. */

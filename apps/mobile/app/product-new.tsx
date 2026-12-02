@@ -19,6 +19,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { icons } from '@/theme/art';
 import { colors } from '@/theme/colors';
+import { buyingFeedback } from '@/utils/buying';
 import { friendlyError } from '@/utils/errors';
 import {
   SELL_BY,
@@ -214,8 +215,21 @@ export default function NewProductScreen() {
             placeholder="Leave empty for 0"
           />
         ) : null}
-        {canAdjustStock && openingQuantity.trim() !== '' ? (
-          <SupplierPicker value={supplierId} onChange={setSupplierId} />
+        {canAdjustStock ? (
+          <>
+            <Field
+              label={`Buying price per ${unitLabel} (₹, what you paid)${openingQuantity.trim() === '' ? ', needed with stock' : ''}`}
+              value={openingCost}
+              onChangeText={setOpeningCost}
+              keyboardType="decimal-pad"
+              placeholder="e.g. 8.50"
+              error={buyingFeedback(openingCost, price, unitLabel).error}
+              hint={buyingFeedback(openingCost, price, unitLabel).hint}
+            />
+            {openingQuantity.trim() !== '' ? (
+              <SupplierPicker value={supplierId} onChange={setSupplierId} />
+            ) : null}
+          </>
         ) : null}
 
         <Pressable
@@ -225,7 +239,7 @@ export default function NewProductScreen() {
           style={styles.moreToggle}
         >
           <Text style={styles.moreText}>
-            {more ? 'Hide more details' : 'More details: MRP, cost, GST, HSN'}
+            {more ? 'Hide more details' : 'More details: MRP, GST, HSN'}
           </Text>
           <Ionicons name={more ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
         </Pressable>
@@ -239,16 +253,6 @@ export default function NewProductScreen() {
               keyboardType="decimal-pad"
               placeholder="Printed MRP on pack"
             />
-            {canAdjustStock && openingQuantity.trim() !== '' ? (
-              <Field
-                label={`Cost price per ${unitLabel} (₹)`}
-                value={openingCost}
-                onChangeText={setOpeningCost}
-                keyboardType="decimal-pad"
-                placeholder="0"
-                hint="Used for profit. Leave empty if unknown."
-              />
-            ) : null}
             <Choice
               label="GST rate (when shop GST is on)"
               options={GST_RATES}

@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js';
 import { randomUUID } from 'node:crypto';
 import { todayInIndia } from '../../src/common/utils/dates';
 import {
@@ -144,7 +145,8 @@ suite('Sales and POS (real database)', () => {
       prices: [{ unitId: U.PCS, price }],
       ...extra,
     });
-    if (stock !== '0') await opening(p.id, U.PCS, stock, '20');
+    // cost 20, or the price itself when it sells for less: a buying price is never above the selling price
+    if (stock !== '0') await opening(p.id, U.PCS, stock, Decimal.min(20, price).toFixed(2));
     return p;
   };
   const opening = (

@@ -27,6 +27,7 @@ import {
   MovementsQuery,
   OpeningStockDto,
   StockAdjustmentDto,
+  CostCorrectionDto,
 } from './inventory.dto';
 import { InventoryQueriesService } from './inventory-queries.service';
 import { StockAdjustmentsService } from './stock-adjustments.service';
@@ -144,6 +145,26 @@ export class InventoryController {
   ) {
     const key = this.idempotency.requireKey(rawKey);
     const { result, replayed } = await this.adjustments.adjust(t, key, dto, meta(req));
+    if (replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result;
+  }
+
+  @Post('cost-corrections')
+  @RequirePermission('stock.adjust')
+  @ApiHeader(IDEMPOTENCY_DOC)
+  @ApiOperation({
+    summary:
+      'Correct the average buying cost of the stock on hand (stock entered at ₹0 or a wrong price); quantity is unchanged',
+  })
+  async correctCost(
+    @Tenant() t: TenantContext,
+    @Headers(IDEMPOTENCY_HEADER) rawKey: string | undefined,
+    @Body() dto: CostCorrectionDto,
+    @Req() req: AppRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const key = this.idempotency.requireKey(rawKey);
+    const { result, replayed } = await this.adjustments.correctCost(t, key, dto, meta(req));
     if (replayed) res.setHeader('Idempotent-Replayed', 'true');
     return result;
   }

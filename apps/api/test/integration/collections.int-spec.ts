@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js';
 import { randomUUID } from 'node:crypto';
 import {
   IntegrationApp,
@@ -100,7 +101,8 @@ suite('Khata and collections (real database)', () => {
           productId,
           unitId: unit.id,
           quantity: '10',
-          unitCost: '10.00',
+          // a buying price is never above the selling price
+          unitCost: Decimal.min(10, debt).toFixed(2),
         },
         randomUUID(),
       )

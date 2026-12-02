@@ -1011,6 +1011,172 @@ suite('Inventory engine (real database)', () => {
     });
   });
 
+  // ---------- H3. buying price rules, new stock arriving and cost corrections ----------
+  describe('buying price', () => {
+    // Curd sells at 10 a piece, 120 a crate of 12
+    const curd = async (name: string) =>
+      (
+        await api(shop.token)
+          .post(
+            '/products',
+            {
+              name,
+              type: 'COUNT',
+              baseUnitId: U.PCS,
+              conversions: [{ unitId: U.BOX, factorToBase: '12', isSaleUnit: true }],
+              prices: [
+                { unitId: U.PCS, quantity: '1', price: '10.00' },
+                { unitId: U.BOX, quantity: '1', price: '110.00' },
+              ],
+            },
+            null,
+          )
+          .expect((r) => {
+            if (r.status !== 201) throw new Error(JSON.stringify(r.body));
+          })
+      ).body.data as { id: string };
+
+    it('opening stock needs a buying price above zero and not above the selling price', async () => {
+      const p = await curd('Rule Curd');
+      const zero = await A.post('/inventory/opening-stock', {
+        productId: p.id,
+        unitId: U.PCS,
+        quantity: '5',
+        unitCost: '0',
+      });
+      expect(zero.status).toBe(422);
+      expect(zero.body.error.code).toBe('UNIT_COST_REQUIRED');
+      const high = await A.post('/inventory/opening-stock', {
+        productId: p.id,
+        unitId: U.PCS,
+        quantity: '5',
+        unitCost: '10.50',
+      });
+      expect(high.status).toBe(422);
+      expect(high.body.error.code).toBe('COST_ABOVE_PRICE');
+      // a crate costs 110 at most (its own price, 9.1667 a piece), so 112 for a crate is refused too
+      const crate = await A.post('/inventory/opening-stock', {
+        productId: p.id,
+        unitId: U.BOX,
+        quantity: '1',
+        unitCost: '112',
+      });
+      expect(crate.body.error.code).toBe('COST_ABOVE_PRICE');
+      await A.post('/inventory/opening-stock', {
+        productId: p.id,
+        unitId: U.PCS,
+        quantity: '5',
+        unitCost: '8',
+      }).expect(201);
+    });
+
+    it('new stock arriving needs a price, updates the average, shows as the last buying price and never adds to profit', async () => {
+      const p = await curd('Delivery Curd');
+      await A.post('/inventory/opening-stock', {
+        productId: p.id,
+        unitId: U.PCS,
+        quantity: '6',
+        unitCost: '8',
+      }).expect(201);
+      const noCost = await A.post('/inventory/adjustments', {
+        productId: p.id,
+        unitId: U.PCS,
+        quantity: '12',
+        reason: 'RECEIVED',
+      });
+      expect(noCost.body.error.code).toBe('UNIT_COST_REQUIRED');
+      const today = todayInIndia();
+      const before = (await A.get(`/reports/finance/profit?from=${today}&to=${today}`).expect(200))
+        .body.data;
+      const res = await A.post('/inventory/adjustments', {
+        productId: p.id,
+        unitId: U.PCS,
+        quantity: '12',
+        reason: 'RECEIVED',
+        unitCost: '8.60',
+      }).expect(201);
+      expect(res.body.data.averageCost).toBe('8.4000'); // (6x8 + 12x8.60) / 18
+      const after = (await A.get(`/reports/finance/profit?from=${today}&to=${today}`).expect(200))
+        .body.data;
+      expect(after.stockWrittenOff).toBe(before.stockWrittenOff);
+      expect(after.netProfit).toBe(before.netProfit);
+      const s = await balanceOf(shop, p.id);
+      expect(s.lastBuyingCost).toBe('8.6000');
+    });
+
+    it('corrects the cost of stock entered at a wrong price, keeping quantity, logged and idempotent', async () => {
+      const p = await curd('Fix Curd');
+      await A.post('/inventory/opening-stock', {
+        productId: p.id,
+        unitId: U.PCS,
+        quantity: '7',
+        unitCost: '1',
+      }).expect(201);
+      const key = randomUUID();
+      const fix = await A.post(
+        '/inventory/cost-corrections',
+        { productId: p.id, unitId: U.PCS, unitCost: '8.50' },
+        key,
+      ).expect(201);
+      expect(fix.body.data).toMatchObject({
+        oldAverageCost: '1.0000',
+        averageCost: '8.5000',
+        quantityOnHand: '7.000',
+      });
+      // a retry with the same key does not apply it twice
+      await A.post(
+        '/inventory/cost-corrections',
+        { productId: p.id, unitId: U.PCS, unitCost: '8.50' },
+        key,
+      ).expect(201);
+      expect(await ctx.prisma.stockCostCorrection.count({ where: { productId: p.id } })).toBe(1);
+      const s = await balanceOf(shop, p.id);
+      expect(s).toMatchObject({
+        quantityOnHand: '7.000',
+        averageCost: '8.5000',
+        lastBuyingCost: '8.5000',
+      });
+      // a crate price of 96 is 8 a piece
+      await A.post('/inventory/cost-corrections', {
+        productId: p.id,
+        unitId: U.BOX,
+        unitCost: '96',
+      }).expect(201);
+      expect((await balanceOf(shop, p.id)).averageCost).toBe('8.0000');
+      const high = await A.post('/inventory/cost-corrections', {
+        productId: p.id,
+        unitId: U.PCS,
+        unitCost: '11',
+      });
+      expect(high.body.error.code).toBe('COST_ABOVE_PRICE');
+      const zero = await A.post('/inventory/cost-corrections', {
+        productId: p.id,
+        unitId: U.PCS,
+        unitCost: '0',
+      });
+      expect(zero.body.error.code).toBe('UNIT_COST_REQUIRED');
+      // the history row cannot be edited
+      await expect(
+        ctx.prisma
+          .$executeRaw`UPDATE stock_cost_corrections SET new_average_cost = 1 WHERE product_id = ${p.id}::uuid`,
+      ).rejects.toThrow(/append-only/);
+      // the missing-cost list no longer shows it
+      const missing = (await A.get('/inventory/balances?costMissing=true&pageSize=100').expect(200))
+        .body.data as { productId: string; sellingPrice: string | null }[];
+      expect(missing.find((m) => m.productId === p.id)).toBeUndefined();
+      const all = (await A.get(`/inventory/balances?q=Fix%20Curd`).expect(200)).body.data;
+      expect(all[0].sellingPrice).toBe('10.00');
+    });
+
+    it("another shop's product cannot have its cost corrected", async () => {
+      const p = await curd('Private Curd');
+      const other = await newShop();
+      await api(other.token, other.branchId)
+        .post('/inventory/cost-corrections', { productId: p.id, unitId: U.PCS, unitCost: '5' })
+        .expect(404);
+    });
+  });
+
   // ---------- I. history is permanent ----------
   describe('audit and immutability', () => {
     it('stock movements cannot be edited or deleted, and adjustments are audited', async () => {

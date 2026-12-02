@@ -1,3 +1,4 @@
+import { marginOf } from './buying-price';
 import { buildOpeningStockPayload, buildProductPayload, validateProductForm } from './product-form';
 
 const units = [
@@ -133,15 +134,14 @@ describe('buildProductPayload', () => {
     ).toMatch(/Barcode/i);
   });
 
-  it('validates and builds optional opening stock with optional cost (defaults to 0)', () => {
-    expect(
-      validateProductForm({
-        name: 'Parle-G',
-        sellBy: 'PCS',
-        price: '10',
-        openingQuantity: '24',
-      }),
-    ).toBeNull();
+  it('opening stock needs a buying price above 0 and not above the selling price', () => {
+    const form = { name: 'Parle-G', sellBy: 'PCS' as const, price: '10', openingQuantity: '24' };
+    expect(validateProductForm(form)).toMatch(/buying price/i); // no price given
+    expect(validateProductForm({ ...form, openingCost: '0' })).toMatch(/more than ₹0/);
+    expect(validateProductForm({ ...form, openingCost: '10.50' })).toMatch(/can't be more/);
+    expect(validateProductForm({ ...form, openingCost: '10' })).toBeNull(); // equal is allowed
+    expect(validateProductForm({ ...form, openingCost: '8.50' })).toBeNull();
+    expect(validateProductForm({ ...form, openingQuantity: '' })).toBeNull(); // no stock, no price needed
     expect(
       validateProductForm({
         name: 'Parle-G',
@@ -158,19 +158,11 @@ describe('buildProductPayload', () => {
         openingQuantity: '10',
         openingCost: 'bad',
       }),
-    ).toMatch(/Cost price/i);
+    ).toMatch(/buying price/i);
 
     expect(
       buildOpeningStockPayload('p-1', 'u-pcs', { openingQuantity: '', openingCost: '' }),
     ).toBeNull();
-    expect(
-      buildOpeningStockPayload('p-1', 'u-pcs', { openingQuantity: ' 24 ', openingCost: '' }),
-    ).toEqual({
-      productId: 'p-1',
-      unitId: 'u-pcs',
-      quantity: '24',
-      unitCost: '0',
-    });
     expect(
       buildOpeningStockPayload('p-1', 'u-pcs', { openingQuantity: '24', openingCost: '8.50' }),
     ).toEqual({
@@ -183,5 +175,13 @@ describe('buildProductPayload', () => {
 
   it('fails clearly if the server has no such unit', () => {
     expect(() => buildProductPayload({ name: 'Oil', sellBy: 'L', price: '1' }, [])).toThrow(/L/);
+  });
+});
+
+describe('margin', () => {
+  it('works out what the shop makes on one unit', () => {
+    expect(marginOf('8.50', '10')).toEqual({ amount: '1.50', percent: '15.0' });
+    expect(marginOf('10', '10')).toEqual({ amount: '0.00', percent: '0.0' });
+    expect(marginOf('', '10')).toBeNull();
   });
 });

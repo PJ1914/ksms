@@ -468,6 +468,16 @@ export class InventoryService {
       WHERE b.branch_id = ${ctx.branchId}::uuid AND b.product_id = v.product_id`;
   }
 
+  /**
+   * Sets a new average cost for the stock on hand (a hand correction of a wrong or missing buying price).
+   * Quantity does not change. Returns the cost before and the stock it applies to.
+   */
+  async correctAverageCost(tx: Tx, ctx: StockContext, productId: string, newAverage: Decimal) {
+    const balance = await this.lockBalance(tx, ctx, productId);
+    await this.writeBalance(tx, ctx, productId, balance.onHand, newAverage);
+    return { before: balance.average, onHand: balance.onHand };
+  }
+
   private async lockBalance(tx: Tx, ctx: StockContext, productId: string): Promise<LockedBalance> {
     await tx.$executeRaw`
       INSERT INTO inventory_balances (id, organization_id, branch_id, product_id, quantity_on_hand, reserved_qty, average_cost, updated_at)

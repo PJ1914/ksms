@@ -1,4 +1,5 @@
 import Decimal from 'decimal.js';
+import { buyingPriceProblem } from './buying-price';
 import { moneyString, quantityString } from './decimal';
 import { normalizeIndianPhone } from './phone';
 
@@ -92,6 +93,7 @@ export function buildSupplierPayload(f: SupplierForm) {
 // ---------------------------------------------------------------- stock
 
 export const ADD_REASONS = [
+  { key: 'RECEIVED', label: 'New stock arrived' },
   { key: 'FOUND', label: 'Found stock' },
   { key: 'COUNT_CORRECTION', label: 'Count correction' },
   { key: 'OTHER', label: 'Other' },
@@ -118,16 +120,20 @@ export interface StockForm {
   batchNumber: string;
   expiryDate: string;
   tracked: boolean;
+  /** Selling price of ONE of the chosen unit, to check the buying price is not above it. */
+  sellingPrice?: string | null;
   /** Optional: the supplier this stock came from (adding or opening stock only). */
   supplierId?: string;
 }
 
 export function validateStockForm(f: StockForm): string | null {
   if (!isQty(f.quantity)) return 'Enter how many (more than zero, up to 3 decimals).';
-  if (f.mode === 'OPENING' && !isMoney(f.unitCost))
-    return 'Enter what each unit cost you, in rupees.';
-  if (f.mode === 'ADD' && trim(f.unitCost) && !isMoney(f.unitCost))
-    return 'Enter the cost in rupees, like 40 or 40.50, or leave it empty.';
+  // new stock (opening or a delivery) must carry its real buying price; corrections may leave it empty
+  const needsCost = f.mode === 'OPENING' || (f.mode === 'ADD' && f.reason === 'RECEIVED');
+  if (needsCost || (f.mode === 'ADD' && trim(f.unitCost))) {
+    const problem = buyingPriceProblem(f.unitCost, f.sellingPrice);
+    if (problem) return problem;
+  }
   if (f.mode !== 'OPENING' && !f.reason) return 'Choose a reason.';
   if (f.tracked && f.mode === 'REMOVE' && !f.batchId)
     return 'Choose which batch the stock is removed from.';

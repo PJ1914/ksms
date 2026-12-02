@@ -56,6 +56,8 @@ export interface StockRow {
   trackExpiry: boolean;
   averageCost?: string;
   stockValue?: string;
+  /** Selling price of one base unit (null when none is set). */
+  sellingPrice?: string | null;
 }
 
 export interface Batch {
@@ -67,6 +69,8 @@ export interface Batch {
 }
 
 export interface StockDetail extends StockRow {
+  /** Buying price of one base unit last time stock came in or was corrected (cost viewers only). */
+  lastBuyingCost?: string | null;
   batches: Batch[];
   recentMovements: {
     id: string;

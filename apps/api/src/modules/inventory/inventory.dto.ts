@@ -42,6 +42,7 @@ export const ADJUSTMENT_REASONS = [
   'LOSS',
   'FOUND',
   'OTHER',
+  'RECEIVED',
 ] as const;
 export type AdjustmentReasonInput = (typeof ADJUSTMENT_REASONS)[number];
 
@@ -77,6 +78,17 @@ export class BalancesQuery {
   @IsOptional() @IsIn(['true', 'false']) lowStock?: 'true' | 'false';
   /** Only products with stock > 0. */
   @IsOptional() @IsIn(['true', 'false']) inStock?: 'true' | 'false';
+  /** Only products whose average buying cost is not set (₹0). Needs stock.view_cost. */
+  @IsOptional() @IsIn(['true', 'false']) costMissing?: 'true' | 'false';
+}
+
+/** Correct a product's average buying cost for the stock already on hand (no quantity change). */
+export class CostCorrectionDto {
+  @IsUUID() productId!: string;
+  /** Unit the cost is given in (any unit set up for the product); the base unit when left out. */
+  @IsOptional() @IsUUID() unitId?: string;
+  /** Buying price of ONE of the given unit. Must be more than zero and not above the selling price. */
+  @Matches(COST, { message: 'unitCost must be a non-negative decimal string' }) unitCost!: string;
 }
 
 export const MOVEMENT_TYPES = [

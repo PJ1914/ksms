@@ -119,3 +119,15 @@ size: the awning lifts and settles, the ₹ pops, the icon moves up, then "Yapaa
 pocket" rise in. It takes about 2.7 s (build-up plus a short pause) while sign-in is checked underneath, waits on the last frame if loading
 is slower, fades out in 0.45 s, can be skipped with a tap, and stays still when the phone's "remove
 animations" setting is on. It plays once per launch (not when switching back to the app).
+
+## Buying prices (Add product, Add stock, Fix buying prices)
+
+- **Add product:** when "In stock right now" has a quantity, "Buying price per piece/kg/litre (what you paid)"
+  appears beside it and is required: more than ₹0 and not above the selling price. A live line shows the margin
+  ("You make ₹1.50 on 1 piece (15%)").
+- **Add stock:** the reason "New stock arrived" comes first and needs the buying price, pre-filled with the last
+  one paid (in the chosen unit) so it only needs confirming. "Found stock" and "Count correction" may leave it
+  empty (the average cost is used). Deliveries entered here never count as profit.
+- **Fix buying prices** (More → Shop, needs `stock.adjust` and `report.inventory`): products with no buying price,
+  or all products, each with a price box and Save. It corrects the cost of the stock on the shelf only (quantity
+  unchanged, logged), and shows how many are done.
