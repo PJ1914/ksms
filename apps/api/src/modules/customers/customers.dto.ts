@@ -89,7 +89,9 @@ export class CustomersQuery {
   @IsOptional()
   @Matches(MONEY, { message: 'minOwed must be a decimal string like "500"' })
   minOwed?: string;
-  @IsOptional() @IsIn(['name', 'balance', 'createdAt']) sort?: 'name' | 'balance' | 'createdAt';
+  @IsOptional()
+  @IsIn(['name', 'balance', 'createdAt', 'updatedAt'])
+  sort?: 'name' | 'balance' | 'createdAt' | 'updatedAt';
   @IsOptional() @IsIn(['asc', 'desc']) order?: 'asc' | 'desc';
 }
 

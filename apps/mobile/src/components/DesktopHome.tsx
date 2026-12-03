@@ -187,10 +187,13 @@ export function DesktopHome({
   shop,
   d,
   counts,
+  missingCosts,
 }: {
   shop: string;
   d: Dashboard | null | undefined;
   counts: HomeCounts | undefined;
+  /** Products with no buying price; null when the role may not fix prices. */
+  missingCosts?: number | null;
 }) {
   const { can } = useAuth();
   const { contentWidth } = useLayout();
@@ -296,13 +299,23 @@ export function DesktopHome({
           }}
         >
           <Title>Needs attention</Title>
+          {missingCosts ? (
+            <Kpi
+              row
+              label="Buying price missing"
+              value={missingCosts}
+              icon="warning-outline"
+              tint="tomato"
+              to="/fix-costs"
+            />
+          ) : null}
           <Kpi
             row
             label="Low stock"
             value={counts?.lowStock}
             icon="alert-circle-outline"
             tint="mango"
-            to="/(tabs)/stock"
+            to={{ pathname: '/(tabs)/stock', params: { level: 'low' } }}
           />
           <Kpi
             row
@@ -310,7 +323,7 @@ export function DesktopHome({
             value={counts?.expiring}
             icon="time-outline"
             tint="tomato"
-            to="/(tabs)/stock"
+            to={{ pathname: '/(tabs)/stock', params: { level: 'expiring' } }}
           />
           <Kpi
             row

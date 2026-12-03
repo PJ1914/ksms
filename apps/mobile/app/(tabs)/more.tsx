@@ -22,7 +22,9 @@ import { colors, radius, shadow, tints, type Tint } from '@/theme/colors';
 
 interface Item {
   title: string;
-  art: ImageSourcePropType;
+  /** A picture tile; use `icon` where there is no picture yet. */
+  art?: ImageSourcePropType;
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
   href: Parameters<typeof router.push>[0];
   badge?: number;
   show: boolean;
@@ -122,6 +124,13 @@ export default function MoreScreen() {
           art: icons.roleCashier,
           href: '/roles',
           show: can('role.read') && wantsStaff,
+        },
+        {
+          // a lost phone matters even to an owner who works alone, so this ignores the "hide staff" choice
+          title: 'Phones',
+          icon: 'phone-portrait-outline',
+          href: '/devices',
+          show: can('employee.read'),
         },
       ],
     },
@@ -246,11 +255,15 @@ export default function MoreScreen() {
                     ]}
                   >
                     <View style={[styles.tileArt, { backgroundColor: tints[g.tint].bg }]}>
-                      <Image
-                        source={i.art}
-                        style={{ width: 40, height: 40 }}
-                        resizeMode="contain"
-                      />
+                      {i.art ? (
+                        <Image
+                          source={i.art}
+                          style={{ width: 40, height: 40 }}
+                          resizeMode="contain"
+                        />
+                      ) : i.icon ? (
+                        <Ionicons name={i.icon} size={32} color={colors.text} />
+                      ) : null}
                     </View>
                     <Text
                       maxFontSizeMultiplier={MAX_FONT_SCALE}

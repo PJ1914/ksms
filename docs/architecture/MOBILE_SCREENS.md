@@ -153,6 +153,8 @@ animations" setting is on. It plays once per launch (not when switching back to 
 
 ## Sort & filter (Stock, Khata, Suppliers, Purchases, Expenses, Cashbook, Collections)
 
+> Stock: category, stock level and product status take several choices at once (a product matching any chosen option is listed); sort also offers first added to last, last added to first, and recently / long ago modified. Khata adds the same two modified sorts.
+
 One pattern on every list, like a shopping or files app (`src/components/Filters.tsx`, rules in
 `src/utils/filters.ts`):
 
@@ -177,3 +179,34 @@ One pattern on every list, like a shopping or files app (`src/components/Filters
 Stock keeps its category picture chips as a shortcut (the same filter as in the sheet). The Home "Low stock" tile
 opens Stock already filtered to low stock (`?level=low`). Khata's offline list applies the same filters to the
 customers saved on the phone.
+
+## Phones (More → Team → Phones)
+
+Shows the phones signed in to the shop (`GET /devices`, `employee.read`): name, who uses it, last used, app version,
+with a "This phone" badge (matched on the id the phone registered with) and a **Blocked** section. With
+`employee.manage` (owner by default) each active phone has **Block** (`POST /devices/:id/revoke`: signs everyone out
+on it at once and it cannot sign in again) and **Free it** (`/release`: a different person can use it as a new
+phone), and each blocked phone has **Unblock** (`/restore`). Every action asks first, with a stronger warning when it
+is the phone in your hand. It is shown even when an owner has hidden the staff options, because a lost phone matters
+to a shop run alone. The server rules (cross-shop 404, cashier 403, release needs unblock first) are in
+`identity.int-spec.ts`.
+
+## Home (phone)
+
+Top to bottom (`app/(tabs)/index.tsx`, parts in `src/components/HomeParts.tsx`, words and shapes in `src/utils/home.ts`):
+
+- **Sales card** (whole card opens Reports): today's sales, a yellow "↑ 12% vs same time yesterday" chip, a line such as
+  "A good day", and a picture that follows the day: shop front (no bills yet), shopkeeper (quiet), basket (steady),
+  rising chart (good), tick with confetti (record). Under it Profit, Bills and Cash today for roles that may see
+  them. Roles without money see "Bills today" and the same picture, judged on bill counts.
+- **New bill** (big, yellow; "Continue bill · N items" when one is open) with a Scan button, then Product, Customer
+  and Calculator for roles that may use them.
+- **Last 7 days** bars (today in yellow) for roles with `report.sales`.
+- **Needs attention**: only rows with something to do, in this order: "N products have no buying price" (red, opens
+  Fix buying prices), low stock (opens Stock on Low stock), expiring (opens Stock on Expiring in 30 days). With
+  nothing to do it is one "All good today" line; a role that may see none of these sees no section.
+- **To collect / To pay** cards (amounts with the number of people; counts only for roles without money).
+- **Recent bills**: the last 5, each with pictures of what was sold (from the product category, "+N" for more
+  lines), who it was for, the bill number and time, the total and a Cash / UPI / Khata tag; a tap opens the bill.
+- The tablet and desktop Home keeps its own compact layout; it gains the "Buying price missing" row and the Low stock
+  and Expiring links open the filtered Stock list.

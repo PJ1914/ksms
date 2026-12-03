@@ -1,6 +1,8 @@
 import { KeysetQuery } from '../../common/pagination/keyset.dto';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsIn,
@@ -20,6 +22,17 @@ const COST = /^\d{1,10}(\.\d{1,4})?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const trim = () =>
   Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value));
+
+/** "a,b,c" in the query string becomes a list (several choices for one filter). */
+const list = () =>
+  Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string'
+      ? value
+          .split(',')
+          .map((v) => v.trim())
+          .filter(Boolean)
+      : value,
+  );
 
 export class OpeningStockDto {
   @IsUUID() productId!: string;
@@ -84,8 +97,31 @@ export class BalancesQuery {
   @IsOptional() @IsIn(['true', 'false']) outOfStock?: 'true' | 'false';
   @IsOptional() @IsIn(['ACTIVE', 'INACTIVE', 'DISCONTINUED']) status?:
     'ACTIVE' | 'INACTIVE' | 'DISCONTINUED';
-  /** name (default) or quantity on hand; ties go by name. */
-  @IsOptional() @IsIn(['name', 'quantity']) sort?: 'name' | 'quantity';
+  /** Several categories at once, comma separated (a product in any of them, sub-categories included). */
+  @IsOptional()
+  @list()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsUUID('all', { each: true })
+  categoryIds?: string[];
+  /** Several stock levels at once, comma separated: low, out, in. A product matching any of them is listed. */
+  @IsOptional()
+  @list()
+  @IsArray()
+  @ArrayMaxSize(3)
+  @IsIn(['low', 'out', 'in'], { each: true })
+  levels?: ('low' | 'out' | 'in')[];
+  /** Several product statuses at once, comma separated. */
+  @IsOptional()
+  @list()
+  @IsArray()
+  @ArrayMaxSize(3)
+  @IsIn(['ACTIVE', 'INACTIVE', 'DISCONTINUED'], { each: true })
+  statuses?: ('ACTIVE' | 'INACTIVE' | 'DISCONTINUED')[];
+  /** name (default), quantity on hand, created (when the product was first added) or updated (last change to the product or its stock); ties go by name. */
+  @IsOptional()
+  @IsIn(['name', 'quantity', 'created', 'updated'])
+  sort?: 'name' | 'quantity' | 'created' | 'updated';
   @IsOptional() @IsIn(['asc', 'desc']) order?: 'asc' | 'desc';
 }
 

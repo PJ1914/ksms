@@ -7,11 +7,18 @@ import { colors } from '@/theme/colors';
 import { formatDateTime } from '@/utils/format';
 
 /** Compact status pill showing offline/syncing/pending/failed state. Tapping opens `/sync`. */
-export function SyncBanner({ inTopBar = false }: { inTopBar?: boolean }) {
+export function SyncBanner({
+  inTopBar = false,
+  always = false,
+}: {
+  inTopBar?: boolean;
+  /** Show the calm "Synced" state too (the notifications screen); otherwise it appears only when something needs a look. */
+  always?: boolean;
+}) {
   const { mode } = useLayout();
   const { syncState, stats } = useSync();
 
-  if (!inTopBar && mode !== 'phone') return null;
+  if (!always && !inTopBar && mode !== 'phone') return null;
 
   const hasFailed = stats.failedOutbox > 0;
   const hasPending = stats.pendingOutbox > 0;
@@ -20,7 +27,10 @@ export function SyncBanner({ inTopBar = false }: { inTopBar?: boolean }) {
 
   // Desktop: stay quiet unless a held bill is waiting or failed. The browser build has no
   // offline database, so "offline" there only means the local cache could not sync.
-  if (mode !== 'phone' && !hasFailed && !hasPending) return null;
+  if (!always && mode !== 'phone' && !hasFailed && !hasPending) return null;
+
+  // Everything is fine: say nothing. The bar only appears when something needs a look (offline, failed or waiting bills).
+  if (!always && !hasFailed && !hasPending && !isOffline) return null;
 
   let bg: string = colors.primarySoft;
   let border: string = colors.primarySoft;

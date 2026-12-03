@@ -573,7 +573,12 @@ export interface Dashboard {
     creditGiven: string;
     monthToDate: { from: string; bills: number; netSales: string } | null;
   } | null;
-  cashToday: { moneyIn: string; moneyOut: string; net: string };
+  cashToday: {
+    moneyIn: string;
+    moneyOut: string;
+    net: string;
+    byMethod?: { method: string; moneyIn: string; moneyOut: string; net: string }[];
+  };
   owed: {
     customersOwing: number;
     customerDue: string;
@@ -601,6 +606,20 @@ export interface BranchInfo {
   code: string;
   name: string;
   isActive?: boolean;
+}
+
+/** A phone registered to the shop (GET /devices). */
+export interface DeviceRow {
+  id: string;
+  deviceUid: string;
+  name: string | null;
+  platform: string | null;
+  appVersion: string | null;
+  lastSeenAt: string | null;
+  /** Set when the phone is blocked. */
+  revokedAt: string | null;
+  createdAt: string;
+  user: { id: string; fullName: string } | null;
 }
 
 export interface Employee {
@@ -660,4 +679,39 @@ export interface SupplierStockNote {
   baseUnitCode: string;
   quantity: string;
   receivedAt: string;
+}
+
+/** How the day is going, for the picture on Home. */
+export type HomeMood = 'open' | 'quiet' | 'steady' | 'good' | 'record';
+
+/** How a bill was paid, in one word. */
+export type PaidHow =
+  'CASH' | 'UPI' | 'CARD' | 'BANK_TRANSFER' | 'OTHER' | 'KHATA' | 'PART' | 'SPLIT';
+
+export interface RecentBill {
+  id: string;
+  saleNumber: string;
+  soldAt: string;
+  /** null for a walk-in customer. */
+  customerName: string | null;
+  total: string;
+  paidHow: PaidHow;
+  itemCount: number;
+  /** The first few lines, to pick a picture for each. */
+  items: { name: string; category: string | null }[];
+}
+
+/** GET /reports/home-insights: what Home adds to the dashboard. */
+export interface HomeInsights {
+  date: string;
+  mood: HomeMood;
+  /** What the mood is measured in: rupees when the role may see sales, bill counts when it may not. */
+  basis: 'sales' | 'bills';
+  /** Today so far against yesterday at the same time; null when yesterday had nothing by then. */
+  changePercent: number | null;
+  /** The last 7 days, oldest first with today last. Null when the role may not see sales. */
+  week: { date: string; netSales: string }[] | null;
+  /** Products with no buying price. Null when the role may not fix prices. */
+  missingCosts: number | null;
+  recentBills: RecentBill[];
 }

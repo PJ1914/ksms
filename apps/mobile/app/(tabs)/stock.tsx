@@ -11,7 +11,7 @@ import { ProductDetailPane } from '../product/[id]';
 import { MasterDetail, useOpenDetail } from '@/components/MasterDetail';
 import { ListFooter } from '@/components/ListFooter';
 import { FilterBar } from '@/components/Filters';
-import { type FilterSection, type FilterValues, filterDefaults } from '@/utils/filters';
+import { type FilterSection, type FilterValues, filterDefaults, multiKeys } from '@/utils/filters';
 import {
   Badge,
   EmptyState,
@@ -37,15 +37,17 @@ const SORTS = {
   name_desc: { label: 'Name Z–A', sort: 'name', order: 'desc' },
   qty_asc: { label: 'Least stock first', sort: 'quantity', order: 'asc' },
   qty_desc: { label: 'Most stock first', sort: 'quantity', order: 'desc' },
+  first: { label: 'First added to last', sort: 'created', order: 'asc' },
+  last: { label: 'Last added to first', sort: 'created', order: 'desc' },
+  edited: { label: 'Recently modified', sort: 'updated', order: 'desc' },
+  stale: { label: 'Modified long ago', sort: 'updated', order: 'asc' },
 } as const;
 type SortKey = keyof typeof SORTS;
 
 const LEVELS = [
-  { key: 'all', label: 'All' },
   { key: 'low', label: 'Low stock' },
   { key: 'out', label: 'Out of stock' },
   { key: 'in', label: 'In stock' },
-  { key: 'expiring', label: 'Expiring in 30 days' },
 ] as const;
 
 /** Every stock filter. Categories come from the shop. */
@@ -59,28 +61,34 @@ function stockSections(categories: CategoryChipItem[]): FilterSection[] {
       default: 'name_asc',
       options: (Object.keys(SORTS) as SortKey[]).map((k) => ({ key: k, label: SORTS[k].label })),
     },
-    { kind: 'choice', key: 'level', title: 'Stock level', default: 'all', options: LEVELS },
+    { kind: 'multi', key: 'level', title: 'Stock level', noun: 'levels', options: LEVELS },
+    {
+      kind: 'choice',
+      key: 'expiry',
+      title: 'Expiry',
+      default: 'all',
+      options: [
+        { key: 'all', label: 'All' },
+        { key: 'soon', label: 'Expiring in 30 days' },
+      ],
+    },
     ...(categories.length
       ? [
           {
-            kind: 'choice' as const,
+            kind: 'multi' as const,
             key: 'category',
             title: 'Category',
-            default: 'all',
-            options: [
-              { key: 'all', label: 'All' },
-              ...categories.map((c) => ({ key: c.id, label: c.name })),
-            ],
+            noun: 'categories',
+            options: categories.map((c) => ({ key: c.id, label: c.name })),
           },
         ]
       : []),
     {
-      kind: 'choice',
+      kind: 'multi',
       key: 'status',
       title: 'Product status',
-      default: 'all',
+      noun: 'statuses',
       options: [
-        { key: 'all', label: 'All' },
         { key: 'ACTIVE', label: 'On sale' },
         { key: 'INACTIVE', label: 'Switched off' },
         { key: 'DISCONTINUED', label: 'Discontinued' },
@@ -107,15 +115,15 @@ function StockListScreen() {
   const params = useLocalSearchParams<{ level?: string }>();
   const [values, setValues] = useState<FilterValues>(() => ({
     ...filterDefaults(stockSections([])),
-    category: 'all',
-    ...(params.level ? { level: params.level } : {}),
+    category: '',
+    ...fromLink(params.level),
   }));
   const [search, setSearch] = useState('');
   const [scanning, setScanning] = useState(false);
 
   // the Home "Low stock" tile opens this list already filtered
   useEffect(() => {
-    if (params.level) setValues((v) => ({ ...v, level: params.level! }));
+    if (params.level) setValues((v) => ({ ...v, ...fromLink(params.level) }));
   }, [params.level]);
 
   const cats = useLoad<CategoryChipItem[]>(
@@ -134,8 +142,8 @@ function StockListScreen() {
     'stock-categories',
   );
   const sections = useMemo(() => stockSections(cats.data ?? []), [cats.data]);
-  const level = values.level ?? 'all';
-  const categoryId = values.category && values.category !== 'all' ? values.category : null;
+  const expiring = values.expiry === 'soon';
+  const categoryIds = multiKeys(values.category);
 
   async function onBarcodeScanned(code: string) {
     setScanning(false);
@@ -197,7 +205,7 @@ function StockListScreen() {
         }
       />
       <Page>
-        {level !== 'expiring' && (
+        {!expiring && (
           <SearchBox
             value={search}
             onChangeText={setSearch}
@@ -206,18 +214,14 @@ function StockListScreen() {
           />
         )}
         <FilterBar sections={sections} values={values} onChange={setValues} />
-        {level !== 'expiring' ? (
+        {!expiring && categoryIds.length <= 1 ? (
           <CategoryChips
             categories={cats.data ?? []}
-            value={categoryId}
-            onChange={(id) => setValues((v) => ({ ...v, category: id ?? 'all' }))}
+            value={categoryIds[0] ?? null}
+            onChange={(id) => setValues((v) => ({ ...v, category: id ?? '' }))}
           />
         ) : null}
-        {level === 'expiring' ? (
-          <ExpiringList />
-        ) : (
-          <StockList values={values} search={search} categoryId={categoryId} />
-        )}
+        {expiring ? <ExpiringList /> : <StockList values={values} search={search} />}
       </Page>
       <BarcodeScannerModal
         visible={scanning}
@@ -230,29 +234,26 @@ function StockListScreen() {
   );
 }
 
-function StockList({
-  values,
-  search,
-  categoryId,
-}: {
-  values: FilterValues;
-  search: string;
-  categoryId: string | null;
-}) {
+/** The Home tiles link here with ?level=low|expiring. */
+function fromLink(level: string | undefined): FilterValues {
+  if (level === 'expiring') return { expiry: 'soon' };
+  return level === 'low' || level === 'out' || level === 'in' ? { level } : {};
+}
+
+function StockList({ values, search }: { values: FilterValues; search: string }) {
   const { can } = useAuth();
   const open = useOpenDetail('/product/[id]');
   const canAdjust = can('stock.adjust');
-  const level = values.level ?? 'all';
+  const levels = multiKeys(values.level);
   const sort = SORTS[(values.sort as SortKey) ?? 'name_asc'] ?? SORTS.name_asc;
-  const filtered = level !== 'all' || (values.status ?? 'all') !== 'all' || !!categoryId;
+  const filtered = levels.length > 0 || !!values.status || !!values.category;
+  const onlyLevel = levels.length === 1 ? levels[0] : null;
   const list = usePagedList<StockRow>(
     `/inventory/balances${query({
       q: search.trim(),
-      categoryId: categoryId ?? undefined,
-      lowStock: level === 'low' ? 'true' : undefined,
-      outOfStock: level === 'out' ? 'true' : undefined,
-      inStock: level === 'in' ? 'true' : undefined,
-      status: values.status && values.status !== 'all' ? values.status : undefined,
+      categoryIds: values.category || undefined,
+      levels: values.level || undefined,
+      statuses: values.status || undefined,
       sort: sort.sort,
       order: sort.order,
     })}`,
@@ -281,16 +282,16 @@ function StockList({
         ListEmptyComponent={
           <EmptyState
             art={
-              level === 'low'
+              onlyLevel === 'low'
                 ? illustrations.emptyExpiring
                 : search.trim() || filtered
                   ? illustrations.emptySearch
                   : illustrations.emptyProducts
             }
             title={
-              level === 'low'
+              onlyLevel === 'low'
                 ? 'Nothing is running low'
-                : level === 'out'
+                : onlyLevel === 'out'
                   ? 'Nothing is out of stock'
                   : search.trim() || filtered
                     ? 'No products match'

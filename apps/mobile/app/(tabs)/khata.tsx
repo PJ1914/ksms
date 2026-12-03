@@ -32,10 +32,14 @@ import { useSync } from '@/sync/SyncProvider';
 import { colors } from '@/theme/colors';
 import { absMoney, formatINR, isNegative, isPositive } from '@/utils/currency';
 
-type SortKey = 'az' | 'za' | 'most' | 'least' | 'new' | 'old';
+type SortKey = 'az' | 'za' | 'most' | 'least' | 'new' | 'old' | 'edited' | 'stale';
 const SORTS: Record<
   SortKey,
-  { label: string; sort: 'name' | 'balance' | 'createdAt'; order: 'asc' | 'desc' }
+  {
+    label: string;
+    sort: 'name' | 'balance' | 'createdAt' | 'updatedAt';
+    order: 'asc' | 'desc';
+  }
 > = {
   az: { label: 'Name A–Z', sort: 'name', order: 'asc' },
   za: { label: 'Name Z–A', sort: 'name', order: 'desc' },
@@ -43,6 +47,8 @@ const SORTS: Record<
   least: { label: 'Owes least', sort: 'balance', order: 'asc' },
   new: { label: 'New to old', sort: 'createdAt', order: 'desc' },
   old: { label: 'Old to new', sort: 'createdAt', order: 'asc' },
+  edited: { label: 'Recently modified', sort: 'updatedAt', order: 'desc' },
+  stale: { label: 'Modified long ago', sort: 'updatedAt', order: 'asc' },
 };
 
 const SECTIONS: FilterSection[] = [

@@ -83,6 +83,11 @@ export function setSignedOutListener(fn: (() => void) | null): void {
   onSignedOut = fn;
 }
 
+/** The id this phone registered with: it is how the Phones screen recognises "this phone". */
+export async function thisDeviceUid(): Promise<string | null> {
+  return (await SecureStore.getItemAsync(DEVICE_KEY)) ?? null;
+}
+
 async function deviceInfo() {
   let uid = await SecureStore.getItemAsync(DEVICE_KEY);
   if (!uid) {

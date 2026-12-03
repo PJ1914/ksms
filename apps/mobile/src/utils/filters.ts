@@ -25,6 +25,15 @@ export type FilterSection =
       /** Chip text for a chosen option, when the option label alone would be unclear. */
       chip?: (label: string) => string;
     }
+  | {
+      /** Several options can be on at once; the value is the chosen keys joined by commas ("" = none = everything). */
+      kind: 'multi';
+      key: string;
+      title: string;
+      options: readonly FilterOption[];
+      /** Word for the chip when three or more are chosen: "3 categories". */
+      noun?: string;
+    }
   | { kind: 'date'; key: string; title: string }
   | {
       kind: 'amount';
@@ -52,6 +61,17 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 function defaultOf(s: FilterSection): string {
   return s.kind === 'choice' ? s.default : s.kind === 'date' ? 'any' : '';
+}
+
+/** The chosen keys of a multi filter value. */
+export function multiKeys(value: string | undefined): string[] {
+  return (value ?? '').split(',').filter(Boolean);
+}
+
+/** Add or remove one key from a multi filter value. */
+export function toggleMulti(value: string | undefined, key: string): string {
+  const keys = multiKeys(value);
+  return (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]).join(',');
 }
 
 export function filterDefaults(sections: readonly FilterSection[]): FilterValues {
@@ -105,6 +125,12 @@ export function filterChips(
     if (s.kind === 'choice') {
       const label = s.options.find((o) => o.key === v)?.label ?? v;
       chips.push({ key: s.key, label: s.sort ? `Sort: ${label}` : s.chip ? s.chip(label) : label });
+    } else if (s.kind === 'multi') {
+      const labels = multiKeys(v).map((k) => s.options.find((o) => o.key === k)?.label ?? k);
+      chips.push({
+        key: s.key,
+        label: labels.length <= 2 ? labels.join(' + ') : `${labels.length} ${s.noun ?? 'selected'}`,
+      });
     } else if (s.kind === 'date') {
       chips.push({ key: s.key, label: dateLabel(v) });
     } else {

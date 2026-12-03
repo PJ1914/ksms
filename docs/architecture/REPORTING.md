@@ -39,6 +39,7 @@ All routes need `X-Branch-Id` and a permission. A role without the permission ge
 | Route                                                                                  | Permission         | What it answers                                                                                             |
 | -------------------------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------- |
 | `GET /reports/dashboard`                                                               | `report.financial` | Today's money, dues and (if the role may see them) sales, stock and profit. Others are `null`               |
+| `GET /reports/home-insights`                                                           | `sale.read`        | What Home adds: the day's mood, the last 7 days, recent bills and missing buying prices (see below)         |
 | `GET /reports/sales/summary?groupBy=day\|week\|month`                                  | `report.sales`     | Bills, billed, discounts, GST, credit, returns and net sales, per bucket and in total                       |
 | `GET /reports/sales/breakdown?by=product\|category\|customer\|payment_method\|cashier` | `report.sales`     | The same sales split; product and category are net of returns. Cost and profit columns need `report.profit` |
 | `GET /reports/purchases/summary`, `/purchases/breakdown`                               | `report.purchases` | Purchases per day/week/month, and per supplier                                                              |
@@ -52,7 +53,26 @@ All routes need `X-Branch-Id` and a permission. A role without the permission ge
 
 A product that was sold and fully returned in the same period is not listed with zeros. On the phone, the home tile "Expired or expiring in 30 days" counts both kinds of batch (it uses the stock screen's list), while the Stock report shows expired and expiring-soon separately.
 
-Cashiers hold none of these permissions. Managers and the Owner hold all of them. The home screen is built from the same services as the reports, so the two cannot disagree.
+### Home insights (`GET /reports/home-insights`)
+
+Read-only, scoped to the shop and branch. Parts the role may not see are `null`:
+
+| Field           | Needs                                 | Meaning                                                                                                       |
+| --------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `mood`          | `sale.read`                           | `open` (no bills yet), `quiet`, `steady`, `good` or `record`; drives the picture on Home                      |
+| `changePercent` | `sale.read`                           | Today so far against **yesterday at the same time**, whole percent; `null` when yesterday had nothing by then |
+| `basis`         | -                                     | `sales` (rupees, price before GST) when the role has `report.sales`, otherwise `bills` (bill counts)          |
+| `week`          | `report.sales`                        | Net sales for the last 7 days, today last, `0.00` for an empty day. Same figures as the sales summary         |
+| `missingCosts`  | `stock.adjust` and `report.inventory` | Products with no buying price: the same set as the Fix buying prices list                                     |
+| `recentBills`   | `sale.read`                           | The last 5 completed bills with how each was paid and its first 3 lines (name and category, for pictures)     |
+
+Mood rules (`domain/home-mood.ts`): `open` until the first bill; `record` when today so far beats the best full day of
+the last 30 and there are at least 7 days of history; otherwise `good` at +15% or more, `quiet` at -15% or less,
+`steady` in between or with nothing to compare. The rule works on the rounded percentage that is shown, so the picture
+always agrees with the number. Today and yesterday use the same figure (price before GST of completed bills), so the
+comparison is fair; the week uses the sales summary so its bars match the sales figure on the hero.
+
+Cashiers hold none of the `report.*` permissions. Managers and the Owner hold all of them. The home screen is built from the same services as the reports, so the two cannot disagree.
 
 ## Proof that the reports agree with the books
 

@@ -286,7 +286,7 @@ export async function searchCachedCustomers(
     q?: string;
     owes?: boolean;
     advance?: boolean;
-    sort?: 'name' | 'balance' | 'createdAt';
+    sort?: 'name' | 'balance' | 'createdAt' | 'updatedAt';
     order?: 'asc' | 'desc';
     activeOnly?: boolean;
     /** Only switched-off customers. */

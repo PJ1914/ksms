@@ -144,6 +144,59 @@ suite('List filters (real database)', () => {
     await api(s).get('/inventory/balances?status=GONE').expect(400);
   });
 
+  it('stock: several categories, levels and statuses at once; order of adding and of last change', async () => {
+    const s = await newShop();
+    const category = async (name: string) =>
+      (await api(s).post('/categories', { name }).expect(201)).body.data.id as string;
+    const oil = await category('Oil');
+    const rice = await category('Rice');
+    const soap = await category('Soap');
+    const inCat = async (name: string, stock: string, categoryId: string) => {
+      const id = await product(s, name, stock);
+      await api(s).patch(`/products/${id}`, { categoryId }).expect(200);
+      return id;
+    };
+    const ghee = await inCat('Ghee', '5', oil);
+    await inCat('Basmati', '0', rice);
+    await inCat('Lux', '20', soap);
+    const get = async (qs: string) =>
+      names(await api(s).get(`/inventory/balances?${qs}`).expect(200));
+
+    // two categories: a product in either is listed
+    expect(await get(`categoryIds=${oil},${rice}`)).toEqual(['Basmati', 'Ghee']);
+    expect(await get(`categoryIds=${soap}`)).toEqual(['Lux']);
+    // two levels: out of stock OR in stock
+    expect(await get('levels=out,in')).toEqual(['Basmati', 'Ghee', 'Lux']);
+    expect(await get('levels=out')).toEqual(['Basmati']);
+    // levels and categories narrow each other
+    expect(await get(`levels=in&categoryIds=${oil},${rice}`)).toEqual(['Ghee']);
+    // two statuses
+    const lux = (await api(s).get('/inventory/balances?q=Lux').expect(200)).body.data[0].productId;
+    await api(s).patch(`/products/${lux}`, { status: 'INACTIVE' }).expect(200);
+    expect(await get('statuses=ACTIVE,INACTIVE')).toEqual(['Basmati', 'Ghee', 'Lux']);
+    expect(await get('statuses=INACTIVE')).toEqual(['Lux']);
+
+    // first added to last, and back
+    expect(await get('sort=created&order=asc')).toEqual(['Ghee', 'Basmati', 'Lux']);
+    expect(await get('sort=created&order=desc')).toEqual(['Lux', 'Basmati', 'Ghee']);
+    // a stock change counts as a modification: Ghee moves to the front of "recently modified"
+    await api(s)
+      .post('/inventory/opening-stock', {
+        productId: ghee,
+        unitId: s.pcs,
+        quantity: '1',
+        unitCost: '5',
+      })
+      .expect(201);
+    expect((await get('sort=updated&order=desc'))[0]).toBe('Ghee');
+    expect((await get('sort=updated&order=asc')).at(-1)).toBe('Ghee');
+
+    await api(s).get('/inventory/balances?levels=lots').expect(400);
+    await api(s).get('/inventory/balances?categoryIds=not-a-uuid').expect(400);
+    // a category from nowhere matches nothing rather than failing
+    expect(await get('categoryIds=0198a000-0000-7000-8000-000000000000')).toEqual([]);
+  });
+
   it('khata: all clear, and owes at least an amount', async () => {
     const s = await newShop();
     const customer = async (name: string, openingBalance?: string) => {

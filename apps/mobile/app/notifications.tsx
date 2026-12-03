@@ -4,6 +4,7 @@ import { FlatList, Pressable, Text, View } from 'react-native';
 import { postData, query } from '@/api/client';
 import { useAuth } from '@/auth/AuthProvider';
 import { ListFooter } from '@/components/ListFooter';
+import { SyncBanner } from '@/components/SyncBanner';
 import {
   Badge,
   Button,
@@ -87,6 +88,9 @@ export default function NotificationsScreen() {
   return (
     <View style={pageStyle}>
       <Stack.Screen options={{ title: 'Notifications' }} />
+      <View style={{ marginBottom: 10 }}>
+        <SyncBanner always />
+      </View>
       <Segmented options={FILTERS} value={filter} onChange={setFilter} />
 
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>

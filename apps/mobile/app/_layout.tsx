@@ -186,6 +186,7 @@ function RootStack() {
               options={{ ...SCREEN_OPTIONS, title: 'Invite someone' }}
             />
             <Stack.Screen name="roles" options={{ ...SCREEN_OPTIONS, title: 'Roles' }} />
+            <Stack.Screen name="devices" options={{ ...SCREEN_OPTIONS, title: 'Phones' }} />
             <Stack.Screen name="role-edit" options={{ ...SCREEN_OPTIONS, title: 'Role' }} />
             <Stack.Screen
               name="product-new"

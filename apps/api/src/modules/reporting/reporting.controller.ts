@@ -5,6 +5,7 @@ import { RequireBranch, RequirePermission, Tenant } from '../../common/auth/deco
 import { RolePermissionService } from '../../common/auth/role-permission.service';
 import { DashboardService } from './dashboard.service';
 import { FinanceReportsService } from './finance-reports.service';
+import { HomeInsightsService } from './home-insights.service';
 import { InventoryReportsService } from './inventory-reports.service';
 import { PurchaseReportsService } from './purchase-reports.service';
 import {
@@ -31,6 +32,7 @@ import { SalesReportsService } from './sales-reports.service';
 export class ReportingController {
   constructor(
     private readonly dashboard: DashboardService,
+    private readonly homeInsights: HomeInsightsService,
     private readonly sales: SalesReportsService,
     private readonly purchases: PurchaseReportsService,
     private readonly inventory: InventoryReportsService,
@@ -43,6 +45,16 @@ export class ReportingController {
   @ApiOperation({ summary: 'Today at a glance; parts the role may not see are null' })
   async home(@Tenant() t: TenantContext) {
     return this.dashboard.get(t, await this.rolePerms.get(t.roleId));
+  }
+
+  @Get('home-insights')
+  @RequirePermission('sale.read')
+  @ApiOperation({
+    summary:
+      'What Home adds: how the day is going (picture), the last 7 days, recent bills and missing buying prices. Money parts are null without the right',
+  })
+  async insights(@Tenant() t: TenantContext) {
+    return this.homeInsights.get(t, await this.rolePerms.get(t.roleId));
   }
 
   // ------------------------------------------------------------------ sales

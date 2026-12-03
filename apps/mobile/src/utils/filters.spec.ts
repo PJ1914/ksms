@@ -9,6 +9,8 @@ import {
   dateRange,
   filterChips,
   filterDefaults,
+  multiKeys,
+  toggleMulti,
 } from './filters';
 
 const SECTIONS: FilterSection[] = [
@@ -106,6 +108,33 @@ describe('filters', () => {
     });
     expect(dateRange('custom::2026-02-20', today)).toEqual({ to: '2026-02-20' });
     expect(dateRange('custom:bad:', today)).toEqual({});
+  });
+
+  it('multi filters: several choices at once, one chip, off when none are chosen', () => {
+    const sections: FilterSection[] = [
+      {
+        kind: 'multi',
+        key: 'cat',
+        title: 'Category',
+        noun: 'categories',
+        options: [
+          { key: 'a', label: 'Oil' },
+          { key: 'b', label: 'Rice' },
+          { key: 'c', label: 'Soap' },
+        ],
+      },
+    ];
+    expect(filterDefaults(sections)).toEqual({ cat: '' });
+    expect(activeFilterCount(sections, { cat: '' })).toBe(0);
+    expect(toggleMulti('', 'a')).toBe('a');
+    expect(toggleMulti('a', 'b')).toBe('a,b');
+    expect(toggleMulti('a,b', 'a')).toBe('b');
+    expect(multiKeys(undefined)).toEqual([]);
+    expect(filterChips(sections, { cat: 'a' }).map((c) => c.label)).toEqual(['Oil']);
+    expect(filterChips(sections, { cat: 'a,c' }).map((c) => c.label)).toEqual(['Oil + Soap']);
+    expect(filterChips(sections, { cat: 'a,b,c' }).map((c) => c.label)).toEqual(['3 categories']);
+    expect(clearFilter(sections, { cat: 'a,b' }, 'cat')).toEqual({ cat: '' });
+    expect(activeFilterCount(sections, { cat: 'a,b' })).toBe(1);
   });
 
   it('labels and checks chosen dates', () => {

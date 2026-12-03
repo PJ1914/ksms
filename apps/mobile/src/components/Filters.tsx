@@ -14,6 +14,8 @@ import {
   clearFilter,
   customDateProblem,
   filterChips,
+  multiKeys,
+  toggleMulti,
 } from '@/utils/filters';
 import { haptic } from '@/utils/haptics';
 
@@ -195,6 +197,7 @@ function FilterSheet({
               <View key={s.key} style={styles.section}>
                 <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.sectionTitle}>
                   {s.title}
+                  {s.kind === 'multi' ? '  (choose one or more)' : ''}
                 </Text>
                 {s.kind === 'amount' ? (
                   <Field
@@ -210,14 +213,18 @@ function FilterSheet({
                   <View style={styles.options}>
                     {(s.kind === 'date' ? DATE_PRESETS : s.options).map((o) => {
                       const v = draft[s.key] ?? '';
-                      const on =
-                        s.kind === 'date' && o.key === 'custom' ? isCustom(s.key) : v === o.key;
+                      const multi = s.kind === 'multi';
+                      const on = multi
+                        ? multiKeys(v).includes(o.key)
+                        : s.kind === 'date' && o.key === 'custom'
+                          ? isCustom(s.key)
+                          : v === o.key;
                       return (
                         <Pressable
                           key={o.key}
-                          accessibilityRole="radio"
-                          accessibilityState={{ selected: on }}
-                          onPress={() => set(s.key, o.key)}
+                          accessibilityRole={multi ? 'checkbox' : 'radio'}
+                          accessibilityState={multi ? { checked: on } : { selected: on }}
+                          onPress={() => set(s.key, multi ? toggleMulti(v, o.key) : o.key)}
                           style={[styles.option, on && styles.optionOn]}
                         >
                           {on ? (

@@ -30,6 +30,14 @@ const EXPIRING_SOON_DAYS = 30;
 /** Stock list order from a whitelist (never raw input in SQL); the id breaks ties so pages never overlap. */
 function balancesOrder(q: Pick<BalancesQuery, 'sort' | 'order'>): Prisma.Sql {
   const desc = q.order === 'desc';
+  if (q.sort === 'created') {
+    // ids are time-ordered, so they break ties in the order products were added
+    return desc ? Prisma.sql`p.created_at DESC, p.id DESC` : Prisma.sql`p.created_at ASC, p.id ASC`;
+  }
+  if (q.sort === 'updated') {
+    const last = Prisma.sql`GREATEST(p.updated_at, COALESCE(b.updated_at, p.updated_at))`;
+    return desc ? Prisma.sql`${last} DESC, p.id DESC` : Prisma.sql`${last} ASC, p.id ASC`;
+  }
   if (q.sort === 'quantity') {
     return desc
       ? Prisma.sql`COALESCE(b.quantity_on_hand, 0) DESC, p.name ASC, p.id ASC`
@@ -70,6 +78,33 @@ export class InventoryQueriesService {
       const catIds = await this.categoryTreeIds(t.organizationId, q.categoryId);
       conditions.push(
         Prisma.sql`p.category_id IN (${Prisma.join(catIds.map((id) => Prisma.sql`${id}::uuid`))})`,
+      );
+    }
+    if (q.categoryIds?.length) {
+      const trees = await Promise.all(
+        q.categoryIds.map((id) => this.categoryTreeIds(t.organizationId, id)),
+      );
+      const all = [...new Set(trees.flat())];
+      // a category that is not this shop's has no tree, so nothing matches it
+      conditions.push(
+        all.length
+          ? Prisma.sql`p.category_id IN (${Prisma.join(all.map((id) => Prisma.sql`${id}::uuid`))})`
+          : Prisma.sql`FALSE`,
+      );
+    }
+    if (q.levels?.length) {
+      const any = q.levels.map((l) =>
+        l === 'low'
+          ? Prisma.sql`(p.status <> 'DISCONTINUED' AND p.min_stock_level > 0 AND COALESCE(b.quantity_on_hand, 0) <= p.min_stock_level)`
+          : l === 'out'
+            ? Prisma.sql`COALESCE(b.quantity_on_hand, 0) <= 0`
+            : Prisma.sql`COALESCE(b.quantity_on_hand, 0) > 0`,
+      );
+      conditions.push(Prisma.sql`(${Prisma.join(any, ' OR ')})`);
+    }
+    if (q.statuses?.length) {
+      conditions.push(
+        Prisma.sql`p.status IN (${Prisma.join(q.statuses.map((s) => Prisma.sql`${s}::"ProductStatus"`))})`,
       );
     }
     if (q.lowStock === 'true') {
