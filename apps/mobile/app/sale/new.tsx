@@ -27,7 +27,8 @@ import { deleteData, newKey, postData } from '@/api/client';
 import type { SalePreview } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { useCart } from '@/cart/CartProvider';
-import { ProductPicker } from './add-item';
+import { isLoose, ProductPicker } from './add-item';
+import { FrequentItems, LastBillCard, type QuickProduct } from '@/components/QuickItems';
 import { useShortcut } from '@/hooks/useShortcut';
 import {
   Avatar,
@@ -66,7 +67,7 @@ export default function NewBillScreen() {
   const { can, branch } = useAuth();
   const layout = useLayout();
   const desktop = layout.mode !== 'phone';
-  const { cart, update, remove, setBillDiscount, clear, checkoutKey } = useCart();
+  const { cart, add, update, remove, setBillDiscount, clear, checkoutKey } = useCart();
   const { db, holdBill } = useSync();
   const [payments, setPayments] = useState<PaymentEntry[]>([]);
   const [allowOverLimit, setAllowOverLimit] = useState(false);
@@ -190,6 +191,29 @@ export default function NewBillScreen() {
         },
       },
     ]);
+  }
+
+  /** How much of each product is on the bill, shown on the "Sold most often" buttons. */
+  const inBill = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const l of cart.lines) m.set(l.productId, `${trimZeros(l.quantity)} ${l.unitCode}`);
+    return m;
+  }, [cart.lines]);
+
+  /** A packet goes straight on the bill; loose goods (and unpriced items) open the quantity picker. */
+  function quickPick(item: QuickProduct) {
+    if (item.basePrice && !isLoose(item.baseUnit.code)) {
+      haptic('tap');
+      add({
+        productId: item.id,
+        name: item.name,
+        unitId: item.baseUnit.id,
+        unitCode: item.baseUnit.code,
+        quantity: '1',
+      });
+    } else {
+      router.push({ pathname: '/sale/add-item', params: { productId: item.id } });
+    }
   }
 
   const setPayment = (i: number, patch: Partial<PaymentEntry>) =>
@@ -316,6 +340,27 @@ export default function NewBillScreen() {
           <Ionicons name="barcode-outline" size={24} color={colors.text} />
         </Pressable>
       </View>
+
+      {/* one-tap shortcuts (on desktop they sit in the product list beside the bill) */}
+      {desktop ? null : <FrequentItems onPick={quickPick} inBill={inBill} />}
+      {cartIsEmpty(cart) && cart.customerId && cart.customerName ? (
+        <LastBillCard
+          customerId={cart.customerId}
+          customerName={cart.customerName}
+          onAddAll={(lines) => {
+            haptic('success');
+            for (const l of lines) {
+              add({
+                productId: l.productId,
+                name: l.name,
+                unitId: l.unitId,
+                unitCode: l.unitCode,
+                quantity: trimZeros(l.quantity),
+              });
+            }
+          }}
+        />
+      ) : null}
 
       {cartIsEmpty(cart) ? (
         <EmptyState

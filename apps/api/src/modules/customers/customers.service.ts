@@ -95,7 +95,16 @@ export class CustomersService {
       organizationId,
       deletedAt: null,
       ...(q.isActive === undefined ? {} : { isActive: q.isActive }),
-      ...(q.owes ? { balance: { gt: 0 } } : q.advance ? { balance: { lt: 0 } } : {}),
+      // "owes at least ₹X" is a stricter "owes", so it wins over the plain owes / paid ahead / all clear choice
+      ...(q.minOwed
+        ? { balance: { gte: q.minOwed, gt: 0 } }
+        : q.owes
+          ? { balance: { gt: 0 } }
+          : q.advance
+            ? { balance: { lt: 0 } }
+            : q.settled
+              ? { balance: { equals: 0 } }
+              : {}),
       ...(q.q
         ? {
             OR: [

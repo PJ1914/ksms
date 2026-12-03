@@ -14,19 +14,62 @@ import {
   Loading,
   pageStyle,
   SearchBox,
-  Segmented,
 } from '@/components/ui';
+import { FilterBar } from '@/components/Filters';
 import { illustrations } from '@/theme/art';
 import { SupplierDetail } from './supplier/[id]';
 import { MasterDetail, useOpenDetail } from '@/components/MasterDetail';
 import { usePagedList } from '@/hooks/useLoad';
 import { absMoney, formatINR, isNegative, isPositive } from '@/utils/currency';
+import {
+  type FilterSection,
+  type FilterValues,
+  activeFilterCount,
+  filterDefaults,
+} from '@/utils/filters';
 
-type Filter = 'all' | 'owed';
-const FILTERS = [
-  { key: 'all', label: 'All suppliers' },
-  { key: 'owed', label: 'I owe money' },
-] as const;
+const SORTS = {
+  az: { label: 'Name A–Z', sort: 'name', order: 'asc' },
+  za: { label: 'Name Z–A', sort: 'name', order: 'desc' },
+  most: { label: 'I owe most', sort: 'balance', order: 'desc' },
+  least: { label: 'I owe least', sort: 'balance', order: 'asc' },
+  new: { label: 'New to old', sort: 'createdAt', order: 'desc' },
+  old: { label: 'Old to new', sort: 'createdAt', order: 'asc' },
+} as const;
+type SortKey = keyof typeof SORTS;
+
+const SECTIONS: FilterSection[] = [
+  {
+    kind: 'choice',
+    key: 'sort',
+    title: 'Sort by',
+    sort: true,
+    default: 'az',
+    options: (Object.keys(SORTS) as SortKey[]).map((k) => ({ key: k, label: SORTS[k].label })),
+  },
+  {
+    kind: 'choice',
+    key: 'show',
+    title: 'Balance',
+    default: 'all',
+    options: [
+      { key: 'all', label: 'All suppliers' },
+      { key: 'owed', label: 'I owe money' },
+    ],
+  },
+  {
+    kind: 'choice',
+    key: 'status',
+    title: 'Supplier status',
+    default: 'all',
+    chip: (l) => `${l} suppliers`,
+    options: [
+      { key: 'all', label: 'All' },
+      { key: 'active', label: 'Active' },
+      { key: 'off', label: 'Switched off' },
+    ],
+  },
+];
 
 export default function SuppliersScreen() {
   return (
@@ -43,10 +86,20 @@ export default function SuppliersScreen() {
 function SuppliersList() {
   const open = useOpenDetail('/supplier/[id]');
   const { can } = useAuth();
-  const [filter, setFilter] = useState<Filter>('all');
+  const [values, setValues] = useState<FilterValues>(() => filterDefaults(SECTIONS));
   const [search, setSearch] = useState('');
+  const filter = values.show ?? 'all';
+  const status = values.status ?? 'all';
+  const sort = SORTS[(values.sort as SortKey) ?? 'az'] ?? SORTS.az;
+  const filtered = activeFilterCount(SECTIONS, values) > 0;
   const list = usePagedList<SupplierRow>(
-    `/suppliers${query({ q: search.trim(), owed: filter === 'owed', sort: filter === 'owed' ? 'balance' : 'name', order: filter === 'owed' ? 'desc' : 'asc' })}`,
+    `/suppliers${query({
+      q: search.trim(),
+      owed: filter === 'owed',
+      isActive: status === 'all' ? undefined : String(status === 'active'),
+      sort: sort.sort,
+      order: sort.order,
+    })}`,
   );
   return (
     <View style={pageStyle}>
@@ -56,7 +109,7 @@ function SuppliersList() {
         onChangeText={setSearch}
         placeholder="Search name or mobile number"
       />
-      <Segmented options={FILTERS} value={filter} onChange={setFilter} />
+      <FilterBar sections={SECTIONS} values={values} onChange={setValues} />
       {list.loading ? (
         <Loading />
       ) : (
@@ -77,11 +130,17 @@ function SuppliersList() {
                 title={
                   filter === 'owed'
                     ? 'You owe no supplier anything'
-                    : search.trim()
+                    : search.trim() || filtered
                       ? 'No suppliers match'
                       : 'No suppliers yet'
                 }
-                note={filter === 'all' && !search.trim() ? 'Tap + to add a supplier.' : undefined}
+                note={
+                  !filtered && !search.trim()
+                    ? 'Tap + to add a supplier.'
+                    : filtered
+                      ? 'Try removing a filter.'
+                      : undefined
+                }
               />
             }
             renderItem={({ item }) => (

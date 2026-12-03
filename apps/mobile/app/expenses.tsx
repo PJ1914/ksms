@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { moneyString } from '@ksms/validation';
 import { getData, postData, query } from '@/api/client';
@@ -25,6 +25,9 @@ import { useSubmit } from '@/hooks/useSubmit';
 import { colors } from '@/theme/colors';
 import { formatINR } from '@/utils/currency';
 import { friendlyError } from '@/utils/errors';
+import { FilterBar } from '@/components/Filters';
+import { type FilterSection, type FilterValues, dateRange, filterDefaults } from '@/utils/filters';
+import { todayInIndia } from '@/utils/today';
 
 const METHODS = [
   { key: 'CASH', label: 'Cash' },
@@ -33,9 +36,56 @@ const METHODS = [
   { key: 'BANK_TRANSFER', label: 'Bank' },
 ] as const;
 
+/** Every expense filter; categories come from the shop. */
+function expenseSections(categories: ExpenseCategoryRow[]): FilterSection[] {
+  return [
+    { kind: 'date', key: 'date', title: 'Date' },
+    ...(categories.length
+      ? [
+          {
+            kind: 'choice' as const,
+            key: 'category',
+            title: 'Category',
+            default: 'all',
+            options: [
+              { key: 'all', label: 'All' },
+              ...categories.map((c) => ({ key: c.id, label: c.name })),
+            ],
+          },
+        ]
+      : []),
+    {
+      kind: 'choice',
+      key: 'method',
+      title: 'Paid by',
+      default: 'all',
+      options: [
+        { key: 'all', label: 'Any' },
+        { key: 'CASH', label: 'Cash' },
+        { key: 'UPI', label: 'UPI' },
+        { key: 'CARD', label: 'Card' },
+        { key: 'BANK_TRANSFER', label: 'Bank' },
+        { key: 'OTHER', label: 'Other' },
+      ],
+    },
+    {
+      kind: 'choice',
+      key: 'cancelled',
+      title: 'Cancelled expenses',
+      default: 'show',
+      options: [
+        { key: 'show', label: 'Show' },
+        { key: 'hide', label: 'Hide' },
+      ],
+      chip: () => 'Cancelled hidden',
+    },
+  ];
+}
+
 export default function ExpensesScreen() {
   const { can } = useAuth();
   const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<FilterValues>({});
   const [adding, setAdding] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [categoryId, setCategoryId] = useState('');
@@ -48,12 +98,22 @@ export default function ExpensesScreen() {
   const [catError, setCatError] = useState<string | null>(null);
 
   const { run, busy, error, setError } = useSubmit();
-  const list = usePagedList<ExpenseRow>(
-    `/expenses${query({ q: search.trim(), includeCancelled: true })}`,
-  );
   const cats = useLoad(
     () => getData<ExpenseCategoryRow[]>('/expense-categories?activeOnly=true'),
     [],
+  );
+  const sections = useMemo(() => expenseSections(cats.data ?? []), [cats.data]);
+  const values = { ...filterDefaults(sections), ...filters };
+  const range = dateRange(values.date ?? 'any', todayInIndia());
+  const list = usePagedList<ExpenseRow>(
+    `/expenses${query({
+      q: search.trim(),
+      includeCancelled: values.cancelled !== 'hide',
+      categoryId: values.category && values.category !== 'all' ? values.category : undefined,
+      method: values.method && values.method !== 'all' ? values.method : undefined,
+      from: range.from,
+      to: range.to,
+    })}`,
   );
 
   if (!can('expense.read')) {
@@ -122,6 +182,7 @@ export default function ExpensesScreen() {
         onChangeText={setSearch}
         placeholder="Search expense description or category"
       />
+      <FilterBar sections={sections} values={values} onChange={setFilters} />
 
       {can('expense.create') ? (
         adding ? (

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { newKey, postData } from '@/api/client';
+import { getData, newKey, postData } from '@/api/client';
 import { useAuth } from '@/auth/AuthProvider';
 import { api } from '@/auth/session';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
@@ -21,6 +21,7 @@ import { icons } from '@/theme/art';
 import { colors } from '@/theme/colors';
 import { buyingFeedback } from '@/utils/buying';
 import { friendlyError } from '@/utils/errors';
+import { todayInIndia } from '@/utils/today';
 import {
   SELL_BY,
   type SellBy,
@@ -38,6 +39,13 @@ const GST_RATES = [
   { key: '28', label: '28%' },
 ] as const;
 
+const EXPIRY_CHOICES = [
+  { key: 'no', label: 'No expiry' },
+  { key: 'yes', label: 'Has expiry date' },
+] as const;
+
+const BARCODE_RE = /^[A-Za-z0-9._-]{3,64}$/;
+
 export default function NewProductScreen() {
   const { can } = useAuth();
   const params = useLocalSearchParams<{ barcode?: string }>();
@@ -54,6 +62,11 @@ export default function NewProductScreen() {
   const [scanning, setScanning] = useState(false);
   const [gstRate, setGstRate] = useState<string>('NONE');
   const [hsnCode, setHsnCode] = useState('');
+  const [minStockLevel, setMinStockLevel] = useState('');
+  const [expiry, setExpiry] = useState<'no' | 'yes'>('no');
+  const [expiryDate, setExpiryDate] = useState('');
+  /** Another product that already has the typed barcode (checked as you type or scan). */
+  const [barcodeOwner, setBarcodeOwner] = useState<{ id: string; name: string } | null>(null);
   const [units, setUnits] = useState<UnitRow[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +81,30 @@ export default function NewProductScreen() {
       .then((r) => setUnits(r.data))
       .catch((e) => setError(friendlyError(e)));
   }, []);
+
+  // Warn as soon as a barcode is already on another product, instead of only after Save.
+  useEffect(() => {
+    const code = barcode.trim();
+    setBarcodeOwner(null);
+    if (!BARCODE_RE.test(code)) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      getData<{ product: { id: string; name: string } }>(
+        `/products/by-barcode/${encodeURIComponent(code)}`,
+      )
+        .then((r) => {
+          if (!stale && r.product.id !== createdProduct.current?.id) {
+            setBarcodeOwner({ id: r.product.id, name: r.product.name });
+          }
+        })
+        // not found is the good case; on a bad signal the server still checks again on Save
+        .catch(() => undefined);
+    }, 400);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [barcode]);
 
   const unitLabel = sellBy === 'KG' ? '1 kg' : sellBy === 'L' ? '1 litre' : '1 piece';
   const unitCode = sellBy === 'KG' ? 'kg' : sellBy === 'L' ? 'L' : 'pcs';
@@ -86,9 +123,18 @@ export default function NewProductScreen() {
       isTaxable: gstRate !== 'NONE',
       gstRatePercent: gstRate !== 'NONE' ? gstRate : '',
       hsnCode,
+      minStockLevel,
+      trackExpiry: expiry === 'yes',
+      expiryDate: expiry === 'yes' ? expiryDate : '',
+      today: todayInIndia(),
     };
     const problem = validateProductForm(input);
     if (problem) return setError(problem);
+    if (barcodeOwner) {
+      return setError(
+        `This barcode is already on "${barcodeOwner.name}". Use a different barcode or leave it empty.`,
+      );
+    }
     if (!units) return setError('Still loading units. Please wait a moment.');
     setBusy(true);
     setError(null);
@@ -135,6 +181,10 @@ export default function NewProductScreen() {
     setOpeningCost('');
     setSupplierId('');
     setHsnCode('');
+    setMinStockLevel('');
+    setExpiry('no');
+    setExpiryDate('');
+    setBarcodeOwner(null);
     setBusy(false);
   }
 
@@ -205,6 +255,22 @@ export default function NewProductScreen() {
             <Ionicons name="barcode-outline" size={24} color={colors.text} />
           </Pressable>
         </View>
+        {barcodeOwner ? (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`This barcode is already on ${barcodeOwner.name}. Open that product`}
+            onPress={() =>
+              router.push({ pathname: '/product/[id]', params: { id: barcodeOwner.id } })
+            }
+            style={styles.taken}
+          >
+            <Ionicons name="alert-circle" size={20} color={colors.danger} />
+            <Text style={styles.takenText}>
+              Already on <Text style={{ fontWeight: '800' }}>{barcodeOwner.name}</Text>. Tap to open
+              it, or use a different barcode.
+            </Text>
+          </Pressable>
+        ) : null}
 
         {canAdjustStock ? (
           <Field
@@ -230,6 +296,31 @@ export default function NewProductScreen() {
               <SupplierPicker value={supplierId} onChange={setSupplierId} />
             ) : null}
           </>
+        ) : null}
+
+        <Field
+          label={`Remind me when stock is below (${unitCode}, optional)`}
+          value={minStockLevel}
+          onChangeText={setMinStockLevel}
+          keyboardType="decimal-pad"
+          placeholder="e.g. 5"
+          hint="It shows in Low stock, so you know when to buy more."
+        />
+        <Choice label="Expiry date" options={EXPIRY_CHOICES} value={expiry} onChange={setExpiry} />
+        {expiry === 'yes' && canAdjustStock && openingQuantity.trim() !== '' ? (
+          <Field
+            label="Expiry date of this stock"
+            value={expiryDate}
+            onChangeText={setExpiryDate}
+            placeholder="YYYY-MM-DD, e.g. 2027-03-31"
+            keyboardType="numbers-and-punctuation"
+            maxLength={10}
+            hint="The oldest stock is sold first. You will be asked for the date each time new stock arrives."
+          />
+        ) : expiry === 'yes' ? (
+          <Text style={styles.note}>
+            You will be asked for the expiry date each time stock is added.
+          </Text>
         ) : null}
 
         <Pressable
@@ -337,4 +428,16 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   savedText: { flex: 1, color: colors.success, fontWeight: '700' },
+  taken: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.dangerSoft,
+    borderRadius: 12,
+    padding: 10,
+    marginTop: -6,
+    marginBottom: 12,
+  },
+  takenText: { flex: 1, color: colors.danger },
+  note: { color: colors.textMuted, fontSize: 13, marginTop: -4, marginBottom: 12 },
 });

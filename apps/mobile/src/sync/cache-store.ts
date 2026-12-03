@@ -289,6 +289,12 @@ export async function searchCachedCustomers(
     sort?: 'name' | 'balance' | 'createdAt';
     order?: 'asc' | 'desc';
     activeOnly?: boolean;
+    /** Only switched-off customers. */
+    inactiveOnly?: boolean;
+    /** Balance exactly 0. */
+    settled?: boolean;
+    /** Owes at least this many rupees (a decimal string). */
+    minOwed?: string;
   } = {},
 ): Promise<CustomerRow[]> {
   const term = (opts.q ?? '').trim().toLowerCase();
@@ -318,11 +324,18 @@ export async function searchCachedCustomers(
     isActive: r.is_active === 1,
     version: r.version,
   }));
-  if (opts.owes) {
+  if (opts.inactiveOnly) list = list.filter((c) => !c.isActive);
+  // the same rules as the server: "owes at least" wins, then owes / paid ahead / all clear
+  if (opts.minOwed) {
+    const min = new Decimal(opts.minOwed);
+    list = list.filter((c) => new Decimal(c.balance).gt(0) && new Decimal(c.balance).gte(min));
+  } else if (opts.owes) {
     list = list.filter((c) => new Decimal(c.balance).gt(0));
     if (!opts.sort) opts = { ...opts, sort: 'balance', order: 'desc' };
   } else if (opts.advance) {
     list = list.filter((c) => new Decimal(c.balance).lt(0));
+  } else if (opts.settled) {
+    list = list.filter((c) => new Decimal(c.balance).isZero());
   }
   if (opts.sort === 'balance') {
     const dir = opts.order === 'asc' ? 1 : -1;

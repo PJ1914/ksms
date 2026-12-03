@@ -24,15 +24,55 @@ import { usePagedList } from '@/hooks/useLoad';
 import { useSubmit } from '@/hooks/useSubmit';
 import { absMoney, formatINR, isPositive } from '@/utils/currency';
 import { words } from '@/utils/format';
+import { FilterBar } from '@/components/Filters';
+import { type FilterSection, type FilterValues, dateRange, filterDefaults } from '@/utils/filters';
+import { todayInIndia } from '@/utils/today';
 
 const KINDS = [
   { key: 'CASH_IN', label: 'Cash in (+)' },
   { key: 'CASH_OUT', label: 'Cash out (-)' },
 ] as const;
 
+const SECTIONS: FilterSection[] = [
+  { kind: 'date', key: 'date', title: 'Date' },
+  {
+    kind: 'choice',
+    key: 'kind',
+    title: 'Type of entry',
+    default: 'all',
+    options: [
+      { key: 'all', label: 'All' },
+      { key: 'SALE_RECEIPT', label: 'Sales' },
+      { key: 'CUSTOMER_COLLECTION', label: 'Khata payments' },
+      { key: 'SUPPLIER_PAYMENT', label: 'Paid to suppliers' },
+      { key: 'EXPENSE', label: 'Expenses' },
+      { key: 'REFUND', label: 'Refunds' },
+      { key: 'CASH_IN', label: 'Cash in' },
+      { key: 'CASH_OUT', label: 'Cash out' },
+      { key: 'REVERSAL', label: 'Reversals' },
+      { key: 'OPENING_BALANCE', label: 'Opening balance' },
+    ],
+  },
+  {
+    kind: 'choice',
+    key: 'method',
+    title: 'Money by',
+    default: 'all',
+    options: [
+      { key: 'all', label: 'Any' },
+      { key: 'CASH', label: 'Cash' },
+      { key: 'UPI', label: 'UPI' },
+      { key: 'CARD', label: 'Card' },
+      { key: 'BANK_TRANSFER', label: 'Bank' },
+      { key: 'OTHER', label: 'Other' },
+    ],
+  },
+];
+
 export default function CashbookScreen() {
   const { can } = useAuth();
   const [search, setSearch] = useState('');
+  const [values, setValues] = useState<FilterValues>(() => filterDefaults(SECTIONS));
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<'CASH_IN' | 'CASH_OUT'>('CASH_IN');
   const [amount, setAmount] = useState('');
@@ -42,7 +82,14 @@ export default function CashbookScreen() {
   const list = usePagedList<
     CashbookEntryRow,
     { summary?: { totalIn: string; totalOut: string; net: string; cashNet: string } }
-  >(`/cashbook${query({ q: search.trim() })}`);
+  >(
+    `/cashbook${query({
+      q: search.trim(),
+      kind: values.kind && values.kind !== 'all' ? values.kind : undefined,
+      method: values.method && values.method !== 'all' ? values.method : undefined,
+      ...dateRange(values.date ?? 'any', todayInIndia()),
+    })}`,
+  );
 
   if (!can('cashbook.read')) {
     return (
@@ -85,6 +132,7 @@ export default function CashbookScreen() {
       ) : null}
 
       <SearchBox value={search} onChangeText={setSearch} placeholder="Search cashbook entries" />
+      <FilterBar sections={SECTIONS} values={values} onChange={setValues} />
 
       {can('cashbook.manage') ? (
         adding ? (

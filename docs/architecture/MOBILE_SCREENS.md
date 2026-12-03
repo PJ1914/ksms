@@ -122,12 +122,58 @@ animations" setting is on. It plays once per launch (not when switching back to 
 
 ## Buying prices (Add product, Add stock, Fix buying prices)
 
-- **Add product:** when "In stock right now" has a quantity, "Buying price per piece/kg/litre (what you paid)"
-  appears beside it and is required: more than ₹0 and not above the selling price. A live line shows the margin
-  ("You make ₹1.50 on 1 piece (15%)").
+- **Add product:** "Buying price per piece/kg/litre (what you paid)" sits under "In stock right now" and is
+  required once a quantity is entered: more than ₹0 and not above the selling price. A live line shows the margin
+  ("You make ₹1.50 on 1 piece (15%)"). The same screen also sets:
+  - **Low-stock reminder** (`minStockLevel`, base unit, optional), so the product shows in Low stock.
+  - **Expiry date** switch (`trackExpiry`, only at creation; switching it on later is not offered because existing
+    untracked stock would have no batch). With opening stock, the expiry date (YYYY-MM-DD, not in the past) is
+    required and the server names the batch `EXP-<date>`.
+  - **Barcode already used:** while typing or after a scan, `GET /products/by-barcode/:code` is checked; if another
+    product has it, a red line names that product (tap to open it) and Save is refused. The server checks again.
 - **Add stock:** the reason "New stock arrived" comes first and needs the buying price, pre-filled with the last
   one paid (in the chosen unit) so it only needs confirming. "Found stock" and "Count correction" may leave it
   empty (the average cost is used). Deliveries entered here never count as profit.
 - **Fix buying prices** (More → Shop, needs `stock.adjust` and `report.inventory`): products with no buying price,
   or all products, each with a price box and Save. It corrects the cost of the stock on the shelf only (quantity
   unchanged, logged), and shows how many are done.
+
+## Fast billing (New bill, Add items)
+
+- **Sold most often:** a row of big buttons with the branch's top 12 products of the last 30 days
+  (`GET /sales/quick-items`, `sale.create`, ranked by how many completed bills they were on; inactive products are
+  left out). It sits on the phone's New bill screen under "Add item by name", and on Add items (and the desktop
+  product list) while nothing is typed and no category is chosen. One tap puts a packet on the bill; a loose or
+  unpriced item opens its quantity picker. Items already on the bill show their quantity. Hidden for a new shop
+  or with no connection.
+- **Same as last time:** when a customer is chosen and the bill is empty, a card shows their latest completed bill
+  in this branch (`GET /sales/quick-items/last-bill?customerId=`) and adds all of it with one tap. Lines of the same
+  product are joined; products no longer sold are left out. Today's prices apply, because the bill is priced again
+  by the server (preview and checkout), never from the old bill.
+
+## Sort & filter (Stock, Khata, Suppliers, Purchases, Expenses, Cashbook, Collections)
+
+One pattern on every list, like a shopping or files app (`src/components/Filters.tsx`, rules in
+`src/utils/filters.ts`):
+
+- Under the search box, a **Sort & filter** button (it turns dark and shows the count when filters are on) and one
+  chip per active filter; tapping a chip's × removes just that filter. A sort that is not the normal order also
+  shows as a chip ("Sort: Owes most").
+- The button opens a bottom sheet with every option: **Sort by** first, then each filter as one-tap choices, date
+  filters (Today, Yesterday, Last 7 / 30 days, This month, Last month, or two typed dates), and amount boxes.
+  Nothing changes until **Show results**; **Clear all** resets the filters but keeps the sort.
+- Date choices are India-calendar days, sent as `from`/`to`.
+
+| Screen      | Sort                                     | Filters                                                                               |
+| ----------- | ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| Stock       | Name A–Z / Z–A, least / most stock first | Stock level (low, out of stock, in stock, expiring in 30 days), category, status      |
+| Khata       | Name, owes most / least, new / old       | Balance (owe money, paid ahead, all clear), owes at least ₹, active / switched off    |
+| Suppliers   | Name, I owe most / least, new / old      | I owe money, active / switched off                                                    |
+| Purchases   | (newest first)                           | Status, still to pay, purchase date; plus a search box (purchase or supplier bill no) |
+| Expenses    | (newest first)                           | Date, category, paid by, hide cancelled                                               |
+| Cashbook    | (newest first)                           | Date, type of entry, money by (the totals card follows the filters)                   |
+| Collections | (newest first)                           | Date, status, paid by                                                                 |
+
+Stock keeps its category picture chips as a shortcut (the same filter as in the sheet). The Home "Low stock" tile
+opens Stock already filtered to low stock (`?level=low`). Khata's offline list applies the same filters to the
+customers saved on the phone.

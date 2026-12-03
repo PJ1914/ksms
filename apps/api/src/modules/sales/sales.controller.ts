@@ -39,10 +39,12 @@ import {
   HeldBillDto,
   HeldBillsQuery,
   InvoicesQuery,
+  LastBillQuery,
   PreviewSaleDto,
   ReturnsQuery,
   SalesQuery,
 } from './sales.dto';
+import { QuickItemsService } from './quick-items.service';
 import { SalesReconciliationService } from './sales-reconciliation.service';
 import { SalesService } from './sales.service';
 
@@ -69,6 +71,7 @@ export class SalesController {
     private readonly reconciliation: SalesReconciliationService,
     private readonly runner: ReconciliationRunner,
     private readonly idempotency: IdempotencyService,
+    private readonly quickItems: QuickItemsService,
   ) {}
 
   private async idempotent<T>(
@@ -121,6 +124,29 @@ export class SalesController {
     return this.runner.run('sales', t.organizationId, t.branchId, (db) =>
       this.reconciliation.run(t, db),
     );
+  }
+
+  // Declared before 'sales/:id' so these paths are never read as a bill id.
+  @Get('sales/quick-items')
+  @ReadOnlySafe()
+  @RequirePermission('sale.create')
+  @ApiOperation({
+    summary:
+      'Counter shortcuts: the products this branch sold on the most bills in the last 30 days',
+  })
+  frequentItems(@Tenant() t: TenantContext) {
+    return this.quickItems.frequent(t);
+  }
+
+  @Get('sales/quick-items/last-bill')
+  @ReadOnlySafe()
+  @RequirePermission('sale.create')
+  @ApiOperation({
+    summary:
+      "A customer's latest completed bill in this branch, as lines to add again (re-priced at today's prices)",
+  })
+  lastBill(@Tenant() t: TenantContext, @Query() q: LastBillQuery) {
+    return this.quickItems.lastBill(t, q.customerId);
   }
 
   @Get('sales')

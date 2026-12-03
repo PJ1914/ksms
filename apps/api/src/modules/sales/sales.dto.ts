@@ -111,6 +111,10 @@ export class SalesQuery extends KeysetQuery {
   @IsOptional() @trim() @IsString() @MaxLength(40) q?: string;
 }
 
+export class LastBillQuery {
+  @IsUUID() customerId!: string;
+}
+
 export class CancelSaleDto {
   @trim() @IsString() @Length(5, 200) reason!: string;
 }

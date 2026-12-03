@@ -80,6 +80,13 @@ export class BalancesQuery {
   @IsOptional() @IsIn(['true', 'false']) inStock?: 'true' | 'false';
   /** Only products whose average buying cost is not set (₹0). Needs stock.view_cost. */
   @IsOptional() @IsIn(['true', 'false']) costMissing?: 'true' | 'false';
+  /** Only products with nothing on the shelf (zero or below). */
+  @IsOptional() @IsIn(['true', 'false']) outOfStock?: 'true' | 'false';
+  @IsOptional() @IsIn(['ACTIVE', 'INACTIVE', 'DISCONTINUED']) status?:
+    'ACTIVE' | 'INACTIVE' | 'DISCONTINUED';
+  /** name (default) or quantity on hand; ties go by name. */
+  @IsOptional() @IsIn(['name', 'quantity']) sort?: 'name' | 'quantity';
+  @IsOptional() @IsIn(['asc', 'desc']) order?: 'asc' | 'desc';
 }
 
 /** Correct a product's average buying cost for the stock already on hand (no quantity change). */

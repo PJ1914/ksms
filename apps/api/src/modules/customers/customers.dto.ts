@@ -83,6 +83,12 @@ export class CustomersQuery {
   @IsOptional() @bool() @IsBoolean() owes?: boolean;
   /** true = only customers who have paid ahead (the shop holds their money). */
   @IsOptional() @bool() @IsBoolean() advance?: boolean;
+  /** Customers who owe nothing and hold no advance (balance exactly 0). */
+  @IsOptional() @bool() @IsBoolean() settled?: boolean;
+  /** Customers who owe at least this much, in rupees (a decimal string like "500"). */
+  @IsOptional()
+  @Matches(MONEY, { message: 'minOwed must be a decimal string like "500"' })
+  minOwed?: string;
   @IsOptional() @IsIn(['name', 'balance', 'createdAt']) sort?: 'name' | 'balance' | 'createdAt';
   @IsOptional() @IsIn(['asc', 'desc']) order?: 'asc' | 'desc';
 }

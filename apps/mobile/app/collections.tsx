@@ -16,25 +16,49 @@ import {
   Loading,
   pageStyle,
   SearchBox,
-  Segmented,
 } from '@/components/ui';
+import { FilterBar } from '@/components/Filters';
 import { icons, illustrations } from '@/theme/art';
 import { usePagedList } from '@/hooks/useLoad';
 import { useSubmit } from '@/hooks/useSubmit';
 import { colors } from '@/theme/colors';
 import { formatINR } from '@/utils/currency';
 import { formatDateTime } from '@/utils/format';
+import { type FilterSection, type FilterValues, dateRange, filterDefaults } from '@/utils/filters';
+import { todayInIndia } from '@/utils/today';
 
-type StatusFilter = 'ALL' | 'COMPLETED' | 'REVERSED';
-const FILTERS = [
-  { key: 'ALL', label: 'All' },
-  { key: 'COMPLETED', label: 'Completed' },
-  { key: 'REVERSED', label: 'Reversed' },
-] as const;
+const SECTIONS: FilterSection[] = [
+  { kind: 'date', key: 'date', title: 'Date' },
+  {
+    kind: 'choice',
+    key: 'status',
+    title: 'Status',
+    default: 'all',
+    options: [
+      { key: 'all', label: 'All' },
+      { key: 'COMPLETED', label: 'Completed' },
+      { key: 'REVERSED', label: 'Reversed' },
+    ],
+  },
+  {
+    kind: 'choice',
+    key: 'method',
+    title: 'Paid by',
+    default: 'all',
+    options: [
+      { key: 'all', label: 'Any' },
+      { key: 'CASH', label: 'Cash' },
+      { key: 'UPI', label: 'UPI' },
+      { key: 'CARD', label: 'Card' },
+      { key: 'BANK_TRANSFER', label: 'Bank' },
+      { key: 'OTHER', label: 'Other' },
+    ],
+  },
+];
 
 export default function CollectionsScreen() {
   const { can } = useAuth();
-  const [status, setStatus] = useState<StatusFilter>('ALL');
+  const [values, setValues] = useState<FilterValues>(() => filterDefaults(SECTIONS));
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<CollectionRow | null>(null);
   const [reason, setReason] = useState('');
@@ -43,7 +67,9 @@ export default function CollectionsScreen() {
   const list = usePagedList<CollectionRow>(
     `/collections${query({
       q: search.trim(),
-      ...(status !== 'ALL' ? { status } : {}),
+      status: values.status && values.status !== 'all' ? values.status : undefined,
+      method: values.method && values.method !== 'all' ? values.method : undefined,
+      ...dateRange(values.date ?? 'any', todayInIndia()),
     })}`,
   );
 
@@ -78,7 +104,7 @@ export default function CollectionsScreen() {
         onChangeText={setSearch}
         placeholder="Search receipt no, customer, or reference"
       />
-      <Segmented options={FILTERS} value={status} onChange={setStatus} />
+      <FilterBar sections={SECTIONS} values={values} onChange={setValues} />
 
       {selected ? (
         <Card>

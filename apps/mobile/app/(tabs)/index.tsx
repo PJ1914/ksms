@@ -236,7 +236,7 @@ export default function HomeScreen() {
             label="Low stock"
             value={data?.lowStock}
             warn
-            onPress={() => router.push('/(tabs)/stock')}
+            onPress={() => router.push({ pathname: '/(tabs)/stock', params: { level: 'low' } })}
           />
           <Tile
             width={tileW}

@@ -27,6 +27,17 @@ const addDays = (isoDate: string, days: number) => {
 };
 const EXPIRING_SOON_DAYS = 30;
 
+/** Stock list order from a whitelist (never raw input in SQL); the id breaks ties so pages never overlap. */
+function balancesOrder(q: Pick<BalancesQuery, 'sort' | 'order'>): Prisma.Sql {
+  const desc = q.order === 'desc';
+  if (q.sort === 'quantity') {
+    return desc
+      ? Prisma.sql`COALESCE(b.quantity_on_hand, 0) DESC, p.name ASC, p.id ASC`
+      : Prisma.sql`COALESCE(b.quantity_on_hand, 0) ASC, p.name ASC, p.id ASC`;
+  }
+  return desc ? Prisma.sql`p.name DESC, p.id DESC` : Prisma.sql`p.name ASC, p.id ASC`;
+}
+
 /** Read-only inventory views. All of them are scoped to the caller's organization AND branch. */
 @Injectable()
 export class InventoryQueriesService {
@@ -67,6 +78,8 @@ export class InventoryQueriesService {
       );
     }
     if (q.inStock === 'true') conditions.push(Prisma.sql`COALESCE(b.quantity_on_hand, 0) > 0`);
+    if (q.outOfStock === 'true') conditions.push(Prisma.sql`COALESCE(b.quantity_on_hand, 0) <= 0`);
+    if (q.status) conditions.push(Prisma.sql`p.status = ${q.status}::"ProductStatus"`);
     if (q.costMissing === 'true' && includeCost)
       conditions.push(Prisma.sql`COALESCE(b.average_cost, 0) = 0`);
     const where = Prisma.join(conditions, ' AND ');
@@ -102,7 +115,7 @@ export class InventoryQueriesService {
                  LIMIT 1) AS selling
         ${from}
         WHERE ${where}
-        ORDER BY p.name ASC, p.id ASC
+        ORDER BY ${balancesOrder(q)}
         LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
       // Capped count (FIXES F12): never scans more than COUNT_CAP + 1 rows for a total.
       this.prisma.$queryRaw<{ n: bigint }[]>`

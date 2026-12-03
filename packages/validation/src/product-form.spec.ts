@@ -173,6 +173,51 @@ describe('buildProductPayload', () => {
     });
   });
 
+  it('sends the low-stock reminder and checks it is a number', () => {
+    const form = { name: 'Parle-G', sellBy: 'PCS' as const, price: '10' };
+    expect(validateProductForm({ ...form, minStockLevel: 'five' })).toMatch(/low-stock/i);
+    expect(validateProductForm({ ...form, minStockLevel: '5' })).toBeNull();
+    expect(validateProductForm({ ...form, minStockLevel: '' })).toBeNull();
+    expect(buildProductPayload({ ...form, minStockLevel: ' 5 ' }, units)).toMatchObject({
+      minStockLevel: '5',
+    });
+    expect(buildProductPayload(form, units)).not.toHaveProperty('minStockLevel');
+  });
+
+  it('a product with an expiry date needs the date of its opening stock, not one in the past', () => {
+    const form = {
+      name: 'Curd',
+      sellBy: 'PCS' as const,
+      price: '30',
+      openingQuantity: '10',
+      openingCost: '25',
+      trackExpiry: true,
+      today: '2026-12-03',
+    };
+    expect(validateProductForm(form)).toMatch(/expiry date/i);
+    expect(validateProductForm({ ...form, expiryDate: '2026-02-30' })).toMatch(/YYYY-MM-DD/);
+    expect(validateProductForm({ ...form, expiryDate: '2026-12-02' })).toMatch(/already expired/);
+    expect(validateProductForm({ ...form, expiryDate: '2026-12-03' })).toBeNull(); // last day is fine
+    expect(validateProductForm({ ...form, openingQuantity: '' })).toBeNull(); // no stock, no date
+    expect(validateProductForm({ ...form, trackExpiry: false })).toBeNull();
+
+    expect(buildProductPayload(form, units)).toMatchObject({ trackExpiry: true });
+    expect(buildProductPayload({ ...form, trackExpiry: false }, units)).not.toHaveProperty(
+      'trackExpiry',
+    );
+    expect(
+      buildOpeningStockPayload('p-1', 'u-pcs', { ...form, expiryDate: '2027-01-15' }),
+    ).toMatchObject({ expiryDate: '2027-01-15' });
+    // a date typed while the switch is off is not sent
+    expect(
+      buildOpeningStockPayload('p-1', 'u-pcs', {
+        ...form,
+        trackExpiry: false,
+        expiryDate: '2027-01-15',
+      }),
+    ).not.toHaveProperty('expiryDate');
+  });
+
   it('fails clearly if the server has no such unit', () => {
     expect(() => buildProductPayload({ name: 'Oil', sellBy: 'L', price: '1' }, [])).toThrow(/L/);
   });

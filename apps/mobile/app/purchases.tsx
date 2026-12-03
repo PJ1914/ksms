@@ -12,30 +12,74 @@ import {
   ListRow,
   Loading,
   pageStyle,
-  Segmented,
+  SearchBox,
 } from '@/components/ui';
+import { FilterBar } from '@/components/Filters';
 import { icons, illustrations } from '@/theme/art';
 import { usePagedList } from '@/hooks/useLoad';
 import { formatINR, isPositive } from '@/utils/currency';
 import { formatDate, purchaseTone, words } from '@/utils/format';
+import {
+  type FilterSection,
+  type FilterValues,
+  activeFilterCount,
+  dateRange,
+  filterDefaults,
+} from '@/utils/filters';
+import { todayInIndia } from '@/utils/today';
 
-type Filter = 'all' | 'waiting' | 'unpaid';
-const FILTERS = [
-  { key: 'all', label: 'All' },
-  { key: 'waiting', label: 'Waiting for goods' },
-  { key: 'unpaid', label: 'Unpaid' },
-] as const;
+const SECTIONS: FilterSection[] = [
+  {
+    kind: 'choice',
+    key: 'status',
+    title: 'Status',
+    default: 'all',
+    options: [
+      { key: 'all', label: 'All' },
+      { key: 'DRAFT', label: 'Draft' },
+      { key: 'CONFIRMED', label: 'Waiting for goods' },
+      { key: 'PARTIALLY_RECEIVED', label: 'Partly received' },
+      { key: 'RECEIVED', label: 'Received' },
+      { key: 'CANCELLED', label: 'Cancelled' },
+    ],
+  },
+  {
+    kind: 'choice',
+    key: 'payment',
+    title: 'Payment',
+    default: 'all',
+    options: [
+      { key: 'all', label: 'All' },
+      { key: 'unpaid', label: 'Still to pay' },
+    ],
+  },
+  { kind: 'date', key: 'date', title: 'Purchase date' },
+];
 
 export default function PurchasesScreen() {
   const { can } = useAuth();
-  const [filter, setFilter] = useState<Filter>('all');
+  const [values, setValues] = useState<FilterValues>(() => filterDefaults(SECTIONS));
+  const [search, setSearch] = useState('');
+  const filtered = activeFilterCount(SECTIONS, values) > 0;
+  const range = dateRange(values.date ?? 'any', todayInIndia());
   const list = usePagedList<PurchaseRow>(
-    `/purchases${query({ unpaid: filter === 'unpaid', status: filter === 'waiting' ? 'CONFIRMED' : undefined })}`,
+    `/purchases${query({
+      q: search.trim(),
+      unpaid: values.payment === 'unpaid',
+      status: values.status && values.status !== 'all' ? values.status : undefined,
+      from: range.from,
+      to: range.to,
+    })}`,
   );
   return (
     <View style={pageStyle}>
       <Stack.Screen options={{ title: 'Purchases' }} />
-      <Segmented options={FILTERS} value={filter} onChange={setFilter} />
+      <SearchBox
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Search purchase or supplier bill number"
+      />
+      <FilterBar sections={SECTIONS} values={values} onChange={setValues} />
       {list.loading ? (
         <Loading />
       ) : (
@@ -53,8 +97,14 @@ export default function PurchasesScreen() {
             ListEmptyComponent={
               <EmptyState
                 art={illustrations.emptyPurchases}
-                title="No purchases here"
-                note={filter === 'all' ? 'Tap + to record goods you bought.' : undefined}
+                title={filtered || search.trim() ? 'No purchases match' : 'No purchases yet'}
+                note={
+                  filtered
+                    ? 'Try removing a filter.'
+                    : search.trim()
+                      ? undefined
+                      : 'Tap + to record goods you bought.'
+                }
               />
             }
             renderItem={({ item }) => (

@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import type { ProductDetail, ProductRow } from '@/api/types';
 import { useCart } from '@/cart/CartProvider';
 import { CategoryChips, type CategoryChipItem } from '@/components/CategoryChips';
 import { ListFooter } from '@/components/ListFooter';
+import { FrequentItems, type QuickProduct } from '@/components/QuickItems';
 import {
   Badge,
   Button,
@@ -45,19 +46,27 @@ interface Quote {
 
 /** Loose goods (weighed or measured) need a quantity; packets and pieces are added one at a time. */
 const LOOSE_UNITS = new Set(['kg', 'g', 'gm', 'l', 'ml', 'ltr', 'litre']);
-const isLoose = (unitCode: string) => LOOSE_UNITS.has(unitCode.toLowerCase());
+export const isLoose = (unitCode: string) => LOOSE_UNITS.has(unitCode.toLowerCase());
 
 export default function AddItemScreen() {
-  return <ProductPicker />;
+  // `productId` opens that product's quantity picker straight away (a loose item tapped on the bill screen)
+  const { productId } = useLocalSearchParams<{ productId?: string }>();
+  return <ProductPicker initialProductId={productId} />;
 }
 
 /** The product search + add list. `embedded` is the desktop POS: it sits beside the bill. */
-export function ProductPicker({ embedded }: { embedded?: boolean }) {
+export function ProductPicker({
+  embedded,
+  initialProductId,
+}: {
+  embedded?: boolean;
+  initialProductId?: string;
+}) {
   const { cart, add, update, remove } = useCart();
   const { db } = useSync();
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialProductId ?? null);
   const [added, setAdded] = useState<string | null>(null);
 
   const cats = useLoad<CategoryChipItem[]>(async () => {
@@ -96,7 +105,7 @@ export function ProductPicker({ embedded }: { embedded?: boolean }) {
     else update(line.key, { quantity: next });
   }
 
-  function quickAdd(item: ProductRow) {
+  function quickAdd(item: QuickProduct) {
     haptic('tap');
     add({
       productId: item.id,
@@ -107,6 +116,10 @@ export function ProductPicker({ embedded }: { embedded?: boolean }) {
     });
     setAdded(item.name);
   }
+
+  /** Packets go straight on the bill; loose goods and unpriced items open the quantity picker. */
+  const pick = (item: QuickProduct) =>
+    item.basePrice && !isLoose(item.baseUnit.code) ? quickAdd(item) : setSelected(item.id);
 
   return (
     <View style={embedded ? styles.embedded : pageStyle}>
@@ -131,6 +144,7 @@ export function ProductPicker({ embedded }: { embedded?: boolean }) {
             onScan={() => router.push('/sale/scan')}
             autoFocus={embedded}
           />
+          {!search.trim() && !categoryId ? <FrequentItems onPick={pick} inBill={inBill} /> : null}
           <CategoryChips categories={cats.data ?? []} value={categoryId} onChange={setCategoryId} />
           <Results
             embedded={embedded}
@@ -138,9 +152,7 @@ export function ProductPicker({ embedded }: { embedded?: boolean }) {
             categoryId={categoryId}
             inBill={inBill}
             plainLines={plainLines}
-            onTap={(item) =>
-              item.basePrice && !isLoose(item.baseUnit.code) ? quickAdd(item) : setSelected(item.id)
-            }
+            onTap={pick}
             onMinus={stepDown}
           />
         </>

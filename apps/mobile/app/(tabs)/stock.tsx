@@ -1,7 +1,7 @@
 import { Alert, FlatList, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import { getData, query } from '@/api/client';
 import type { ExpiringRow, ProductDetail, StockRow } from '@/api/types';
@@ -10,6 +10,8 @@ import { CategoryChips, type CategoryChipItem } from '@/components/CategoryChips
 import { ProductDetailPane } from '../product/[id]';
 import { MasterDetail, useOpenDetail } from '@/components/MasterDetail';
 import { ListFooter } from '@/components/ListFooter';
+import { FilterBar } from '@/components/Filters';
+import { type FilterSection, type FilterValues, filterDefaults } from '@/utils/filters';
 import {
   Badge,
   EmptyState,
@@ -18,7 +20,6 @@ import {
   ListRow,
   Loading,
   SearchBox,
-  Segmented,
   TabHeader,
   Page,
 } from '@/components/ui';
@@ -31,12 +32,62 @@ import { colors } from '@/theme/colors';
 import { friendlyError } from '@/utils/errors';
 import { trimZeros } from '@/utils/format';
 
-type Filter = 'all' | 'low' | 'expiring';
-const FILTERS = [
+const SORTS = {
+  name_asc: { label: 'Name A–Z', sort: 'name', order: 'asc' },
+  name_desc: { label: 'Name Z–A', sort: 'name', order: 'desc' },
+  qty_asc: { label: 'Least stock first', sort: 'quantity', order: 'asc' },
+  qty_desc: { label: 'Most stock first', sort: 'quantity', order: 'desc' },
+} as const;
+type SortKey = keyof typeof SORTS;
+
+const LEVELS = [
   { key: 'all', label: 'All' },
   { key: 'low', label: 'Low stock' },
-  { key: 'expiring', label: 'Expiring' },
+  { key: 'out', label: 'Out of stock' },
+  { key: 'in', label: 'In stock' },
+  { key: 'expiring', label: 'Expiring in 30 days' },
 ] as const;
+
+/** Every stock filter. Categories come from the shop. */
+function stockSections(categories: CategoryChipItem[]): FilterSection[] {
+  return [
+    {
+      kind: 'choice',
+      key: 'sort',
+      title: 'Sort by',
+      sort: true,
+      default: 'name_asc',
+      options: (Object.keys(SORTS) as SortKey[]).map((k) => ({ key: k, label: SORTS[k].label })),
+    },
+    { kind: 'choice', key: 'level', title: 'Stock level', default: 'all', options: LEVELS },
+    ...(categories.length
+      ? [
+          {
+            kind: 'choice' as const,
+            key: 'category',
+            title: 'Category',
+            default: 'all',
+            options: [
+              { key: 'all', label: 'All' },
+              ...categories.map((c) => ({ key: c.id, label: c.name })),
+            ],
+          },
+        ]
+      : []),
+    {
+      kind: 'choice',
+      key: 'status',
+      title: 'Product status',
+      default: 'all',
+      options: [
+        { key: 'all', label: 'All' },
+        { key: 'ACTIVE', label: 'On sale' },
+        { key: 'INACTIVE', label: 'Switched off' },
+        { key: 'DISCONTINUED', label: 'Discontinued' },
+      ],
+    },
+  ];
+}
 
 export default function StockScreen() {
   return (
@@ -53,10 +104,19 @@ export default function StockScreen() {
 function StockListScreen() {
   const { can } = useAuth();
   const { db } = useSync();
-  const [filter, setFilter] = useState<Filter>('all');
+  const params = useLocalSearchParams<{ level?: string }>();
+  const [values, setValues] = useState<FilterValues>(() => ({
+    ...filterDefaults(stockSections([])),
+    category: 'all',
+    ...(params.level ? { level: params.level } : {}),
+  }));
   const [search, setSearch] = useState('');
-  const [categoryId, setCategoryId] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+
+  // the Home "Low stock" tile opens this list already filtered
+  useEffect(() => {
+    if (params.level) setValues((v) => ({ ...v, level: params.level! }));
+  }, [params.level]);
 
   const cats = useLoad<CategoryChipItem[]>(
     async () => {
@@ -73,6 +133,9 @@ function StockListScreen() {
     [db],
     'stock-categories',
   );
+  const sections = useMemo(() => stockSections(cats.data ?? []), [cats.data]);
+  const level = values.level ?? 'all';
+  const categoryId = values.category && values.category !== 'all' ? values.category : null;
 
   async function onBarcodeScanned(code: string) {
     setScanning(false);
@@ -134,7 +197,7 @@ function StockListScreen() {
         }
       />
       <Page>
-        {filter !== 'expiring' && (
+        {level !== 'expiring' && (
           <SearchBox
             value={search}
             onChangeText={setSearch}
@@ -142,14 +205,18 @@ function StockListScreen() {
             onScan={() => setScanning(true)}
           />
         )}
-        <Segmented options={FILTERS} value={filter} onChange={setFilter} />
-        {filter !== 'expiring' ? (
-          <CategoryChips categories={cats.data ?? []} value={categoryId} onChange={setCategoryId} />
+        <FilterBar sections={sections} values={values} onChange={setValues} />
+        {level !== 'expiring' ? (
+          <CategoryChips
+            categories={cats.data ?? []}
+            value={categoryId}
+            onChange={(id) => setValues((v) => ({ ...v, category: id ?? 'all' }))}
+          />
         ) : null}
-        {filter === 'expiring' ? (
+        {level === 'expiring' ? (
           <ExpiringList />
         ) : (
-          <StockList filter={filter} search={search} categoryId={categoryId} />
+          <StockList values={values} search={search} categoryId={categoryId} />
         )}
       </Page>
       <BarcodeScannerModal
@@ -164,22 +231,30 @@ function StockListScreen() {
 }
 
 function StockList({
-  filter,
+  values,
   search,
   categoryId,
 }: {
-  filter: 'all' | 'low';
+  values: FilterValues;
   search: string;
   categoryId: string | null;
 }) {
   const { can } = useAuth();
   const open = useOpenDetail('/product/[id]');
   const canAdjust = can('stock.adjust');
+  const level = values.level ?? 'all';
+  const sort = SORTS[(values.sort as SortKey) ?? 'name_asc'] ?? SORTS.name_asc;
+  const filtered = level !== 'all' || (values.status ?? 'all') !== 'all' || !!categoryId;
   const list = usePagedList<StockRow>(
     `/inventory/balances${query({
       q: search.trim(),
       categoryId: categoryId ?? undefined,
-      lowStock: filter === 'low' ? 'true' : undefined,
+      lowStock: level === 'low' ? 'true' : undefined,
+      outOfStock: level === 'out' ? 'true' : undefined,
+      inStock: level === 'in' ? 'true' : undefined,
+      status: values.status && values.status !== 'all' ? values.status : undefined,
+      sort: sort.sort,
+      order: sort.order,
     })}`,
   );
   if (list.loading) return <Loading />;
@@ -206,23 +281,27 @@ function StockList({
         ListEmptyComponent={
           <EmptyState
             art={
-              filter === 'low'
+              level === 'low'
                 ? illustrations.emptyExpiring
-                : search.trim()
+                : search.trim() || filtered
                   ? illustrations.emptySearch
                   : illustrations.emptyProducts
             }
             title={
-              filter === 'low'
+              level === 'low'
                 ? 'Nothing is running low'
-                : search.trim()
-                  ? 'No products match your search'
-                  : 'No products yet'
+                : level === 'out'
+                  ? 'Nothing is out of stock'
+                  : search.trim() || filtered
+                    ? 'No products match'
+                    : 'No products yet'
             }
             note={
-              filter === 'all' && !search.trim()
+              !filtered && !search.trim()
                 ? 'Tap “+ Product” at the top to add your first product.'
-                : undefined
+                : filtered
+                  ? 'Try removing a filter.'
+                  : undefined
             }
           />
         }

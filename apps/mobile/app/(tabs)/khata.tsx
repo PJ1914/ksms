@@ -6,8 +6,14 @@ import type { CustomerRow } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { CustomerDetail } from '../customer/[id]';
 import { MasterDetail, useOpenDetail } from '@/components/MasterDetail';
-import { OptionChips } from '@/components/CategoryChips';
+import { FilterBar } from '@/components/Filters';
 import { ListFooter } from '@/components/ListFooter';
+import {
+  type FilterSection,
+  type FilterValues,
+  activeFilterCount,
+  filterDefaults,
+} from '@/utils/filters';
 import {
   Avatar,
   Badge,
@@ -16,7 +22,6 @@ import {
   ListRow,
   Loading,
   SearchBox,
-  Segmented,
   TabHeader,
   Page,
 } from '@/components/ui';
@@ -26,13 +31,6 @@ import { searchCachedCustomers } from '@/sync/cache-store';
 import { useSync } from '@/sync/SyncProvider';
 import { colors } from '@/theme/colors';
 import { absMoney, formatINR, isNegative, isPositive } from '@/utils/currency';
-
-type Filter = 'all' | 'owes' | 'advance';
-const FILTERS = [
-  { key: 'all', label: 'All' },
-  { key: 'owes', label: 'Owe money' },
-  { key: 'advance', label: 'Paid ahead' },
-] as const;
 
 type SortKey = 'az' | 'za' | 'most' | 'least' | 'new' | 'old';
 const SORTS: Record<
@@ -47,10 +45,47 @@ const SORTS: Record<
   old: { label: 'Old to new', sort: 'createdAt', order: 'asc' },
 };
 
-const SORT_OPTIONS = (Object.keys(SORTS) as SortKey[]).map((k) => ({
-  key: k,
-  label: SORTS[k].label,
-}));
+const SECTIONS: FilterSection[] = [
+  {
+    kind: 'choice',
+    key: 'sort',
+    title: 'Sort by',
+    sort: true,
+    default: 'az',
+    options: (Object.keys(SORTS) as SortKey[]).map((k) => ({ key: k, label: SORTS[k].label })),
+  },
+  {
+    kind: 'choice',
+    key: 'balance',
+    title: 'Balance',
+    default: 'all',
+    options: [
+      { key: 'all', label: 'All' },
+      { key: 'owes', label: 'Owe money' },
+      { key: 'advance', label: 'Paid ahead' },
+      { key: 'clear', label: 'All clear' },
+    ],
+  },
+  {
+    kind: 'amount',
+    key: 'minOwed',
+    title: 'Owes at least',
+    placeholder: 'e.g. 500',
+    chip: (a) => `Owes ₹${a} or more`,
+  },
+  {
+    kind: 'choice',
+    key: 'status',
+    title: 'Customer status',
+    default: 'all',
+    chip: (l) => `${l} customers`,
+    options: [
+      { key: 'all', label: 'All' },
+      { key: 'active', label: 'Active' },
+      { key: 'off', label: 'Switched off' },
+    ],
+  },
+];
 
 export default function KhataScreen() {
   return (
@@ -68,12 +103,24 @@ function KhataList() {
   const open = useOpenDetail('/customer/[id]');
   const { can } = useAuth();
   const { db } = useSync();
-  const [filter, setFilter] = useState<Filter>('all');
+  const [values, setValues] = useState<FilterValues>(() => filterDefaults(SECTIONS));
   const [search, setSearch] = useState('');
-  const [sortKey, setSortKey] = useState<SortKey>('az');
-  const s = SORTS[sortKey];
+  const s = SORTS[(values.sort as SortKey) ?? 'az'] ?? SORTS.az;
+  const filter = values.balance ?? 'all';
+  const minOwed = (values.minOwed ?? '').trim();
+  const status = values.status ?? 'all';
+  const filtered = activeFilterCount(SECTIONS, values) > 0;
   const list = usePagedList<CustomerRow>(
-    `/customers${query({ q: search.trim(), owes: filter === 'owes', advance: filter === 'advance', sort: s.sort, order: s.order })}`,
+    `/customers${query({
+      q: search.trim(),
+      owes: filter === 'owes',
+      advance: filter === 'advance',
+      settled: filter === 'clear',
+      minOwed: minOwed || undefined,
+      isActive: status === 'all' ? undefined : String(status === 'active'),
+      sort: s.sort,
+      order: s.order,
+    })}`,
     30,
     db
       ? () =>
@@ -81,6 +128,10 @@ function KhataList() {
             q: search,
             owes: filter === 'owes',
             advance: filter === 'advance',
+            settled: filter === 'clear',
+            minOwed: minOwed || undefined,
+            activeOnly: status === 'active',
+            inactiveOnly: status === 'off',
             sort: s.sort,
             order: s.order,
           })
@@ -116,8 +167,7 @@ function KhataList() {
           onChangeText={setSearch}
           placeholder="Search name or mobile number"
         />
-        <Segmented options={FILTERS} value={filter} onChange={setFilter} />
-        <OptionChips options={SORT_OPTIONS} value={sortKey} onChange={setSortKey} />
+        <FilterBar sections={SECTIONS} values={values} onChange={setValues} />
         {list.loading ? (
           <Loading />
         ) : (
@@ -151,25 +201,29 @@ function KhataList() {
               ListEmptyComponent={
                 <EmptyState
                   art={
-                    filter === 'owes' || filter === 'advance'
+                    filter === 'owes' || filter === 'advance' || minOwed
                       ? illustrations.duesCleared
-                      : search.trim()
+                      : search.trim() || filtered
                         ? illustrations.emptySearch
                         : illustrations.emptyCustomers
                   }
                   title={
-                    filter === 'owes'
-                      ? 'Nobody owes you money'
-                      : filter === 'advance'
-                        ? 'Nobody has paid ahead'
-                        : search.trim()
-                          ? 'No customers match'
-                          : 'No customers yet'
+                    minOwed
+                      ? `Nobody owes ₹${minOwed} or more`
+                      : filter === 'owes'
+                        ? 'Nobody owes you money'
+                        : filter === 'advance'
+                          ? 'Nobody has paid ahead'
+                          : search.trim() || filtered
+                            ? 'No customers match'
+                            : 'No customers yet'
                   }
                   note={
-                    filter === 'all' && !search.trim()
+                    !filtered && !search.trim()
                       ? 'Tap “+ Customer” at the top to add your first customer.'
-                      : undefined
+                      : filtered
+                        ? 'Try removing a filter.'
+                        : undefined
                   }
                 />
               }

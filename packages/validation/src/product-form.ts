@@ -1,6 +1,7 @@
 import Decimal from 'decimal.js';
 import { buyingPriceProblem } from './buying-price';
 import { moneyString, quantityString } from './decimal';
+import { isRealDate } from './forms';
 
 /** The three ways a kirana product is sold in this simple form. */
 export const SELL_BY = [
@@ -24,6 +25,14 @@ export interface ProductFormInput {
   isTaxable?: boolean;
   gstRatePercent?: string;
   hsnCode?: string;
+  /** Remind when stock falls below this many base units (kg, litre or piece). Empty means no reminder. */
+  minStockLevel?: string;
+  /** The product has an expiry date: its stock is kept by expiry date and the oldest is sold first. */
+  trackExpiry?: boolean;
+  /** Expiry date (YYYY-MM-DD) of the opening stock; needed when trackExpiry is on and stock is entered. */
+  expiryDate?: string;
+  /** Today's date in India (YYYY-MM-DD), so an already-expired date is refused before saving. */
+  today?: string;
 }
 
 export interface UnitRow {
@@ -71,6 +80,18 @@ export function validateProductForm(input: ProductFormInput): string | null {
     const problem = buyingPriceProblem(input.openingCost ?? '', price);
     if (problem) return problem;
   }
+  const expiry = (input.expiryDate ?? '').trim();
+  if (input.trackExpiry && qty !== '') {
+    if (expiry === '') return 'Enter the expiry date of this stock, like 2027-03-31.';
+    if (!isRealDate(expiry)) return 'Enter the expiry date as YYYY-MM-DD, like 2027-03-31.';
+    if (input.today && expiry < input.today) {
+      return 'This stock has already expired. Check the date, or do not add it as stock.';
+    }
+  }
+  const min = (input.minStockLevel ?? '').trim();
+  if (min !== '' && !quantityString.safeParse(min).success) {
+    return 'Enter the low-stock reminder as a number, like 5, or leave it empty.';
+  }
   return null;
 }
 
@@ -81,17 +102,20 @@ export function validateProductForm(input: ProductFormInput): string | null {
 export function buildOpeningStockPayload(
   productId: string,
   unitId: string,
-  input: Pick<ProductFormInput, 'openingQuantity' | 'openingCost'>,
+  input: Pick<ProductFormInput, 'openingQuantity' | 'openingCost' | 'trackExpiry' | 'expiryDate'>,
   supplierId?: string,
 ) {
   const qty = (input.openingQuantity ?? '').trim();
   if (!qty) return null;
   const cost = (input.openingCost ?? '').trim();
+  const expiry = (input.expiryDate ?? '').trim();
   return {
     productId,
     unitId,
     quantity: qty,
     unitCost: cost,
+    // the server names the batch after the date (EXP-2027-03-31)
+    ...(input.trackExpiry && expiry ? { expiryDate: expiry } : {}),
     ...(supplierId ? { supplierId } : {}),
   };
 }
@@ -109,6 +133,7 @@ export function buildProductPayload(input: ProductFormInput, units: UnitRow[]) {
   const categoryId = (input.categoryId ?? '').trim();
   const hsn = (input.hsnCode ?? '').trim();
   const rate = (input.gstRatePercent ?? '').trim();
+  const min = (input.minStockLevel ?? '').trim();
   return {
     name: input.name.trim(),
     type: sell.type,
@@ -119,5 +144,7 @@ export function buildProductPayload(input: ProductFormInput, units: UnitRow[]) {
     ...(barcode ? { barcodes: [barcode] } : {}),
     ...(input.isTaxable ? { isTaxable: true, gstRatePercent: rate } : {}),
     ...(hsn ? { hsnCode: hsn } : {}),
+    ...(min ? { minStockLevel: min } : {}),
+    ...(input.trackExpiry ? { trackExpiry: true } : {}),
   };
 }
