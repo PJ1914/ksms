@@ -148,6 +148,13 @@ suite('Pharmacy (real database)', () => {
     // search by salt finds the brand
     const hits = await api(shop).get('/pharmacy/search?q=paracet').expect(200);
     expect(hits.body.data.map((h: { id: string }) => h.id)).toContain(medicineId);
+    // one letter already suggests: brand starts with it, or the salt starts with it
+    const c = await api(shop).get('/pharmacy/search?q=c').expect(200);
+    expect(c.body.data.map((h: { id: string }) => h.id)).toContain(medicineId);
+    const p = await api(shop).get('/pharmacy/search?q=p').expect(200);
+    expect(p.body.data.map((h: { id: string }) => h.id)).toContain(medicineId); // Paracetamol starts with p
+    const z = await api(shop).get('/pharmacy/search?q=z').expect(200);
+    expect(z.body.data.map((h: { id: string }) => h.id)).not.toContain(medicineId);
     // cross-tenant: another shop cannot read or change it
     await api(other)
       .put(`/pharmacy/products/${medicineId}/drug`, { genericName: 'xx' })

@@ -25,6 +25,13 @@ export async function searchMedicines(
       offline: false,
     };
   } catch (e) {
+    // the server answered "no such page": it is running an older version without the pharmacy search
+    if ((e as { status?: number }).status === 404) {
+      throw new Error(
+        'The server does not have the pharmacy update yet. Ask your admin to redeploy the server.',
+        { cause: e },
+      );
+    }
     if (!isNetworkFailure(e)) throw e;
     return { hits: await searchSaved(db, q, limit), offline: true };
   }

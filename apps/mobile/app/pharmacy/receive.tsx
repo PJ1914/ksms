@@ -100,7 +100,7 @@ export default function ReceiveStockScreen() {
 
   useEffect(() => {
     const q = search.trim();
-    if (q.length < 2) {
+    if (q.length < 1) {
       setHits([]);
       return;
     }

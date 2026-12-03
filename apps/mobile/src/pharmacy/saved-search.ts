@@ -15,12 +15,21 @@ export async function searchSaved(
   if (!raw) return [];
   const needle = q.trim().toLowerCase();
   const rows = JSON.parse(raw) as MedicineHit[];
+  const match = (text: string) =>
+    needle.length === 1 ? text.startsWith(needle) : text.includes(needle);
+  const rank = (m: MedicineHit) =>
+    m.name.toLowerCase().startsWith(needle)
+      ? 0
+      : (m.genericName ?? '').toLowerCase().startsWith(needle)
+        ? 1
+        : 2;
   return rows
     .filter(
       (m) =>
-        m.name.toLowerCase().includes(needle) ||
-        (m.genericName ?? '').toLowerCase().includes(needle) ||
-        m.sku.toLowerCase().includes(needle),
+        match(m.name.toLowerCase()) ||
+        match((m.genericName ?? '').toLowerCase()) ||
+        (needle.length > 1 && m.sku.toLowerCase().includes(needle)),
     )
+    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
     .slice(0, limit);
 }

@@ -434,24 +434,36 @@ export class PharmacyService {
   async search(t: TenantContext, q: string, limit = 20, all = false) {
     const branchId = branchOf(t);
     const term = q.trim();
-    if (!all && term.length < 2) return [];
-    const products = await this.prisma.product.findMany({
+    // even ONE letter suggests medicines (names that start with it come first), like an autocomplete
+    if (!all && term.length < 1) return [];
+    const found = await this.prisma.product.findMany({
       where: {
         organizationId: t.organizationId,
         deletedAt: null,
         status: 'ACTIVE',
-        ...(term
+        ...(term.length === 1
           ? {
               OR: [
-                { name: { contains: term, mode: 'insensitive' as const } },
-                { sku: { contains: term, mode: 'insensitive' as const } },
-                { drugDetails: { genericName: { contains: term, mode: 'insensitive' as const } } },
-                { barcodes: { some: { barcode: term } } },
+                { name: { startsWith: term, mode: 'insensitive' as const } },
+                {
+                  drugDetails: { genericName: { startsWith: term, mode: 'insensitive' as const } },
+                },
               ],
             }
-          : { priceSource: 'BATCH_MRP' }),
+          : term
+            ? {
+                OR: [
+                  { name: { contains: term, mode: 'insensitive' as const } },
+                  { sku: { contains: term, mode: 'insensitive' as const } },
+                  {
+                    drugDetails: { genericName: { contains: term, mode: 'insensitive' as const } },
+                  },
+                  { barcodes: { some: { barcode: term } } },
+                ],
+              }
+            : { priceSource: 'BATCH_MRP' }),
       },
-      take: limit,
+      take: all ? limit : Math.min(limit * 4, 200),
       orderBy: { name: 'asc' },
       include: {
         drugDetails: true,
@@ -459,6 +471,19 @@ export class PharmacyService {
         conversions: { include: { unit: { select: { id: true, code: true } } } },
       },
     });
+    // best matches first: brand starts with what was typed, then the salt starts with it, then the rest (A to Z)
+    const lower = term.toLowerCase();
+    const rank = (p: (typeof found)[number]) =>
+      p.name.toLowerCase().startsWith(lower)
+        ? 0
+        : (p.drugDetails?.genericName ?? '').toLowerCase().startsWith(lower)
+          ? 1
+          : 2;
+    const products = all
+      ? found
+      : [...found]
+          .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+          .slice(0, limit);
     const ids = products.map((p) => p.id);
     const today = new Date(`${todayInIndia()}T00:00:00Z`);
     const batches = ids.length

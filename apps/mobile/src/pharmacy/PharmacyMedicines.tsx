@@ -55,7 +55,7 @@ export function PharmacyMedicines() {
   const { db } = useSync();
   const [hits, setHits] = useState<MedicineHit[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const searching = q.trim().length >= 2;
+  const searching = q.trim().length >= 1;
 
   useEffect(() => {
     if (!searching) {

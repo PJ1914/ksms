@@ -29,6 +29,17 @@ describe('offline medicine search', () => {
     expect((await searchSaved(dbWith(saved), 'dol1', 10)).length).toBe(1);
   });
 
+  it('suggests from the first letter: names that start with it, then salts that start with it', async () => {
+    expect((await searchSaved(dbWith(saved), 'c', 10)).map((m) => m.name)).toEqual(['Crocin 650']);
+    // "d" matches Dolo by brand only; the salt Paracetamol does not start with d
+    expect((await searchSaved(dbWith(saved), 'd', 10)).map((m) => m.name)).toEqual(['Dolo 650']);
+    // "p" finds both brands through their salt, A to Z
+    expect((await searchSaved(dbWith(saved), 'p', 10)).map((m) => m.name)).toEqual([
+      'Crocin 650',
+      'Dolo 650',
+    ]);
+  });
+
   it('respects the limit and an empty copy', async () => {
     expect((await searchSaved(dbWith(saved), '650', 1)).length).toBe(1);
     expect(await searchSaved(dbWith(null), 'para', 10)).toEqual([]);

@@ -80,12 +80,13 @@ export default function PharmacyBillScreen() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const attempt = useRef<{ sig: string; key: string } | null>(null);
 
   // ---- search (waits a moment after typing)
   useEffect(() => {
     const q = search.trim();
-    if (q.length < 2) {
+    if (q.length < 1) {
       setHits([]);
       return;
     }
@@ -95,8 +96,12 @@ export default function PharmacyBillScreen() {
         .then((r) => {
           setHits(r.hits);
           setOffline(r.offline);
+          setSearchError(null);
         })
-        .catch((e) => setError(friendlyError(e)))
+        .catch((e) => {
+          setHits([]);
+          setSearchError(friendlyError(e));
+        })
         .finally(() => setSearching(false));
     }, 250);
     return () => clearTimeout(t);
@@ -220,6 +225,8 @@ export default function PharmacyBillScreen() {
         autoFocus={w.wide}
         onScan={() => setScanning(true)}
       />
+      {/* shown here, next to the search box: the bill below is hidden while results are on screen */}
+      <PError message={searchError} />
       {offline ? (
         <PCard tone="warn">
           <Text style={{ color: pc.amber, fontWeight: '800', fontSize: 13 }}>
@@ -228,12 +235,12 @@ export default function PharmacyBillScreen() {
           </Text>
         </PCard>
       ) : null}
-      {search.trim().length < 2 ? (
+      {search.trim().length < 1 ? (
         lines.length === 0 ? (
           <PEmpty
             icon="search-outline"
             title="Find a medicine"
-            note="Type two letters of the brand or the salt (for example para) to see every brand, batch and MRP."
+            note="Type the first letter of the brand or the salt (for example p) and the matching medicines appear, with batch and MRP."
           />
         ) : null
       ) : searching && hits.length === 0 ? (
@@ -448,7 +455,7 @@ export default function PharmacyBillScreen() {
       ) : (
         <>
           {list}
-          {search.trim().length < 2 ? cart : null}
+          {search.trim().length < 1 ? cart : null}
         </>
       )}
 
