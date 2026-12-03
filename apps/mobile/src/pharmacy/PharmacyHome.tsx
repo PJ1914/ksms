@@ -13,7 +13,8 @@ import { formatINR } from '@/utils/currency';
 import { todayInIndia } from '@/utils/today';
 import { PError, SectionHead, useWide } from './kit';
 import { pc } from './theme';
-import type { PharmacyHomeData } from './types';
+import type { Insights, PharmacyHomeData } from './types';
+import { BarChart, Delta } from './charts';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -42,14 +43,6 @@ const TILES: {
     perm: 'purchase.create',
   },
   {
-    title: 'Add medicine',
-    icon: 'add-circle',
-    href: '/pharmacy/medicine-new',
-    bg: pc.violetSoft,
-    fg: pc.violet,
-    perm: 'pharmacy.manage',
-  },
-  {
     title: 'Registers',
     icon: 'journal',
     href: '/pharmacy/registers',
@@ -66,28 +59,20 @@ const TILES: {
     perm: 'pharmacy.register.read',
   },
   {
+    title: 'Insights',
+    icon: 'bar-chart',
+    href: '/pharmacy/insights',
+    bg: pc.tealSoft,
+    fg: pc.teal,
+    perm: 'pharmacy.register.read',
+  },
+  {
     title: 'Reports',
     icon: 'stats-chart',
     href: '/pharmacy/reports',
     bg: pc.tealSoft,
     fg: pc.teal,
     perm: 'pharmacy.register.read',
-  },
-  {
-    title: 'Customers',
-    icon: 'people',
-    href: '/(tabs)/khata',
-    bg: pc.violetSoft,
-    fg: pc.violet,
-    perm: 'customer.read',
-  },
-  {
-    title: 'Licences',
-    icon: 'shield-checkmark',
-    href: '/pharmacy/licences',
-    bg: pc.blueSoft,
-    fg: pc.blue,
-    perm: 'product.read',
   },
 ];
 
@@ -106,17 +91,20 @@ export function PharmacyHome() {
 
   const { data, error, refreshing, reload } = useLoad(
     async () => {
-      const [home, bills] = await Promise.all([
+      const [home, bills, week] = await Promise.all([
         can('stock.read') ? getData<PharmacyHomeData>('/pharmacy/home') : Promise.resolve(null),
         can('sale.read')
           ? getPage(`/sales?from=${today}&to=${today}&status=COMPLETED&pageSize=1`)
               .then((r) => r.meta.total)
               .catch(() => null)
           : Promise.resolve(null),
+        can('pharmacy.register.read')
+          ? getData<Insights>('/pharmacy/insights?days=7').catch(() => null)
+          : Promise.resolve(null),
       ]);
       // keep a copy of the medicine list on the phone so search works offline (quietly, never blocks Home)
       if (can('product.read')) void refreshCatalogue(db).catch(() => undefined);
-      return { home, bills };
+      return { home, bills, week };
     },
     [branch?.id],
     `pharmacy-home:${branch?.id}`,
@@ -265,11 +253,31 @@ export function PharmacyHome() {
                 </Pressable>
               ))}
             </>
-          ) : h ? (
-            <View style={[s.alert, { backgroundColor: pc.tealSoft, borderColor: '#C5D8FB' }]}>
-              <Ionicons name="checkmark-circle" size={22} color={pc.teal} />
-              <Text style={[s.alertTitle, { flex: 1 }]}>All clear. Nothing needs attention.</Text>
-            </View>
+          ) : null}
+
+          {data?.week ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => go('/pharmacy/insights')}
+              style={s.weekCard}
+            >
+              <View style={s.weekHead}>
+                <Text style={s.alertTitle}>Last 7 days</Text>
+                <Text style={s.weekTotal}>{formatINR(data.week.revenue)}</Text>
+              </View>
+              <Delta percent={data.week.changePercent} />
+              <View style={{ marginTop: 12 }}>
+                <BarChart
+                  height={110}
+                  data={data.week.series.map((p) => ({
+                    label: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][
+                      new Date(`${p.date}T00:00:00Z`).getUTCDay()
+                    ]!,
+                    value: Number(p.total),
+                  }))}
+                />
+              </View>
+            </Pressable>
           ) : null}
 
           <SectionHead title="Shortcuts" />
@@ -282,7 +290,7 @@ export function PharmacyHome() {
                 onPress={() => go(t.href)}
                 style={({ pressed }) => [
                   s.tile,
-                  { width: w.phone ? '25%' : w.wide ? '12.5%' : '16.6%' },
+                  { width: w.phone ? '33.3%' : w.wide ? '12.5%' : '16.6%' },
                   pressed && { opacity: 0.8 },
                 ]}
               >
@@ -422,6 +430,22 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  weekCard: {
+    backgroundColor: pc.card,
+    borderRadius: 24,
+    padding: 16,
+    marginTop: 4,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: pc.line,
+  },
+  weekHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginBottom: 6,
+  },
+  weekTotal: { fontSize: 22, fontWeight: '800', color: pc.ink, letterSpacing: -0.5 },
   alertTitle: { fontSize: 15, fontWeight: '800', color: pc.ink },
   alertNote: { fontSize: 12.5, color: pc.muted, marginTop: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },

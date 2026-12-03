@@ -20,6 +20,7 @@ import {
   DateRangeQuery,
   DrugDetailsDto,
   ExpiryReportQuery,
+  InsightsQuery,
   LicenceDto,
   MedicineSearchQuery,
   PharmacistDto,
@@ -218,6 +219,15 @@ export class PharmacyController {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
     res.end(buffer);
+  }
+
+  @Get('insights')
+  @RequirePermission('pharmacy.register.read')
+  @ApiOperation({
+    summary: 'Chart data: daily sales, top medicines, payment mix, Rx vs OTC, expiry bands',
+  })
+  insights(@Tenant() t: TenantContext, @Query() q: InsightsQuery) {
+    return this.reports.insights(t, q.days ?? 7);
   }
 
   @Get('reports/expiry')

@@ -1,6 +1,7 @@
 import { setCacheScope } from '@/api/swr-cache';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { wipeLocalSyncCache } from '@/sync/expo-db';
+import { appliedTheme, restartApp, saveTheme, type ThemeName } from '@/theme/apply-theme';
 import {
   type Profile,
   getActiveBranch,
@@ -62,6 +63,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => setSignedOutListener(null);
   }, [restore]);
 
+  // The colours are fixed at start-up. When the shop type says otherwise (first sign-in, or the admin moved the
+  // shop to another platform), remember it and start the app over once so every screen uses the right palette.
+  useEffect(() => {
+    if (status !== 'signedIn' || !profile) return;
+    const want: ThemeName = profile.organization.businessType === 'MEDICAL' ? 'MEDICAL' : 'DEFAULT';
+    if (want !== appliedTheme) {
+      saveTheme(want);
+      restartApp();
+    }
+  }, [status, profile]);
+
   // Cached screen data belongs to one user + branch; switching either clears it.
   setCacheScope(`${profile?.user.id ?? 'none'}:${branchId ?? 'none'}`);
 
@@ -89,6 +101,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await signOut();
         setProfile(null);
         setStatus('signedOut');
+        // leave the shop's colours behind so the next person at the login screen sees the default look
+        if (appliedTheme !== 'DEFAULT') {
+          saveTheme('DEFAULT');
+          restartApp();
+        }
       },
       retry: restore,
       isMedical: profile?.organization.businessType === 'MEDICAL',

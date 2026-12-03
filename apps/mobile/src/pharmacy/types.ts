@@ -98,3 +98,19 @@ export interface ExpiryRow {
   /** The purchase this batch came in on (for returning expired stock to the supplier). */
   purchaseId: string | null;
 }
+
+export interface Insights {
+  days: number;
+  from: string;
+  to: string;
+  revenue: string;
+  bills: number;
+  averageBill: string;
+  previousRevenue: string;
+  changePercent: string | null;
+  series: { date: string; total: string; bills: number }[];
+  topMedicines: { name: string; revenue: string; units: string }[];
+  payments: { method: string; amount: string }[];
+  schedules: { schedule: string; amount: string }[];
+  expiryBands: { band: string; value: string; batches: number }[];
+}

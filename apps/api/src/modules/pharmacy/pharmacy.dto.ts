@@ -83,6 +83,10 @@ export class ExpiryReportQuery {
   @IsOptional() @Type(() => Number) @IsInt() @IsIn([0, 1, 2, 3, 6, 12]) months?: number;
 }
 
+export class InsightsQuery {
+  @IsOptional() @Type(() => Number) @IsInt() @IsIn([7, 14, 30, 90]) days?: number;
+}
+
 export class DateRangeQuery {
   @IsOptional() @Matches(DATE) from?: string;
   @IsOptional() @Matches(DATE) to?: string;

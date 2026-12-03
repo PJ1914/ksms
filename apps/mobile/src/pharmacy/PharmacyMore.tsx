@@ -36,6 +36,14 @@ export function PharmacyMore() {
       title: 'Pharmacy',
       rows: [
         {
+          title: 'Insights',
+          note: 'Charts: sales, top medicines, expiry',
+          icon: 'bar-chart',
+          href: '/pharmacy/insights',
+          tone: T.teal,
+          show: can('pharmacy.register.read'),
+        },
+        {
           title: 'Add a medicine',
           note: 'Brand, salt, strip size, schedule',
           icon: 'add-circle',

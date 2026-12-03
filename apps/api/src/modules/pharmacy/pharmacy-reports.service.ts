@@ -4,6 +4,7 @@ import type { TenantContext } from '../../common/auth/auth.types';
 import { AppException } from '../../common/errors/app.exception';
 import { todayInIndia } from '../../common/utils/dates';
 import { PrismaService } from '../../database/prisma.service';
+import { Prisma } from '../../generated/prisma/client';
 import { renderTablePdf } from './domain/table-pdf';
 
 const branchOf = (t: TenantContext) => {
@@ -251,6 +252,111 @@ export class PharmacyReportsService {
         expiry: iso(x.expiry_date) || null,
         quantity: x.qty,
         freeQuantity: x.free_qty,
+      })),
+    };
+  }
+
+  /**
+   * Everything the Insights screen draws, in one call: daily sales, top medicines, how customers paid, Rx versus
+   * OTC, and what the stock is worth by expiry band. Cancelled bills are left out. Computed on the server.
+   */
+  async insights(t: TenantContext, days = 7) {
+    const branchId = branchOf(t);
+    const org = t.organizationId;
+    const today = todayInIndia();
+    const start = new Date(`${today}T00:00:00Z`);
+    start.setUTCDate(start.getUTCDate() - (days - 1));
+    const from = start.toISOString().slice(0, 10);
+    const prevStart = new Date(start);
+    prevStart.setUTCDate(prevStart.getUTCDate() - days);
+    const prevFrom = prevStart.toISOString().slice(0, 10);
+
+    const day = Prisma.sql`(s.created_at AT TIME ZONE 'Asia/Kolkata')::date`;
+    const [daily, prev, top, pay, sched, bands] = await Promise.all([
+      this.prisma.$queryRaw<{ d: Date; total: string; bills: bigint }[]>`
+        SELECT ${day} AS d, sum(s.total)::text AS total, count(*)::bigint AS bills
+        FROM sales s WHERE s.organization_id = ${org}::uuid AND s.branch_id = ${branchId}::uuid
+          AND s.status = 'COMPLETED' AND ${day} BETWEEN ${from}::date AND ${today}::date
+        GROUP BY 1 ORDER BY 1`,
+      this.prisma.$queryRaw<{ total: string | null }[]>`
+        SELECT sum(s.total)::text AS total FROM sales s
+        WHERE s.organization_id = ${org}::uuid AND s.branch_id = ${branchId}::uuid AND s.status = 'COMPLETED'
+          AND ${day} >= ${prevFrom}::date AND ${day} < ${from}::date`,
+      this.prisma.$queryRaw<{ name: string; revenue: string; units: string }[]>`
+        SELECT si.product_name_snapshot AS name, sum(si.line_total)::text AS revenue, sum(si.base_quantity)::text AS units
+        FROM sale_items si JOIN sales s ON s.id = si.sale_id
+        WHERE s.organization_id = ${org}::uuid AND s.branch_id = ${branchId}::uuid AND s.status = 'COMPLETED'
+          AND ${day} BETWEEN ${from}::date AND ${today}::date
+        GROUP BY si.product_name_snapshot ORDER BY sum(si.line_total) DESC LIMIT 6`,
+      this.prisma.$queryRaw<{ method: string; amount: string }[]>`
+        SELECT p.method::text AS method, sum(sp.amount)::text AS amount
+        FROM sale_payments sp JOIN payments p ON p.id = sp.payment_id JOIN sales s ON s.id = sp.sale_id
+        WHERE s.organization_id = ${org}::uuid AND s.branch_id = ${branchId}::uuid AND s.status = 'COMPLETED'
+          AND ${day} BETWEEN ${from}::date AND ${today}::date
+        GROUP BY 1 ORDER BY 2 DESC`,
+      this.prisma.$queryRaw<{ schedule: string; amount: string }[]>`
+        SELECT COALESCE(si.schedule_snapshot, 'NONE') AS schedule, sum(si.line_total)::text AS amount
+        FROM sale_items si JOIN sales s ON s.id = si.sale_id
+        WHERE s.organization_id = ${org}::uuid AND s.branch_id = ${branchId}::uuid AND s.status = 'COMPLETED'
+          AND ${day} BETWEEN ${from}::date AND ${today}::date
+        GROUP BY 1 ORDER BY 2 DESC`,
+      this.prisma.$queryRaw<{ band: string; value: string; batches: bigint }[]>`
+        SELECT CASE
+                 WHEN b.expiry_date IS NULL THEN 'none'
+                 WHEN b.expiry_date < ${today}::date THEN 'expired'
+                 WHEN b.expiry_date <= (${today}::date + interval '1 month') THEN 'm1'
+                 WHEN b.expiry_date <= (${today}::date + interval '3 months') THEN 'm3'
+                 WHEN b.expiry_date <= (${today}::date + interval '6 months') THEN 'm6'
+                 ELSE 'later' END AS band,
+               sum(b.quantity_on_hand * b.unit_cost)::text AS value, count(*)::bigint AS batches
+        FROM inventory_batches b JOIN products p ON p.id = b.product_id
+        WHERE b.organization_id = ${org}::uuid AND b.branch_id = ${branchId}::uuid
+          AND b.quantity_on_hand > 0 AND p.price_source = 'BATCH_MRP'
+        GROUP BY 1`,
+    ]);
+
+    // one point per day, zero for quiet days, so the chart never skips a date
+    const byDay = new Map(daily.map((r) => [iso(r.d), r]));
+    const series = Array.from({ length: days }, (_, i) => {
+      const d = new Date(start);
+      d.setUTCDate(d.getUTCDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      const r = byDay.get(key);
+      return {
+        date: key,
+        total: new Decimal(r?.total ?? 0).toFixed(2),
+        bills: Number(r?.bills ?? 0),
+      };
+    });
+    const revenue = series.reduce((a, p) => a.plus(p.total), new Decimal(0));
+    const bills = series.reduce((a, p) => a + p.bills, 0);
+    const before = new Decimal(prev[0]?.total ?? 0);
+    const order = ['expired', 'm1', 'm3', 'm6', 'later', 'none'];
+    const bandMap = new Map(bands.map((b) => [b.band, b]));
+    return {
+      days,
+      from,
+      to: today,
+      revenue: revenue.toFixed(2),
+      bills,
+      averageBill: bills ? revenue.div(bills).toFixed(2) : '0.00',
+      previousRevenue: before.toFixed(2),
+      changePercent: before.gt(0) ? revenue.minus(before).div(before).times(100).toFixed(1) : null,
+      series,
+      topMedicines: top.map((r) => ({
+        name: r.name,
+        revenue: new Decimal(r.revenue).toFixed(2),
+        units: new Decimal(r.units).toFixed(0),
+      })),
+      payments: pay.map((r) => ({ method: r.method, amount: new Decimal(r.amount).toFixed(2) })),
+      schedules: sched.map((r) => ({
+        schedule: r.schedule,
+        amount: new Decimal(r.amount).toFixed(2),
+      })),
+      expiryBands: order.map((band) => ({
+        band,
+        value: new Decimal(bandMap.get(band)?.value ?? 0).toFixed(2),
+        batches: Number(bandMap.get(band)?.batches ?? 0),
       })),
     };
   }

@@ -408,4 +408,26 @@ suite('Pharmacy (real database)', () => {
       'S-NEW',
     ]);
   });
+
+  it('insights return one point per day that adds up to the revenue, and the expiry bands', async () => {
+    const r = (await api(shop).get('/pharmacy/insights?days=7').expect(200)).body.data;
+    expect(r.series).toHaveLength(7);
+    const sum = r.series.reduce((a: number, p: { total: string }) => a + Number(p.total), 0);
+    expect(Number(r.revenue)).toBeCloseTo(sum, 2);
+    expect(r.bills).toBe(r.series.reduce((a: number, p: { bills: number }) => a + p.bills, 0));
+    expect(r.topMedicines.length).toBeGreaterThan(0);
+    expect(r.expiryBands.map((b: { band: string }) => b.band)).toEqual([
+      'expired',
+      'm1',
+      'm3',
+      'm6',
+      'later',
+      'none',
+    ]);
+    // another shop sees none of it
+    const none = (await api(other).get('/pharmacy/insights?days=7').expect(200)).body.data;
+    expect(Number(none.revenue)).toBe(0);
+    expect(none.topMedicines).toHaveLength(0);
+    await api(shop).get('/pharmacy/insights?days=5').expect(400);
+  });
 });

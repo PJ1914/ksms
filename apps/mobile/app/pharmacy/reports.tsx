@@ -64,14 +64,19 @@ export default function PharmacyReports() {
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to;
   const ranged = tab !== 'batches';
 
-  const r = useLoad(() => {
-    if (tab === 'batches') return getData<Report>('/pharmacy/reports/batches');
-    if (!dateOk) return Promise.resolve(null);
-    return getData<Report>(
+  // Every answer is stamped with the tab it was asked for. While another tab's answer is still on its way, the
+  // previous tab's data must not be drawn with this tab's layout (that is what crashed the GST view).
+  const r = useLoad(async () => {
+    if (tab === 'batches')
+      return { forTab: tab, ...(await getData<Report>('/pharmacy/reports/batches')) };
+    if (!dateOk) return null;
+    const rep = await getData<Report>(
       `/pharmacy/reports/${tab === 'gst' ? 'gst' : 'purchases'}?from=${from}&to=${to}`,
     );
+    return { forTab: tab, ...rep };
   }, [tab, from, to, dateOk]);
-  const rows: Row[] = r.data?.rows ?? [];
+  const data = r.data && r.data.forTab === tab ? r.data : null;
+  const rows: Row[] = data?.rows ?? [];
 
   return (
     <PScreen
@@ -114,20 +119,20 @@ export default function PharmacyReports() {
           (ranged && !dateOk ? 'Enter dates like 2026-12-01, with From not after To.' : null)
         }
       />
-      {r.loading && !r.data ? (
+      {!data && (r.loading || (ranged && !dateOk ? false : !r.error)) ? (
         <PLoading />
       ) : rows.length === 0 ? (
         <PEmpty icon="stats-chart-outline" title="Nothing to show" note="Try another date range." />
       ) : tab === 'gst' ? (
         <>
           <PCard tone="good">
-            <KV label="Taxable value" value={formatINR(r.data!.totals.taxable)} />
-            <KV label="CGST" value={formatINR(r.data!.totals.cgst)} />
-            <KV label="SGST" value={formatINR(r.data!.totals.sgst)} />
-            {Number(r.data!.totals.igst) > 0 ? (
-              <KV label="IGST" value={formatINR(r.data!.totals.igst)} />
+            <KV label="Taxable value" value={formatINR(data!.totals.taxable)} />
+            <KV label="CGST" value={formatINR(data!.totals.cgst)} />
+            <KV label="SGST" value={formatINR(data!.totals.sgst)} />
+            {Number(data!.totals.igst) > 0 ? (
+              <KV label="IGST" value={formatINR(data!.totals.igst)} />
             ) : null}
-            <KV label="Total sales" value={formatINR(r.data!.totals.total)} bold />
+            <KV label="Total sales" value={formatINR(data!.totals.total)} bold />
           </PCard>
           {rows.map((x, i) => (
             <PCard key={i}>

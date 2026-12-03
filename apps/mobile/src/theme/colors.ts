@@ -22,7 +22,7 @@ export const colors = {
   infoSoft: '#E6EEFB',
   onPrimary: '#FFFFFF',
   onPrimaryMuted: '#D6EEDF',
-} as const;
+};
 
 export const radius = { sm: 10, md: 14, lg: 20, xl: 24, pill: 999 } as const;
 
@@ -42,7 +42,7 @@ export const shadow = {
     shadowOffset: { width: 0, height: 8 },
     elevation: 6,
   },
-} as const;
+};
 
 /** Tinted icon tiles: background + foreground pairs used across lists and tiles. */
 export const tints = {
@@ -51,7 +51,7 @@ export const tints = {
   tomato: { bg: '#FDE7E4', fg: '#A8321F' },
   blue: { bg: '#E6EEFB', fg: '#2F5EB8' },
   lavender: { bg: '#EFE6FB', fg: '#5B3FA0' },
-} as const;
+};
 export type Tint = keyof typeof tints;
 
 /** Compact desktop and tablet workspace scale. */
@@ -63,3 +63,29 @@ export const workspace = {
   title: 24,
   radius: 8,
 } as const;
+
+/**
+ * The medical-shop palette: the whole app turns light blue (not only the pharmacy screens). It overwrites the
+ * tokens above in place, so it must run BEFORE any screen creates its styles; `apply-theme.ts` does that at start-up.
+ */
+export function useMedicalPalette(): void {
+  Object.assign(colors, {
+    primary: '#2D8CF0',
+    primaryDark: '#1565C0',
+    primarySoft: '#E5F2FF',
+    background: '#F2F8FE',
+    surfaceMuted: '#EAF3FD',
+    scrim: 'rgba(15,42,74,0.45)',
+    text: '#0F2A4A',
+    textMuted: '#5F7796',
+    border: '#DCEAF8',
+    success: '#0B7A9E',
+    successSoft: '#DDF3F8',
+    info: '#2D8CF0',
+    infoSoft: '#E5F2FF',
+    onPrimaryMuted: '#DCEBFF',
+  });
+  Object.assign(tints.green, { bg: '#E5F2FF', fg: '#1565C0' });
+  Object.assign(shadow.raised, { shadowColor: '#2D8CF0' });
+  Object.assign(shadow.card, { shadowColor: '#0F2A4A' });
+}

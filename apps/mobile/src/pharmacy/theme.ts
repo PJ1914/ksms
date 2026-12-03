@@ -1,15 +1,15 @@
 /** Pharmacy look: confident blue on a cool off-white with deep navy ink. Only the pharmacy screens use it. (Names kept from the first teal version: `teal` is the main blue.) */
 export const pc = {
-  ink: '#0B1B3A',
-  inkSoft: '#3B4C6B',
-  muted: '#6B7C99',
-  line: '#DDE5F3',
-  bg: '#F2F5FB',
+  ink: '#0F2A4A',
+  inkSoft: '#3F5878',
+  muted: '#6F86A3',
+  line: '#DCEAF8',
+  bg: '#F2F8FE',
   card: '#FFFFFF',
-  teal: '#2563EB',
-  tealDark: '#1E40AF',
-  tealSoft: '#E4EDFF',
-  mint: '#BBD3FF',
+  teal: '#2D8CF0',
+  tealDark: '#1565C0',
+  tealSoft: '#E5F2FF',
+  mint: '#CDE6FF',
   coral: '#E5533D',
   coralSoft: '#FDE8E4',
   amber: '#B26A00',
@@ -19,7 +19,7 @@ export const pc = {
   blue: '#0E7490',
   blueSoft: '#DDF3F8',
   onTeal: '#FFFFFF',
-  scrim: 'rgba(11,27,58,0.5)',
+  scrim: 'rgba(15,42,74,0.45)',
 } as const;
 
 export const pr = { sm: 10, md: 14, lg: 20, pill: 999 } as const;

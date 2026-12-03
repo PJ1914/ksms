@@ -1,4 +1,7 @@
-# Medical shop (pharmacy) support
+# Medical shop (pharmacy): what is built
+
+This file has two parts. **Part 1 (this part)** is what is implemented today. **Part 2** ("Medical shop (pharmacy)
+specification", further down) is the original plan and the legal research behind it.
 
 One application. Medical behaviour switches on **per shop** (`organizations.settings.businessType = 'MEDICAL'`, set at
 sign-up or by the platform admin), **per product** (`products.price_source = 'BATCH_MRP'`) and **per branch** (a drug
@@ -39,6 +42,11 @@ pharmacy screens.
   a prescription-register (RX) entry per line and an H1 or X register entry for those lines, in the bill's transaction.
   Cancel and return add `REVERSAL` entries; nothing is edited. Selling needs `pharmacy.dispense`; Schedule X also needs
   the shop setting `scheduleXEnabled` and `pharmacy.schedule_x`.
+- **Insights:** `GET /pharmacy/insights?days=7|14|30|90` returns one call of chart data (a point per day, top
+  medicines, payment mix, prescription versus OTC, expiry bands); the app draws it with plain views.
+- **Look:** a medical shop's whole app uses the light-blue palette. Colours are fixed when the app starts, so after
+  the first sign-in (or when the admin moves a shop to another platform) the app restarts once.
+  The admin console is one panel for every shop and keeps its own look.
 - Layer: Pharmacy sits beside Procurement/Sales (L4) and imports only Audit and Catalog; Sales imports it.
 
 ## Still to confirm with the pilot pharmacist
@@ -48,7 +56,7 @@ the category list. Registers are provided as screens and PDF; the layout is a fa
 
 ---
 
-# Medical shop (pharmacy) — specification
+# Part 2: Medical shop (pharmacy) — specification
 
 This section records the original proposal. See the implementation notes above for current behavior.
 Written 2026-12-03 from the current code (commit after `06fce2a`) and the sources listed in §12.

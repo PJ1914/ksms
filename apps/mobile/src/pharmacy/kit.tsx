@@ -130,7 +130,7 @@ export function PCard({
       : tone === 'bad'
         ? { backgroundColor: pc.coralSoft, borderColor: '#F3C2B9' }
         : tone === 'good'
-          ? { backgroundColor: pc.tealSoft, borderColor: '#C5D8FB' }
+          ? { backgroundColor: pc.tealSoft, borderColor: '#BCDCFB' }
           : null;
   const Wrapper = onPress ? Pressable : View;
   return (
@@ -529,7 +529,7 @@ const s = StyleSheet.create({
     borderRadius: pr.md,
     borderWidth: 1.5,
     borderColor: pc.line,
-    backgroundColor: '#F7F9FE',
+    backgroundColor: '#F6FAFF',
     paddingHorizontal: 14,
     fontSize: 16,
     color: pc.ink,

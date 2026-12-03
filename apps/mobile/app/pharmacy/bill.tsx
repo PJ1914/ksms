@@ -9,7 +9,6 @@ import { useAuth } from '@/auth/AuthProvider';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
 import {
   Chip,
-  KV,
   monthYear,
   PButton,
   PCard,
@@ -289,63 +288,59 @@ export default function PharmacyBillScreen() {
 
   const cart = (
     <View>
-      <SectionHead title={`Bill · ${lines.length} item${lines.length === 1 ? '' : 's'}`} />
-      {lines.length === 0 ? (
-        <PCard>
-          <Text style={s.sub}>Nothing added yet.</Text>
-        </PCard>
-      ) : (
-        lines.map((l, i) => {
-          // a medicine drawing from batches with different MRPs comes back as one line per batch: add them up
-          const parts = preview?.lines.filter((x, k) => (x.sourceIndex ?? k) === i) ?? [];
-          const pl = parts.length
-            ? {
-                net: parts.reduce((a, x) => a.plus(x.net), new Decimal(0)).toFixed(2),
-                discount: parts.reduce((a, x) => a.plus(x.discount), new Decimal(0)).toFixed(2),
-                split: parts.length > 1,
-              }
-            : undefined;
-          return (
-            <PCard key={l.uid}>
-              <View style={s.row}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={s.medName} numberOfLines={2}>
-                    {l.med.name}
-                  </Text>
-                  <Text style={s.sub} numberOfLines={1}>
-                    {l.batch
-                      ? `Batch ${l.batch.batchNumber} · exp ${monthYear(l.batch.expiry)}`
-                      : 'Earliest-expiry batch'}
-                  </Text>
+      {lines.length > 0 ? (
+        <SectionHead title={`Bill · ${lines.length} item${lines.length === 1 ? '' : 's'}`} />
+      ) : null}
+      {lines.length === 0
+        ? null
+        : lines.map((l, i) => {
+            // a medicine drawing from batches with different MRPs comes back as one line per batch: add them up
+            const parts = preview?.lines.filter((x, k) => (x.sourceIndex ?? k) === i) ?? [];
+            const pl = parts.length
+              ? {
+                  net: parts.reduce((a, x) => a.plus(x.net), new Decimal(0)).toFixed(2),
+                  discount: parts.reduce((a, x) => a.plus(x.discount), new Decimal(0)).toFixed(2),
+                  split: parts.length > 1,
+                }
+              : undefined;
+            return (
+              <PCard key={l.uid} style={{ padding: 14 }}>
+                <View style={s.row}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={s.medName} numberOfLines={1}>
+                      {l.med.name}
+                    </Text>
+                    <Text style={s.sub} numberOfLines={1}>
+                      {l.batch
+                        ? `Batch ${l.batch.batchNumber} · exp ${monthYear(l.batch.expiry)}`
+                        : 'Earliest expiry first'}
+                      {pl?.split ? ' · 2 batches' : ''}
+                      {pl && new Decimal(pl.discount).gt(0)
+                        ? ` · saves ${formatINR(pl.discount)}`
+                        : ''}
+                    </Text>
+                  </View>
+                  <Text style={s.lineTotal}>{pl ? formatINR(pl.net) : '…'}</Text>
                 </View>
-                <Pressable
-                  accessibilityLabel={`Remove ${l.med.name}`}
-                  hitSlop={10}
-                  onPress={() => setLines((x) => x.filter((y) => y.uid !== l.uid))}
-                >
-                  <Ionicons name="trash-outline" size={20} color={pc.coral} />
-                </Pressable>
-              </View>
-              <View style={[s.row, { marginTop: 10, justifyContent: 'space-between' }]}>
-                <Stepper
-                  value={l.quantity}
-                  unit={l.unitCode}
-                  onChange={(q) =>
-                    setLines((x) => x.map((y) => (y.uid === l.uid ? { ...y, quantity: q } : y)))
-                  }
-                />
-                <Text style={s.lineTotal}>{pl ? formatINR(pl.net) : '…'}</Text>
-              </View>
-              {pl?.split ? (
-                <Text style={s.save}>Two batches with different MRP: billed as separate lines</Text>
-              ) : null}
-              {pl && new Decimal(pl.discount).gt(0) ? (
-                <Text style={s.save}>You save {formatINR(pl.discount)}</Text>
-              ) : null}
-            </PCard>
-          );
-        })
-      )}
+                <View style={[s.row, { marginTop: 8, justifyContent: 'space-between' }]}>
+                  <Stepper
+                    value={l.quantity}
+                    unit={l.unitCode}
+                    onChange={(q) =>
+                      setLines((x) => x.map((y) => (y.uid === l.uid ? { ...y, quantity: q } : y)))
+                    }
+                  />
+                  <Pressable
+                    accessibilityLabel={`Remove ${l.med.name}`}
+                    hitSlop={12}
+                    onPress={() => setLines((x) => x.filter((y) => y.uid !== l.uid))}
+                  >
+                    <Ionicons name="trash-outline" size={20} color={pc.coral} />
+                  </Pressable>
+                </View>
+              </PCard>
+            );
+          })}
 
       {regulated ? (
         <PCard tone={rxDone ? 'good' : 'warn'} onPress={() => setRxOpen(true)}>
@@ -365,54 +360,56 @@ export default function PharmacyBillScreen() {
       ) : null}
 
       {lines.length > 0 ? (
-        <>
-          <SectionHead title="Payment" />
+        <PCard>
           <View style={[s.row, { flexWrap: 'wrap' }]}>
             {(['CASH', 'UPI', 'CARD', 'KHATA'] as Pay[]).map((p) => (
               <Chip
                 key={p}
                 label={
-                  p === 'KHATA'
-                    ? 'Khata (credit)'
-                    : p === 'UPI'
-                      ? 'UPI'
-                      : p[0] + p.slice(1).toLowerCase()
+                  p === 'KHATA' ? 'Khata' : p === 'UPI' ? 'UPI' : p[0] + p.slice(1).toLowerCase()
                 }
                 selected={pay === p}
                 onPress={() => setPay(p)}
               />
             ))}
           </View>
-          <PCard onPress={() => setCustomerOpen(true)}>
-            <View style={s.row}>
-              <Ionicons name="person-circle-outline" size={24} color={pc.teal} />
-              <Text style={[s.medName, { flex: 1 }]}>
-                {customer ? customer.name : 'Walk-in customer'}
-              </Text>
-              <Text style={s.link}>{customer ? 'Change' : pay === 'KHATA' ? 'Choose' : 'Add'}</Text>
-            </View>
-          </PCard>
-
-          <PCard>
-            {preview ? (
-              <>
-                <KV label="Items" value={formatINR(preview.subtotal)} />
-                {new Decimal(preview.discountTotal).gt(0) ? (
-                  <KV label="Discount" value={`- ${formatINR(preview.discountTotal)}`} />
-                ) : null}
-                {new Decimal(preview.taxTotal).gt(0) ? (
-                  <KV label="GST included" value={formatINR(preview.taxTotal)} />
-                ) : null}
-                {!new Decimal(preview.roundOff).isZero() ? (
-                  <KV label="Round off" value={formatINR(preview.roundOff)} />
-                ) : null}
-                <KV label="To pay" value={formatINR(preview.total)} bold />
-              </>
-            ) : (
-              <Text style={s.sub}>{previewError ?? 'Working out the total…'}</Text>
-            )}
-          </PCard>
-        </>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setCustomerOpen(true)}
+            style={[s.row, { marginTop: 4 }]}
+          >
+            <Ionicons name="person-circle-outline" size={22} color={pc.teal} />
+            <Text style={[s.sub, { flex: 1, marginTop: 0 }]}>
+              {customer
+                ? customer.name
+                : pay === 'KHATA'
+                  ? 'Choose the customer'
+                  : 'Walk-in customer'}
+            </Text>
+            <Text style={s.link}>{customer ? 'Change' : 'Add'}</Text>
+          </Pressable>
+          {preview ? (
+            <Text style={[s.sub, { marginTop: 10 }]}>
+              {[
+                new Decimal(preview.taxTotal).gt(0)
+                  ? `Includes GST ${formatINR(preview.taxTotal)}`
+                  : '',
+                new Decimal(preview.discountTotal).gt(0)
+                  ? `Discount ${formatINR(preview.discountTotal)}`
+                  : '',
+                !new Decimal(preview.roundOff).isZero()
+                  ? `Round off ${formatINR(preview.roundOff)}`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' · ') || ' '}
+            </Text>
+          ) : (
+            <Text style={[s.sub, { marginTop: 10 }]}>
+              {previewError ?? 'Working out the total…'}
+            </Text>
+          )}
+        </PCard>
       ) : null}
       <PError message={error} />
     </View>
@@ -451,7 +448,7 @@ export default function PharmacyBillScreen() {
       ) : (
         <>
           {list}
-          {cart}
+          {search.trim().length < 2 ? cart : null}
         </>
       )}
 

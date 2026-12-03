@@ -31,6 +31,14 @@ export const NAV: NavItem[] = [
     perm: 'sale.read',
   },
   {
+    label: 'Insights',
+    icon: 'bar-chart-outline',
+    active: 'bar-chart',
+    href: '/pharmacy/insights' as Href,
+    match: /^\/pharmacy\/insights/,
+    perm: 'pharmacy.register.read',
+  },
+  {
     label: 'Medicines',
     icon: 'medkit-outline',
     active: 'medkit',
@@ -97,7 +105,7 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: pc.bg }}>
         <View style={[s.rail, { width: RAIL, paddingTop: Math.max(insets.top, 14) + 6 }]}>
           <View style={s.logo}>
-            <Ionicons name="medkit" size={22} color={pc.ink} />
+            <Ionicons name="medkit" size={22} color={pc.teal} />
           </View>
           {can('sale.create') ? (
             <Pressable
@@ -106,7 +114,7 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
               onPress={() => router.navigate(BILL)}
               style={({ pressed }) => [s.billBtn, pressed && { opacity: 0.85 }]}
             >
-              <Ionicons name="add" size={26} color={pc.ink} />
+              <Ionicons name="add" size={26} color={pc.onTeal} />
               <Text style={s.billText}>New bill</Text>
             </Pressable>
           ) : null}
@@ -127,9 +135,9 @@ export function PharmacyShell({ children }: { children: React.ReactNode }) {
                   <Ionicons
                     name={on ? n.active : n.icon}
                     size={22}
-                    color={on ? pc.ink : 'rgba(255,255,255,0.78)'}
+                    color={on ? pc.tealDark : pc.inkSoft}
                   />
-                  <Text style={[s.railLabel, on && { color: pc.ink }]}>{n.label}</Text>
+                  <Text style={[s.railLabel, on && { color: pc.tealDark }]}>{n.label}</Text>
                 </Pressable>
               );
             })}
@@ -217,7 +225,13 @@ export function PharmacyBottomBar({ state }: BarProps) {
 }
 
 const s = StyleSheet.create({
-  rail: { backgroundColor: pc.ink, alignItems: 'center', paddingBottom: 6 },
+  rail: {
+    backgroundColor: pc.tealSoft,
+    borderRightWidth: 1,
+    borderRightColor: pc.line,
+    alignItems: 'center',
+    paddingBottom: 6,
+  },
   logo: {
     width: 44,
     height: 44,
@@ -235,10 +249,10 @@ const s = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 6,
   },
-  billText: { fontSize: 11, fontWeight: '800', color: pc.ink, marginTop: 1 },
+  billText: { fontSize: 11, fontWeight: '800', color: pc.onTeal, marginTop: 1 },
   railItem: { width: 76, paddingVertical: 9, borderRadius: 16, alignItems: 'center', gap: 3 },
-  railItemOn: { backgroundColor: 'rgba(187,211,255,0.96)' },
-  railLabel: { fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.78)' },
+  railItemOn: { backgroundColor: pc.card },
+  railLabel: { fontSize: 11, fontWeight: '700', color: pc.inkSoft },
   avatar: {
     width: 34,
     height: 34,
@@ -269,9 +283,9 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: pc.line,
     ...Platform.select({
-      web: { boxShadow: '0 12px 30px rgba(11,27,58,0.2)' } as object,
+      web: { boxShadow: '0 12px 30px rgba(15,42,74,0.16)' } as object,
       default: {
-        shadowColor: '#0B1B3A',
+        shadowColor: '#0F2A4A',
         shadowOpacity: 0.18,
         shadowRadius: 20,
         shadowOffset: { width: 0, height: 10 },

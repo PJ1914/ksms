@@ -1,3 +1,4 @@
+import '@/theme/apply-theme';
 import '@/theme/font';
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -235,6 +236,7 @@ function RootStack() {
             <Stack.Screen name="pharmacy/receipt/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="pharmacy/registers" options={{ headerShown: false }} />
             <Stack.Screen name="pharmacy/expiry" options={{ headerShown: false }} />
+            <Stack.Screen name="pharmacy/insights" options={{ headerShown: false }} />
             <Stack.Screen name="pharmacy/reports" options={{ headerShown: false }} />
             <Stack.Screen name="pharmacy/licences" options={{ headerShown: false }} />
             <Stack.Screen
