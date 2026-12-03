@@ -169,7 +169,7 @@ export function HeroPreview() {
               <span />
             </div>
             <div className="desktop-url">app.yapaaram.com · Counter #1</div>
-            <span className="status-pill">Offline Ready</span>
+            <span className="status-pill">Saved on phone</span>
           </div>
 
           <div className="desktop-grid">

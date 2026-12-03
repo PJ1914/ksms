@@ -179,7 +179,7 @@ export function App() {
               </span>
               <h1>
                 Bill in 3 taps. Track every rupee.{' '}
-                <span className="hero-accent">Even without internet.</span>
+                <span className="hero-accent">Even when the network is weak.</span>
               </h1>
               <p className="hero-lead">
                 Yapaaram replaces paper registers and slow billing software with one calm app for
@@ -222,8 +222,8 @@ export function App() {
                 </div>
                 <div className="hero-proof-sep" />
                 <div>
-                  <strong className="num">Offline</strong>
-                  <span>Billing keeps working</span>
+                  <strong className="num">Weak net</strong>
+                  <span>Bills are never lost</span>
                 </div>
                 <div className="hero-proof-sep" />
                 <div>
@@ -557,7 +557,7 @@ export function App() {
             </div>
             <p className="footer-about">
               Built for real shopkeepers who want fast counter billing, exact stock, and books that
-              always match—online or offline.
+              always match.
             </p>
           </div>
 

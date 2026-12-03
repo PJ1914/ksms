@@ -56,7 +56,10 @@ export const DURATION_OPTIONS: { months: BillingMonths; label: string; badge?: s
 ];
 
 export const TRUST_PILLARS = [
-  { label: 'Bills Offline Too', detail: 'Keep billing on your phone when Wi-Fi or 4G drops' },
+  {
+    label: 'Bills Never Lost',
+    detail: 'If the net drops, the bill is saved and finished when it returns',
+  },
   {
     label: 'GST & Non-GST Ready',
     detail: 'CGST/SGST tax invoices & PDF bills you can share on WhatsApp',
@@ -127,13 +130,13 @@ export const SERVICES: ServiceItem[] = [
   },
   {
     id: 'offline',
-    badge: 'Zero Downtime',
-    title: 'Offline Billing with Safe Cloud Sync',
+    badge: 'Weak Network Ready',
+    title: 'Keeps Working When the Net Drops',
     description:
-      'Internet gone in the middle of a busy evening? Yapaaram saves bills locally on the phone and syncs automatically once network returns—with zero duplicates.',
+      'Network gone in the middle of a busy evening? Products, prices and customers are saved on the phone, so you can still search, scan and build the bill. The bill is held safely and finished the moment the network returns.',
     highlights: [
-      'Local SQLite cache for products & customers',
-      'Safe sync: a bill is never counted twice',
+      'Search, barcode scan and khata lookup work offline',
+      'Held bills upload safely and are never counted twice',
       'Your data lives in the cloud, not only on one phone',
     ],
     art: '/assets/offline-ok.png',
@@ -247,7 +250,7 @@ export const PLANS: PlanTier[] = [
       'Loose & packed stock with unit conversions',
       'Customer khata, supplier purchases & expenses',
       'GST or non-GST invoices, PDF bills to share',
-      'Offline billing with automatic sync',
+      'Bills held safely when the network drops',
       'Daily sales, cashbook & profit reports',
       'Low-stock & expiry alerts',
     ],
@@ -300,7 +303,7 @@ export const FAQS: FaqItem[] = [
   {
     question: 'Does Yapaaram work when internet goes down?',
     answer:
-      'Yes. Yapaaram keeps your products, prices, and customer khata cached on your Android phone. You can keep creating bills offline, and they sync to the cloud as soon as internet returns, without duplicates.',
+      'Partly, and safely. Products, prices and customer khata are saved on your Android phone, so search, barcode scan and khata lookup keep working, and you can build the bill and hold it. Finishing a bill (stock, khata and the bill number) needs the network, so nothing is ever double-counted; held bills are finished as soon as it returns.',
   },
   {
     question: 'I sell loose items like 500 g rice or 250 ml oil. Can Yapaaram handle that?',
