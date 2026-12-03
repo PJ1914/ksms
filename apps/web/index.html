@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Yapaaram — Billing, Stock, Khata & GST for Indian Kirana Shops</title>
+    <meta
+      name="description"
+      content="Bill in 3 taps, track loose and packed stock, manage customer khata, GST invoices, and true daily profit — works offline on phone and counter computer."
+    />
+    <meta name="theme-color" content="#1E7A4C" />
+    <link rel="icon" type="image/png" href="/assets/favicon.png" />
+
+    <!-- OpenGraph / WhatsApp preview -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:title" content="Yapaaram — Smart Shop OS for Kirana & Retail Stores" />
+    <meta
+      property="og:description"
+      content="Fast 3-tap billing, barcode scan, loose/packed stock, digital khata, expiry alerts, and offline sync for Indian retail shops."
+    />
+    <meta property="og:image" content="%SITE_URL%/assets/shopfront.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="%SITE_URL%/assets/shopfront.png" />
+
+    <!-- Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Structured data for search engines -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Yapaaram",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Android, Web",
+        "description": "Offline-first billing, inventory, digital khata, supplier management, and GST reporting for Indian kirana and retail stores.",
+        "offers": {
+          "@type": "AggregateOffer",
+          "priceCurrency": "INR",
+          "lowPrice": "299",
+          "highPrice": "1499"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

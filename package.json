@@ -17,6 +17,7 @@
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "dev:api": "pnpm --filter @ksms/api dev",
     "dev:mobile": "pnpm --filter @ksms/mobile start",
+    "dev:web": "pnpm --filter @ksms/web dev",
     "db:generate": "pnpm --filter @ksms/api db:generate",
     "db:migrate:deploy": "pnpm --filter @ksms/api db:migrate:deploy",
     "db:status": "pnpm --filter @ksms/api db:status"
