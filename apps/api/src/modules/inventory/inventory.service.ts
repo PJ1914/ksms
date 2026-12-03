@@ -38,6 +38,10 @@ export interface BatchInput {
   batchNumber?: string;
   /** YYYY-MM-DD; required for expiry-tracked products. */
   expiryDate?: string | null;
+  /** Medicines: printed MRP of one pack, the base units in that pack, and the manufacture date. */
+  mrp?: string;
+  mrpFactor?: string;
+  manufacturedOn?: string | null;
 }
 
 export interface ReceiveInput {
@@ -587,6 +591,30 @@ export class InventoryService {
       );
     }
 
+    // Medicines: one batch has one MRP. A second receipt with another MRP is refused, not overwritten.
+    let mrpData: { mrp?: string; mrpFactor?: string; manufacturedOn?: Date } = {};
+    if (input.mrp !== undefined) {
+      const current = await tx.inventoryBatch.findUniqueOrThrow({
+        where: { id: row.id },
+        select: { mrp: true, mrpFactor: true },
+      });
+      const newMrp = d(input.mrp);
+      const newFactor = d(input.mrpFactor ?? '1');
+      if (
+        current.mrp &&
+        (!d(current.mrp.toString()).eq(newMrp) ||
+          (current.mrpFactor && !d(current.mrpFactor.toString()).eq(newFactor)))
+      ) {
+        throw new DomainError(
+          'BATCH_MRP_MISMATCH',
+          `This batch is recorded with MRP ${current.mrp.toString()}`,
+        );
+      }
+      mrpData = { mrp: newMrp.toFixed(2), mrpFactor: newFactor.toFixed(6) };
+      if (input.manufacturedOn)
+        mrpData.manufacturedOn = new Date(`${input.manufacturedOn}T00:00:00Z`);
+    }
+
     const batchQty = d(row.q);
     const batchCost = weightedAverageCost(batchQty, d(row.c), quantity, unitCost);
     await tx.inventoryBatch.update({
@@ -595,6 +623,7 @@ export class InventoryService {
         quantityOnHand: qty(batchQty.plus(quantity)),
         unitCost: cost(batchCost),
         status: 'ACTIVE',
+        ...mrpData,
       },
     });
     return row.id;

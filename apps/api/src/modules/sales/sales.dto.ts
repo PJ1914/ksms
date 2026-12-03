@@ -20,6 +20,7 @@ import {
 } from 'class-validator';
 
 import { STATE_CODE_REGEX } from '../organization/organization.dto';
+import { PrescriptionDto } from '../pharmacy/pharmacy.dto';
 const MONEY = /^\d{1,11}(\.\d{1,2})?$/;
 const QTY = /^\d{1,11}(\.\d{1,3})?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -42,6 +43,8 @@ export class SaleItemDto {
   @IsOptional() @Matches(MONEY, msg('discount')) discount?: string;
   /** Price per selling unit typed at the counter, instead of the catalogue price. Needs price.override. */
   @IsOptional() @Matches(MONEY, msg('unitPrice')) unitPrice?: string;
+  /** Medicines: sell from this batch (the strip in the customer's hand) instead of the earliest-expiry one. */
+  @IsOptional() @IsUUID() batchId?: string;
 }
 
 export class SalePaymentDto {
@@ -76,6 +79,8 @@ export class CreateSaleDto {
   @IsOptional() @IsBoolean() overrideCreditLimit?: boolean;
   /** The held bill this sale came from; it is closed in the same transaction. */
   @IsOptional() @IsUUID() heldBillId?: string;
+  /** Required when the bill has a Schedule C, H, H1 or X medicine. */
+  @IsOptional() @ValidateNested() @Type(() => PrescriptionDto) prescription?: PrescriptionDto;
 }
 
 /** What the counter shows while the cart is being built: the same figures checkout would charge, nothing saved. */

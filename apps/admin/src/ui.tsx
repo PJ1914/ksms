@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ApiError } from './api';
+import { ApiError, api } from './api';
 
 /** Loads data and re-loads on demand; errors are shown, never swallowed. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
@@ -371,3 +371,71 @@ export const Icon = {
     </svg>
   ),
 };
+
+/** Which kind of business a shop runs. The shop app changes its screens to match. */
+export const PLATFORMS = [
+  { code: 'KIRANA', label: 'Kirana', help: 'Groceries and daily needs (weights, units, khata)' },
+  { code: 'GENERAL_STORE', label: 'General store', help: 'Mixed goods, same screens as kirana' },
+  {
+    code: 'MEDICAL',
+    label: 'Medical shop',
+    help: 'Medicines with batch, expiry, MRP, prescriptions and drug registers',
+  },
+  { code: 'OTHER', label: 'Other', help: 'Anything else, same screens as kirana' },
+] as const;
+
+export const platformLabel = (code: string | null | undefined) =>
+  PLATFORMS.find((p) => p.code === code)?.label ?? 'Kirana';
+
+export function PlatformBadge({ value }: { value: string | null | undefined }) {
+  const code = value ?? 'KIRANA';
+  return <span className={`badge b-PF-${code}`}>{platformLabel(code)}</span>;
+}
+
+/** Moves a shop to another platform. Only ADMIN reaches this; the reason goes to the audit log. */
+export function AssignPlatformDialog({
+  shopId,
+  shopName,
+  current,
+  onDone,
+  onClose,
+}: {
+  shopId: string;
+  shopName: string;
+  current: string;
+  onDone: (msg: string) => void;
+  onClose: () => void;
+}) {
+  const [choice, setChoice] = useState(current);
+  return (
+    <ReasonDialog
+      title={`Which platform is ${shopName}?`}
+      description="The shop app switches its screens at the next sign-in. Nothing the shop already has is deleted, so you can switch back."
+      confirmLabel={choice === current ? 'Pick another platform' : 'Assign platform'}
+      extra={
+        <div className="pf-choices" role="radiogroup" aria-label="Platform">
+          {PLATFORMS.map((p) => (
+            <button
+              key={p.code}
+              type="button"
+              role="radio"
+              aria-checked={choice === p.code}
+              className={`pf-choice ${choice === p.code ? 'on' : ''}`}
+              onClick={() => setChoice(p.code)}
+            >
+              <b>{p.label}</b>
+              <span>{p.help}</span>
+              {p.code === current && <em>Current</em>}
+            </button>
+          ))}
+        </div>
+      }
+      onConfirm={async (reason) => {
+        if (choice === current) throw new Error('Pick a different platform first');
+        await api.post(`/shops/${shopId}/business-type`, { businessType: choice, reason });
+        onDone(`${shopName} is now a ${platformLabel(choice)}.`);
+      }}
+      onClose={onClose}
+    />
+  );
+}

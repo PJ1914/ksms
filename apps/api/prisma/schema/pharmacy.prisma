@@ -1,0 +1,129 @@
+// ===== Medical shop (pharmacy) support =====
+// Medical behaviour switches on per product (price_source = BATCH_MRP) and per branch (a drug licence exists),
+// so kirana shops are untouched. register entries are append-only (DB trigger).
+
+model BranchDrugLicence {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  form           String // FORM_20 | FORM_21 | FORM_20B | FORM_21B | OTHER
+  number         String
+  validUntil     DateTime? @map("valid_until") @db.Date
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([branchId, form, number])
+  @@index([organizationId, branchId])
+  @@map("branch_drug_licences")
+}
+
+model BranchPharmacist {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  name           String
+  registrationNo String   @map("registration_no")
+  councilState   String?  @map("council_state")
+  userId         String?  @map("user_id") @db.Uuid
+  isDefault      Boolean  @default(false) @map("is_default")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([organizationId, branchId])
+  @@map("branch_pharmacists")
+}
+
+model ProductDrugDetails {
+  productId      String   @id @map("product_id") @db.Uuid
+  product        Product  @relation(fields: [productId], references: [id])
+  organizationId String   @map("organization_id") @db.Uuid
+  genericName    String   @map("generic_name")
+  strength       String?
+  dosageForm     String?  @map("dosage_form")
+  manufacturer   String?
+  schedule       String   @default("NONE") // NONE | G | C | H | H1 | X
+  packSize       String?  @map("pack_size")
+  storage        String   @default("NORMAL") // NORMAL | COLD
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([organizationId, genericName])
+  @@map("product_drug_details")
+}
+
+model Prescriber {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  registrationNo String?  @map("registration_no")
+  clinic         String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, name, registrationNo])
+  @@index([organizationId, name])
+  @@map("prescribers")
+}
+
+model Prescription {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  organizationId   String   @map("organization_id") @db.Uuid
+  branchId         String   @map("branch_id") @db.Uuid
+  saleId           String   @unique @map("sale_id") @db.Uuid
+  prescriberId     String?  @map("prescriber_id") @db.Uuid
+  prescriberName   String   @map("prescriber_name")
+  prescriberRegNo  String?  @map("prescriber_reg_no")
+  patientName      String   @map("patient_name")
+  patientAddress   String   @map("patient_address")
+  patientAge       String?  @map("patient_age")
+  prescriptionDate DateTime @map("prescription_date") @db.Date
+  pharmacistId     String?  @map("pharmacist_id") @db.Uuid
+  createdById      String   @map("created_by_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([organizationId, branchId, createdAt])
+  @@map("prescriptions")
+}
+
+/// Append-only. kind: SUPPLY | REVERSAL | RECEIPT. register: RX | H1 | X.
+model PharmacyRegisterEntry {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  register       String
+  serial         Int
+  kind           String   @default("SUPPLY")
+  entryDate      DateTime @map("entry_date") @db.Date
+  saleId         String?  @map("sale_id") @db.Uuid
+  saleItemId     String?  @map("sale_item_id") @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  productName    String   @map("product_name")
+  genericName    String?  @map("generic_name")
+  batchNumber    String?  @map("batch_number")
+  expiryDate     DateTime? @map("expiry_date") @db.Date
+  manufacturer   String?
+  quantity       Decimal  @db.Decimal(14, 3) // base units; negative for REVERSAL
+  prescriberName String?  @map("prescriber_name")
+  patientName    String?  @map("patient_name")
+  patientAddress String?  @map("patient_address")
+  supplierName   String?  @map("supplier_name")
+  billNumber     String?  @map("bill_number")
+  createdById    String   @map("created_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([organizationId, branchId, register, serial])
+  @@index([organizationId, branchId, register, entryDate])
+  @@map("pharmacy_register_entries")
+}
+
+/// Gap-free serial per branch and register. The row lock lasts until the bill commits.
+model PharmacyRegisterCounter {
+  organizationId String @map("organization_id") @db.Uuid
+  branchId       String @map("branch_id") @db.Uuid
+  register       String
+  nextNumber     Int    @default(1) @map("next_number")
+
+  @@id([branchId, register])
+  @@map("pharmacy_register_counters")
+}

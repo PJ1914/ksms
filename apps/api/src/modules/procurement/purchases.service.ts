@@ -459,10 +459,48 @@ export class PurchasesService {
         unitCost: dec(i.baseUnitCost),
         batch:
           r.batchNumber || r.expiryDate
-            ? { batchNumber: r.batchNumber, expiryDate: r.expiryDate }
+            ? {
+                batchNumber: r.batchNumber,
+                expiryDate: r.expiryDate,
+                ...(i.mrp
+                  ? {
+                      mrp: dec(i.mrp).toFixed(2),
+                      mrpFactor: dec(i.conversionFactorSnapshot).toFixed(6),
+                      manufacturedOn: i.manufacturedOn ? day(i.manufacturedOn) : null,
+                    }
+                  : {}),
+              }
             : undefined,
         reference: { type: 'PURCHASE', id: purchaseId, lineId: i.id },
       });
+      // Free goods from the supplier enter the same batch at zero cost once the line is fully in; the payable
+      // does not change and the average cost falls through the usual weighted-average code.
+      if (
+        dec(i.freeQuantity).gt(0) &&
+        receivedSoFar.get(i.id)!.plus(r.base).gte(dec(i.baseQuantity))
+      ) {
+        await this.inventory.receive(tx, stockCtx, {
+          productId: i.productId,
+          type: 'PURCHASE_RECEIPT',
+          baseQuantity: dec(i.freeQuantity),
+          unitCost: new Decimal(0),
+          batch:
+            r.batchNumber || r.expiryDate
+              ? {
+                  batchNumber: r.batchNumber,
+                  expiryDate: r.expiryDate,
+                  ...(i.mrp
+                    ? {
+                        mrp: dec(i.mrp).toFixed(2),
+                        mrpFactor: dec(i.conversionFactorSnapshot).toFixed(6),
+                      }
+                    : {}),
+                }
+              : undefined,
+          reference: { type: 'PURCHASE', id: purchaseId, lineId: i.id },
+          reason: 'Free quantity from supplier',
+        });
+      }
 
       const ordered = dec(i.baseQuantity);
       const receivedNow = receivedSoFar.get(i.id)!.plus(r.base);
@@ -735,6 +773,11 @@ export class PurchasesService {
       lineTotal: f.lineTotal.toFixed(2),
       batchNumber: p.item.batchNumber,
       expiryDate: p.item.expiryDate ? new Date(p.item.expiryDate) : undefined,
+      mrp: p.item.mrp ?? undefined,
+      manufacturedOn: p.item.manufacturedOn ? new Date(p.item.manufacturedOn) : undefined,
+      freeQuantity: p.item.freeQuantity
+        ? toBaseQuantity(new Decimal(p.item.freeQuantity), p.factor).toFixed(3)
+        : '0.000',
     };
   }
 
@@ -817,6 +860,9 @@ export class PurchasesService {
         returnedAmount: m2(i.returnedAmount),
         batchNumber: i.batchNumber,
         expiryDate: i.expiryDate ? day(i.expiryDate) : null,
+        mrp: i.mrp ? m2(i.mrp) : null,
+        manufacturedOn: i.manufacturedOn ? day(i.manufacturedOn) : null,
+        freeBaseQuantity: dec(i.freeQuantity).toFixed(3),
       })),
       payments: p.payments.map((x) => ({
         paymentId: x.paymentId,

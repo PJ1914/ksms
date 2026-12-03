@@ -8,6 +8,14 @@ import { API_URL } from '@/config';
  * cache just long enough to hand to the share sheet, then deleted. Nothing is kept in the app.
  * Returns false when sharing files is not possible on this device.
  */
+export async function downloadInvoicePdf(
+  invoiceId: string,
+  invoiceNumber: string,
+): Promise<boolean> {
+  // On a phone "download" is the share sheet's "Save to Files / Drive".
+  return shareInvoicePdf(invoiceId, invoiceNumber);
+}
+
 export async function shareInvoicePdf(invoiceId: string, invoiceNumber: string): Promise<boolean> {
   if (!(await Sharing.isAvailableAsync())) return false;
   const safe = invoiceNumber.replace(/[^A-Za-z0-9_-]/g, '-');

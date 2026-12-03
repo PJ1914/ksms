@@ -155,6 +155,16 @@ export function Invoice({ sale: s, shop }: { sale: SaleDetail; shop: ShopDetails
             GSTIN: {b.gstin}
           </T>
         ) : null}
+        {s.pharmacy?.licences.length ? (
+          <T size={11} align="center">
+            {`Drug Licence ${s.pharmacy.licences.map((l) => `${l.form.replace('_', ' ')}: ${l.number}${l.validUntil ? ` (valid to ${l.validUntil})` : ''}`).join('   |   ')}`}
+          </T>
+        ) : null}
+        {s.pharmacy?.pharmacist ? (
+          <T size={11} align="center">
+            {`Registered Pharmacist: ${s.pharmacy.pharmacist.name} (Reg. No. ${s.pharmacy.pharmacist.registrationNo})`}
+          </T>
+        ) : null}
       </View>
 
       <View
@@ -178,6 +188,11 @@ export function Invoice({ sale: s, shop }: { sale: SaleDetail; shop: ShopDetails
           <T size={12} muted bold>
             BILL TO
           </T>
+          {s.pharmacy?.prescription ? (
+            <T size={12} muted>
+              {`Patient: ${s.pharmacy.prescription.patientName}, ${s.pharmacy.prescription.patientAddress}  ·  Dr. ${s.pharmacy.prescription.prescriberName}${s.pharmacy.prescription.prescriberRegNo ? ` (Reg. ${s.pharmacy.prescription.prescriberRegNo})` : ''}  ·  Rx ${s.pharmacy.prescription.prescriptionDate}`}
+            </T>
+          ) : null}
           <T size={15} bold>
             {s.customer?.name ?? 'Walk-in customer'}
           </T>
@@ -224,6 +239,18 @@ export function Invoice({ sale: s, shop }: { sale: SaleDetail; shop: ShopDetails
                   {showGstCol && i.taxRatePercent ? `  ·  GST ${trimZeros(i.taxRatePercent)}%` : ''}
                   {i.hsn ? `  ·  HSN ${i.hsn}` : ''}
                 </T>
+                {i.batchNumber ? (
+                  <T size={11} muted>
+                    {[
+                      i.batchNumber ? `Batch ${i.batchNumber}` : '',
+                      i.expiry ? `Exp ${i.expiry.slice(5, 7)}/${i.expiry.slice(0, 4)}` : '',
+                      i.mrp ? `MRP ${formatINR(i.mrp)}` : '',
+                      i.manufacturer ?? '',
+                    ]
+                      .filter(Boolean)
+                      .join('  ·  ')}
+                  </T>
+                ) : null}
               </View>
               <T bold align="right">
                 {formatINR(i.lineTotal)}
@@ -277,6 +304,18 @@ export function Invoice({ sale: s, shop }: { sale: SaleDetail; shop: ShopDetails
                   {i.hsn ? (
                     <T size={11} muted>
                       HSN {i.hsn}
+                    </T>
+                  ) : null}
+                  {i.batchNumber ? (
+                    <T size={11} muted>
+                      {[
+                        i.batchNumber ? `Batch ${i.batchNumber}` : '',
+                        i.expiry ? `Exp ${i.expiry.slice(5, 7)}/${i.expiry.slice(0, 4)}` : '',
+                        i.mrp ? `MRP ${formatINR(i.mrp)}` : '',
+                        i.manufacturer ?? '',
+                      ]
+                        .filter(Boolean)
+                        .join('  ·  ')}
                     </T>
                   ) : null}
                 </View>

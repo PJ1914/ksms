@@ -98,6 +98,7 @@ export class InvoicesService {
     const seller = inv.sellerSnapshot as unknown as InvoicePdfSeller;
     const buyer = (inv.buyerSnapshot as unknown as InvoicePdfBuyer | null) ?? null;
     const totals = inv.totalsSnapshot as unknown as InvoicePdfTotals;
+    const rx = await this.prisma.prescription.findUnique({ where: { saleId: inv.saleId } });
     const buffer = renderInvoicePdf({
       invoiceNumber: inv.invoiceNumber,
       saleNumber: inv.sale.saleNumber,
@@ -107,6 +108,15 @@ export class InvoicesService {
       seller,
       buyer,
       totals,
+      prescription: rx
+        ? {
+            prescriberName: rx.prescriberName,
+            prescriberRegNo: rx.prescriberRegNo,
+            patientName: rx.patientName,
+            patientAddress: rx.patientAddress,
+            prescriptionDate: rx.prescriptionDate.toISOString().slice(0, 10),
+          }
+        : null,
     });
     return {
       filename: `${inv.invoiceNumber.replace(/[^A-Za-z0-9_-]/g, '-')}.pdf`,

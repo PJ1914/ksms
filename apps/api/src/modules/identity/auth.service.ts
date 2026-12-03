@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import {
   ALL_PERMISSION_KEYS,
   DEFAULT_BUSINESS_TYPE,
+  MEDICAL_STARTER_CATEGORIES,
   PERMISSIONS,
+  PHARMACIST_ROLE,
   SYSTEM_ROLE_DESCRIPTIONS,
   SYSTEM_ROLE_PERMISSIONS,
 } from '@ksms/constants';
@@ -79,6 +81,31 @@ export class AuthService {
         roleIds.set(name, role.id);
         await tx.rolePermission.createMany({
           data: keys.map((k) => ({ roleId: role.id, permissionId: permissionId.get(k)! })),
+        });
+      }
+
+      if (dto.businessType === 'MEDICAL') {
+        const pharmacist = await tx.role.create({
+          data: {
+            organizationId: org.id,
+            name: PHARMACIST_ROLE.name,
+            isSystem: true,
+            description: PHARMACIST_ROLE.description,
+          },
+          select: { id: true },
+        });
+        await tx.rolePermission.createMany({
+          data: PHARMACIST_ROLE.permissions.map((k) => ({
+            roleId: pharmacist.id,
+            permissionId: permissionId.get(k)!,
+          })),
+        });
+        await tx.productCategory.createMany({
+          data: MEDICAL_STARTER_CATEGORIES.map((name, i) => ({
+            organizationId: org.id,
+            name,
+            sortOrder: i,
+          })),
         });
       }
 
@@ -219,7 +246,9 @@ export class AuthService {
       select: {
         id: true,
         user: { select: { id: true, fullName: true, phone: true, email: true } },
-        organization: { select: { id: true, name: true, gstEnabled: true, currency: true } },
+        organization: {
+          select: { id: true, name: true, gstEnabled: true, currency: true, settings: true },
+        },
         role: {
           select: {
             id: true,
@@ -250,7 +279,15 @@ export class AuthService {
       subscription,
       supportContact,
       user: member.user,
-      organization: member.organization,
+      organization: {
+        id: member.organization.id,
+        name: member.organization.name,
+        gstEnabled: member.organization.gstEnabled,
+        currency: member.organization.currency,
+        businessType:
+          (member.organization.settings as { businessType?: string } | null)?.businessType ??
+          DEFAULT_BUSINESS_TYPE,
+      },
       role: { id: member.role.id, name: member.role.name },
       branches: member.branches.map((b) => ({ ...b.branch, isDefault: b.isDefault })),
       permissions: isOwner

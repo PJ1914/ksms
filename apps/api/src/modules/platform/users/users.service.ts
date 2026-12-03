@@ -20,7 +20,7 @@ const MEMBER_SELECT = {
   status: true,
   createdAt: true,
   organizationId: true,
-  organization: { select: { id: true, name: true } },
+  organization: { select: { id: true, name: true, settings: true } },
   role: { select: { id: true, name: true, isSystem: true } },
   user: {
     select: {
@@ -42,7 +42,12 @@ function view(m: MemberRow) {
     memberId: m.id,
     status: m.status,
     joinedAt: m.createdAt,
-    shop: m.organization,
+    shop: {
+      id: m.organization.id,
+      name: m.organization.name,
+      businessType:
+        (m.organization.settings as { businessType?: string } | null)?.businessType ?? 'KIRANA',
+    },
     role: { id: m.role.id, name: m.role.name, isOwner: m.role.isSystem && m.role.name === 'Owner' },
     user: {
       id: m.user.id,

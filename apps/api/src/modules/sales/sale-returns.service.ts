@@ -1,3 +1,4 @@
+import { PharmacySaleService } from '../pharmacy/pharmacy-sale.service';
 import { Injectable } from '@nestjs/common';
 import Decimal from 'decimal.js';
 import type { TenantContext } from '../../common/auth/auth.types';
@@ -49,6 +50,7 @@ export class SaleReturnsService {
     private readonly numbers: DocumentNumberService,
     private readonly idempotency: IdempotencyService,
     private readonly audit: AuditService,
+    private readonly pharmacy: PharmacySaleService,
   ) {}
 
   async create(t: TenantContext, key: string, dto: CreateSaleReturnDto, meta: Meta) {
@@ -192,6 +194,22 @@ export class SaleReturnsService {
               { refundable: refundable.toFixed(2), refund: total.toFixed(2) },
             );
           }
+        }
+
+        // pharmacy registers: a REVERSAL entry beside the original for what came back (nothing is edited)
+        const comeBack = sale.items
+          .map((item) => ({
+            saleItemId: item.id,
+            baseQuantity: returnedBase.get(item.id)!.minus(dec(item.returnedBaseQuantity)),
+          }))
+          .filter((x) => x.baseQuantity.gt(0));
+        if (comeBack.length > 0) {
+          await this.pharmacy.reverseSale(
+            tx,
+            { organizationId: t.organizationId, branchId, actorId: t.userId },
+            dto.saleId,
+            comeBack,
+          );
         }
 
         for (const item of sale.items) {

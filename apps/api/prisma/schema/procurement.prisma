@@ -19,6 +19,7 @@ model Supplier {
   addressLine      String?   @map("address_line")
   stateCode        String?   @map("state_code")
   paymentTermsDays Int?      @map("payment_terms_days")
+  drugLicenceNumber String?  @map("drug_licence_number")
   balance          Decimal   @default(0) @db.Decimal(14, 2) // derived cache of supplier_ledger_entries (positive = we owe)
   isActive         Boolean   @default(true) @map("is_active")
   version          Int       @default(1)
@@ -97,6 +98,9 @@ model PurchaseItem {
   lineTotal                Decimal   @map("line_total") @db.Decimal(14, 2)
   batchNumber              String?   @map("batch_number")
   expiryDate               DateTime? @map("expiry_date") @db.Date
+  mrp                      Decimal?  @db.Decimal(14, 2)
+  manufacturedOn           DateTime? @map("manufactured_on") @db.Date
+  freeQuantity             Decimal   @default(0) @map("free_quantity") @db.Decimal(14, 3) // base unit, zero cost
 
   @@index([purchaseId])
   @@index([organizationId, productId])

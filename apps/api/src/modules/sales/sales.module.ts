@@ -3,6 +3,7 @@ import { CatalogModule } from '../catalog/catalog.module';
 import { CustomersModule } from '../customers/customers.module';
 import { FinanceModule } from '../finance/finance.module';
 import { InventoryModule } from '../inventory/inventory.module';
+import { PharmacyModule } from '../pharmacy/pharmacy.module';
 import { HeldBillsService } from './held-bills.service';
 import { InvoicesService } from './invoices.service';
 import { QuickItemsService } from './quick-items.service';
@@ -14,7 +15,7 @@ import { SalesService } from './sales.service';
 
 /** Layer L4 (Sales): uses Catalog (prices), Inventory (stock), Customers (credit) and Finance (cashbook). */
 @Module({
-  imports: [CatalogModule, InventoryModule, CustomersModule, FinanceModule],
+  imports: [CatalogModule, InventoryModule, CustomersModule, FinanceModule, PharmacyModule],
   controllers: [SalesController],
   providers: [
     SalesService,

@@ -17,6 +17,8 @@ import {
   WeekStrip,
 } from '@/components/HomeParts';
 import { useSync } from '@/sync/SyncProvider';
+import { PharmacyHome } from '@/pharmacy/PharmacyHome';
+import { PlanBanner } from '@/components/PlanBanner';
 import { DesktopHome } from '@/components/DesktopHome';
 import { formatINR } from '@/utils/currency';
 import { useLoad } from '@/hooks/useLoad';
@@ -33,7 +35,13 @@ interface Counts {
 }
 
 /** Home: today at a glance. Counts for everyone; money figures only for roles that may see them. */
+/** A medical shop gets the pharmacy Home; every other shop keeps this one. */
 export default function HomeScreen() {
+  const { isMedical } = useAuth();
+  return isMedical ? <PharmacyHome /> : <KiranaHome />;
+}
+
+function KiranaHome() {
   const { profile, branch, can } = useAuth();
   const { syncState, stats } = useSync();
   // a red dot on the bell when the sync status (inside Notifications) needs a look
@@ -165,6 +173,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={{ gap: 16 }}>
+          <PlanBanner />
           <MoodHero d={d} billsToday={data?.billsToday} insights={ins} />
 
           {can('sale.create') ? <BillButtons lines={cart.lines.length} /> : null}

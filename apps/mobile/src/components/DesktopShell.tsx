@@ -11,10 +11,11 @@ import { SIDEBAR_WIDTH, RAIL_WIDTH } from './layout';
 import { WorkspaceButton } from './WorkspaceButton';
 import { SyncBanner } from './SyncBanner';
 import { CommandSearch } from './CommandSearch';
+import { PharmacyShell } from '@/pharmacy/Shell';
 
 type Icon = React.ComponentProps<typeof WorkspaceButton>['icon'];
 type Entry = [string, Icon, Href, RegExp, ...string[]];
-const groups: [string, Entry[]][] = [
+const kiranaGroups: [string, Entry[]][] = [
   ['Workspace', [['Overview', 'home-outline', '/(tabs)', /^\/$/]]],
   [
     'Sales',
@@ -75,6 +76,101 @@ const groups: [string, Entry[]][] = [
   ],
 ];
 
+/** The sidebar of a medical shop: medicines, receiving stock, registers and expiry sit next to billing. */
+const pharmacyGroups: [string, Entry[]][] = [
+  ['Workspace', [['Overview', 'home-outline', '/(tabs)', /^\/$/]]],
+  [
+    'Counter',
+    [
+      ['New bill', 'add', '/pharmacy/bill' as Href, /^\/pharmacy\/bill$/, 'sale.create'],
+      ['Sales', 'receipt-outline', '/(tabs)/billing', /^\/(billing$|sale\/)/, 'sale.read'],
+      [
+        'Customers',
+        'people-outline',
+        '/(tabs)/khata',
+        /^\/(khata|customer|collections)/,
+        'customer.read',
+      ],
+    ],
+  ],
+  [
+    'Pharmacy',
+    [
+      [
+        'Medicines',
+        'medkit-outline',
+        '/(tabs)/stock',
+        /^\/(stock|pharmacy\/medicine)/,
+        'stock.read',
+      ],
+      [
+        'Receive stock',
+        'download-outline',
+        '/pharmacy/receive' as Href,
+        /^\/pharmacy\/receive$/,
+        'purchase.create',
+      ],
+      [
+        'Registers',
+        'journal-outline',
+        '/pharmacy/registers' as Href,
+        /^\/pharmacy\/registers$/,
+        'pharmacy.register.read',
+      ],
+      [
+        'Expiry',
+        'hourglass-outline',
+        '/pharmacy/expiry' as Href,
+        /^\/pharmacy\/expiry$/,
+        'pharmacy.register.read',
+      ],
+      [
+        'Pharmacy reports',
+        'stats-chart-outline',
+        '/pharmacy/reports' as Href,
+        /^\/pharmacy\/reports$/,
+        'pharmacy.register.read',
+      ],
+      [
+        'Licences',
+        'shield-checkmark-outline',
+        '/pharmacy/licences' as Href,
+        /^\/pharmacy\/licences$/,
+        'product.read',
+      ],
+    ],
+  ],
+  [
+    'Business',
+    [
+      ['Suppliers', 'business-outline', '/suppliers', /^\/(supplier|purchase)/, 'supplier.read'],
+      [
+        'Money',
+        'wallet-outline',
+        '/cashbook',
+        /^\/(cashbook|expenses|daily-closing)/,
+        'cashbook.read',
+      ],
+      [
+        'Reports',
+        'bar-chart-outline',
+        '/reports',
+        /^\/reports/,
+        'report.sales',
+        'report.profit',
+        'report.financial',
+        'report.inventory',
+      ],
+      [
+        'More',
+        'grid-outline',
+        '/(tabs)/more',
+        /^\/(more|categories|gst-settings|sync|notifications|stock-adjust)/,
+      ],
+    ],
+  ],
+];
+
 function Sidebar({
   compact,
   toggle,
@@ -85,7 +181,8 @@ function Sidebar({
   adjust: () => void;
 }) {
   const path = usePathname();
-  const { can } = useAuth();
+  const { can, isMedical } = useAuth();
+  const groups = isMedical ? pharmacyGroups : kiranaGroups;
   return (
     <ScrollView
       style={{
@@ -154,7 +251,7 @@ function Sidebar({
                 icon={icon}
                 compact={compact}
                 active={match.test(path)}
-                primary={href === '/sale/new'}
+                primary={href === '/sale/new' || href === '/pharmacy/bill'}
                 onPress={() => (href === '/stock-adjust' ? adjust() : router.navigate(href))}
               />
             ))}
@@ -221,10 +318,20 @@ function TopBar({
   );
 }
 
+/** A medical shop gets its own shell (rail on wide screens, nothing on phones); everyone else keeps this one. */
 export function DesktopShell({ children }: { children: React.ReactNode }) {
+  const { isMedical } = useAuth();
+  return isMedical ? (
+    <PharmacyShell>{children}</PharmacyShell>
+  ) : (
+    <KiranaShell>{children}</KiranaShell>
+  );
+}
+
+function KiranaShell({ children }: { children: React.ReactNode }) {
   const { mode } = useLayout();
   const insets = useSafeAreaInsets();
-  const { status, can } = useAuth();
+  const { status, can, isMedical } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState<'all' | 'adjust' | null>(null);
   const [menu, setMenu] = useState(false);
@@ -242,7 +349,9 @@ export function DesktopShell({ children }: { children: React.ReactNode }) {
   );
   useShortcut(
     'Ctrl+n',
-    wide && !search && can('sale.create') ? () => router.navigate('/sale/new') : undefined,
+    wide && !search && can('sale.create')
+      ? () => router.navigate(isMedical ? ('/pharmacy/bill' as Href) : '/sale/new')
+      : undefined,
   );
   const inPicker = mode === 'desktop' && ['/sale/add-item', '/sale/customer'].includes(path);
   useShortcut(

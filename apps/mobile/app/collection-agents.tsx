@@ -25,6 +25,14 @@ import { colors } from '@/theme/colors';
 import { formatINR } from '@/utils/currency';
 import { friendlyError } from '@/utils/errors';
 
+interface AgentSummary {
+  activeAssignments: number;
+  assignedOutstanding: string;
+  collectionCount: number;
+  totalCollected: string;
+  byMethod: Record<string, string>;
+}
+
 export default function CollectionAgentsScreen() {
   const { can } = useAuth();
   const [search, setSearch] = useState('');
@@ -44,6 +52,13 @@ export default function CollectionAgentsScreen() {
   );
 
   const list = usePagedList<CollectionAgentRow>(`/collection-agents${query({ q: search.trim() })}`);
+  const summary = useLoad(
+    () =>
+      selectedId
+        ? getData<AgentSummary>(`/collection-agents/${selectedId}/summary`)
+        : Promise.resolve(null),
+    [selectedId],
+  );
   const detail = useLoad(
     () =>
       selectedId
@@ -152,6 +167,25 @@ export default function CollectionAgentsScreen() {
           </Text>
           <KeyValue label="Phone" value={detail.data.phone ?? '—'} />
           <KeyValue label="Status" value={detail.data.isActive ? 'Active' : 'Inactive'} />
+          {summary.data ? (
+            <>
+              <SectionTitle>Collected</SectionTitle>
+              <KeyValue
+                label="Total collected"
+                value={formatINR(summary.data.totalCollected)}
+                bold
+              />
+              <KeyValue label="Receipts" value={String(summary.data.collectionCount)} />
+              <KeyValue
+                label="Still to collect from assigned customers"
+                value={formatINR(summary.data.assignedOutstanding)}
+                tone="danger"
+              />
+              {Object.entries(summary.data.byMethod).map(([m, v]) => (
+                <KeyValue key={m} label={m.replace('_', ' ')} value={formatINR(v)} tone="muted" />
+              ))}
+            </>
+          ) : null}
           <SectionTitle>{`Assigned customers (${detail.data.assignments.length})`}</SectionTitle>
           {detail.data.assignments.length === 0 ? (
             <Text style={{ color: colors.textMuted, marginBottom: 8 }}>

@@ -75,7 +75,7 @@ A module may import only the **public service interface** of modules in a lower 
 | L1    | Branch, Identity & Access                                               | L0                                                                                                                           |
 | L2    | Product Catalog, Customer Accounts, Supplier Accounts, Finance, Billing | L0–L1                                                                                                                        |
 | L3    | Inventory, Payments                                                     | L0–L2 (Inventory→Catalog; Payments→Customer/Supplier Accounts, Finance)                                                      |
-| L4    | Procurement, Sales                                                      | L0–L3                                                                                                                        |
+| L4    | Procurement, Sales, Pharmacy (medical shops; Sales calls it)            | L0–L3                                                                                                                        |
 | L5    | Reporting, Notifications                                                | Reporting: read-only queries over any table, owns no writes. Notifications: subscribes to events, calls Identity for devices |
 
 ```mermaid

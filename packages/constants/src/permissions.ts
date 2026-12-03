@@ -62,6 +62,11 @@ export const PERMISSIONS = {
   // support (ADMIN_PANEL.md Phase D): Owner always; staff only when the owner grants it
   'support.create': 'Raise support tickets and see your own',
   'support.read': 'See every support ticket of the shop',
+  // medical shops (pharmacy)
+  'pharmacy.manage': 'Manage drug licences, pharmacists and medicine details',
+  'pharmacy.dispense': 'Sell prescription medicines (Schedule C, H, H1)',
+  'pharmacy.schedule_x': 'Sell and receive Schedule X drugs',
+  'pharmacy.register.read': 'View and print pharmacy registers and reports',
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -108,3 +113,37 @@ export const SYSTEM_ROLE_DESCRIPTIONS: Record<keyof typeof SYSTEM_ROLE_PERMISSIO
   Cashier: 'Billing (POS) and customer lookup',
   'Collection Agent': 'Assigned collections and payment recording',
 };
+
+/** Extra role created for medical shops: billing plus prescription medicines and the registers. */
+export const PHARMACIST_ROLE = {
+  name: 'Pharmacist',
+  description:
+    'Registered pharmacist: billing, prescription medicines, registers and expiry reports',
+  permissions: [
+    'product.read',
+    'stock.read',
+    'stock.adjust',
+    'purchase.read',
+    'sale.create',
+    'sale.read',
+    'sale.return',
+    'discount.apply',
+    'customer.read',
+    'customer.manage',
+    'report.inventory',
+    'pharmacy.dispense',
+    'pharmacy.register.read',
+  ] as PermissionKey[],
+};
+
+/** Starter product categories for a medical shop. */
+export const MEDICAL_STARTER_CATEGORIES = [
+  'Tablets & Capsules',
+  'Syrups',
+  'Injections',
+  'Ointments',
+  'OTC & Wellness',
+  'Baby Care',
+  'Surgicals',
+  'Devices',
+] as const;

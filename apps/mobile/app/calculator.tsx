@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MAX_FONT_SCALE } from '@/components/ui';
@@ -69,6 +69,8 @@ interface Entry {
 /** A quick shop calculator: shop-style percentages, GST add/remove, change to give back, and a tape. */
 export default function CalculatorScreen() {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const wide = width >= 900; // laptop: sum and keypad on the left, GST / change / history on the right
   const [expr, setExpr] = useState('');
   const [done, setDone] = useState(false); // the last press was "="
   const [history, setHistory] = useState<Entry[]>([]);
@@ -154,6 +156,279 @@ export default function CalculatorScreen() {
   const small = expr === '' ? ' ' : hasOperation && !done ? prettyExpression(expr) : ' ';
   const change = value && given.trim() !== '' ? changeDue(value, given.trim()) : null;
 
+  const displayBlock = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Back to the sum"
+      onPress={() => setTypingGiven(false)}
+      style={{
+        backgroundColor: colors.surface,
+        borderRadius: 18,
+        borderWidth: 1.5,
+        borderColor: colors.border,
+        padding: 16,
+        alignItems: 'flex-end',
+        gap: 4,
+      }}
+    >
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        style={{ fontSize: 16, color: colors.textMuted, minHeight: 22 }}
+      >
+        {small}
+      </Text>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
+        accessibilityLiveRegion="polite"
+        style={{
+          fontSize: 44,
+          fontWeight: '800',
+          color: value === null && expr !== '' ? colors.danger : colors.text,
+          maxWidth: '100%',
+        }}
+      >
+        {mainText}
+      </Text>
+    </Pressable>
+  );
+
+  const panelsBlock = (
+    <>
+      {/* GST */}
+      {value ? (
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderRadius: 14,
+            borderWidth: 1.5,
+            borderColor: colors.border,
+            padding: 12,
+            gap: 10,
+          }}
+        >
+          <Text style={{ fontSize: 13, fontWeight: '700', color: '#3D4C43' }}>
+            GST on this amount
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {GST_RATES.map((r) => (
+              <Pressable
+                key={r}
+                accessibilityRole="button"
+                accessibilityState={{ selected: rate === r }}
+                onPress={() => {
+                  haptic('tap');
+                  setRate(r);
+                  setGst(null);
+                }}
+                style={{
+                  flex: 1,
+                  minHeight: 40,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 999,
+                  borderWidth: 1.5,
+                  borderColor: rate === r ? colors.text : colors.border,
+                  backgroundColor: rate === r ? colors.text : colors.surface,
+                }}
+              >
+                <Text
+                  style={{
+                    fontWeight: '700',
+                    color: rate === r ? colors.surface : colors.text,
+                  }}
+                >
+                  {r}%
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Tool label={`Add ${rate}% GST`} onPress={() => applyGst('add')} />
+            <Tool label={`Remove ${rate}% GST`} onPress={() => applyGst('remove')} />
+          </View>
+          {gst ? (
+            <View style={{ gap: 4 }}>
+              <Line
+                label={gst.mode === 'add' ? 'Price without GST' : 'Price without GST'}
+                value={formatINR(gst.b.taxable)}
+              />
+              <Line label={`CGST ${rate / 2}%`} value={formatINR(gst.b.cgst)} />
+              <Line label={`SGST ${rate / 2}%`} value={formatINR(gst.b.sgst)} />
+              <Line label="Price with GST" value={formatINR(gst.b.total)} bold />
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  haptic('tap');
+                  setExpr(gst.mode === 'add' ? gst.b.total : gst.b.taxable);
+                  setDone(true);
+                  setGst(null);
+                }}
+                style={{ minHeight: 40, justifyContent: 'center' }}
+              >
+                <Text style={{ color: colors.primary, fontWeight: '700' }}>
+                  {gst.mode === 'add' ? 'Use the price with GST' : 'Use the price without GST'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* change to give back */}
+      {value && value.gt(0) ? (
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderRadius: 14,
+            borderWidth: 1.5,
+            borderColor: colors.border,
+            padding: 12,
+          }}
+        >
+          <Text style={{ fontSize: 13, fontWeight: '700', color: '#3D4C43', marginBottom: 8 }}>
+            Customer gives (₹)
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Type the cash the customer gives"
+            onPress={() => {
+              haptic('tap');
+              setTypingGiven(true);
+            }}
+            style={{
+              minHeight: 52,
+              justifyContent: 'center',
+              paddingHorizontal: 14,
+              borderRadius: 12,
+              borderWidth: 1.5,
+              borderColor: typingGiven ? colors.primary : colors.border,
+              backgroundColor: typingGiven ? colors.primarySoft : colors.surface,
+              marginBottom: 8,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 18,
+                fontWeight: given ? '700' : '400',
+                color: given ? colors.text : colors.textMuted,
+              }}
+            >
+              {given ? formatNumber(given) : 'Tap here, then use the keypad'}
+            </Text>
+          </Pressable>
+          {typingGiven ? (
+            <Text style={{ fontSize: 12, color: colors.textMuted, marginBottom: 6 }}>
+              Typing the cash given. Press = when done.
+            </Text>
+          ) : null}
+          {change !== null ? (
+            <Text
+              style={{
+                fontSize: 20,
+                fontWeight: '800',
+                color: change.startsWith('-') ? colors.danger : colors.success,
+              }}
+            >
+              {change.startsWith('-')
+                ? `Still to pay ${formatINR(change.slice(1))}`
+                : `Give back ${formatINR(change)}`}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* tape */}
+      {history.length > 0 ? (
+        <View style={{ gap: 6 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: '#3D4C43' }}>Earlier</Text>
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setHistory([])}>
+              <Text style={{ color: colors.primary, fontWeight: '700' }}>Clear</Text>
+            </Pressable>
+          </View>
+          {history.map((h, i) => (
+            <Pressable
+              key={`${i}-${h.expr}`}
+              accessibilityRole="button"
+              accessibilityLabel={`Use ${h.result}`}
+              onPress={() => {
+                haptic('tap');
+                setExpr(h.result.replace(/,/g, ''));
+                setDone(true);
+                setGst(null);
+              }}
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                paddingVertical: 6,
+              }}
+            >
+              <Text style={{ color: colors.textMuted, flexShrink: 1 }} numberOfLines={1}>
+                {h.expr}
+              </Text>
+              <Text style={{ fontWeight: '800', color: colors.text }}> = {h.result}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+    </>
+  );
+
+  const keypadBlock = (
+    <View
+      style={{
+        padding: 12,
+        paddingBottom: Math.max(insets.bottom, 12),
+        gap: 8,
+        width: '100%',
+        maxWidth: 460,
+        alignSelf: 'center',
+      }}
+    >
+      {ROWS.map((row, r) => (
+        <View key={r} style={{ flexDirection: 'row', gap: 8 }}>
+          {row.map((c) => (
+            <KeyButton key={c.label} cell={c} onPress={() => onCell(c)} />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+
+  if (wide) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <Stack.Screen options={{ title: 'Calculator' }} />
+        <View
+          style={{
+            flex: 1,
+            flexDirection: 'row',
+            gap: 24,
+            width: '100%',
+            maxWidth: 1040,
+            alignSelf: 'center',
+            padding: 20,
+          }}
+        >
+          <View style={{ width: 440, gap: 12 }}>
+            {displayBlock}
+            {keypadBlock}
+          </View>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ gap: 12, paddingBottom: 16 }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {panelsBlock}
+          </ScrollView>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <Stack.Screen options={{ title: 'Calculator' }} />
@@ -162,242 +437,10 @@ export default function CalculatorScreen() {
         contentContainerStyle={{ padding: 16, paddingBottom: 8, gap: 12 }}
         keyboardShouldPersistTaps="handled"
       >
-        {/* display */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to the sum"
-          onPress={() => setTypingGiven(false)}
-          style={{
-            backgroundColor: colors.surface,
-            borderRadius: 18,
-            borderWidth: 1.5,
-            borderColor: colors.border,
-            padding: 16,
-            alignItems: 'flex-end',
-            gap: 4,
-          }}
-        >
-          <Text
-            numberOfLines={1}
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-            style={{ fontSize: 16, color: colors.textMuted, minHeight: 22 }}
-          >
-            {small}
-          </Text>
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={MAX_FONT_SCALE}
-            accessibilityLiveRegion="polite"
-            style={{
-              fontSize: 44,
-              fontWeight: '800',
-              color: value === null && expr !== '' ? colors.danger : colors.text,
-              maxWidth: '100%',
-            }}
-          >
-            {mainText}
-          </Text>
-        </Pressable>
-
-        {/* GST */}
-        {value ? (
-          <View
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: 14,
-              borderWidth: 1.5,
-              borderColor: colors.border,
-              padding: 12,
-              gap: 10,
-            }}
-          >
-            <Text style={{ fontSize: 13, fontWeight: '700', color: '#3D4C43' }}>
-              GST on this amount
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {GST_RATES.map((r) => (
-                <Pressable
-                  key={r}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: rate === r }}
-                  onPress={() => {
-                    haptic('tap');
-                    setRate(r);
-                    setGst(null);
-                  }}
-                  style={{
-                    flex: 1,
-                    minHeight: 40,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: 999,
-                    borderWidth: 1.5,
-                    borderColor: rate === r ? colors.text : colors.border,
-                    backgroundColor: rate === r ? colors.text : colors.surface,
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontWeight: '700',
-                      color: rate === r ? colors.surface : colors.text,
-                    }}
-                  >
-                    {r}%
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Tool label={`Add ${rate}% GST`} onPress={() => applyGst('add')} />
-              <Tool label={`Remove ${rate}% GST`} onPress={() => applyGst('remove')} />
-            </View>
-            {gst ? (
-              <View style={{ gap: 4 }}>
-                <Line
-                  label={gst.mode === 'add' ? 'Price without GST' : 'Price without GST'}
-                  value={formatINR(gst.b.taxable)}
-                />
-                <Line label={`CGST ${rate / 2}%`} value={formatINR(gst.b.cgst)} />
-                <Line label={`SGST ${rate / 2}%`} value={formatINR(gst.b.sgst)} />
-                <Line label="Price with GST" value={formatINR(gst.b.total)} bold />
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    haptic('tap');
-                    setExpr(gst.mode === 'add' ? gst.b.total : gst.b.taxable);
-                    setDone(true);
-                    setGst(null);
-                  }}
-                  style={{ minHeight: 40, justifyContent: 'center' }}
-                >
-                  <Text style={{ color: colors.primary, fontWeight: '700' }}>
-                    {gst.mode === 'add' ? 'Use the price with GST' : 'Use the price without GST'}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-
-        {/* change to give back */}
-        {value && value.gt(0) ? (
-          <View
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: 14,
-              borderWidth: 1.5,
-              borderColor: colors.border,
-              padding: 12,
-            }}
-          >
-            <Text style={{ fontSize: 13, fontWeight: '700', color: '#3D4C43', marginBottom: 8 }}>
-              Customer gives (₹)
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Type the cash the customer gives"
-              onPress={() => {
-                haptic('tap');
-                setTypingGiven(true);
-              }}
-              style={{
-                minHeight: 52,
-                justifyContent: 'center',
-                paddingHorizontal: 14,
-                borderRadius: 12,
-                borderWidth: 1.5,
-                borderColor: typingGiven ? colors.primary : colors.border,
-                backgroundColor: typingGiven ? colors.primarySoft : colors.surface,
-                marginBottom: 8,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 18,
-                  fontWeight: given ? '700' : '400',
-                  color: given ? colors.text : colors.textMuted,
-                }}
-              >
-                {given ? formatNumber(given) : 'Tap here, then use the keypad'}
-              </Text>
-            </Pressable>
-            {typingGiven ? (
-              <Text style={{ fontSize: 12, color: colors.textMuted, marginBottom: 6 }}>
-                Typing the cash given. Press = when done.
-              </Text>
-            ) : null}
-            {change !== null ? (
-              <Text
-                style={{
-                  fontSize: 20,
-                  fontWeight: '800',
-                  color: change.startsWith('-') ? colors.danger : colors.success,
-                }}
-              >
-                {change.startsWith('-')
-                  ? `Still to pay ${formatINR(change.slice(1))}`
-                  : `Give back ${formatINR(change)}`}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-
-        {/* tape */}
-        {history.length > 0 ? (
-          <View style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 13, fontWeight: '700', color: '#3D4C43' }}>Earlier</Text>
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setHistory([])}>
-                <Text style={{ color: colors.primary, fontWeight: '700' }}>Clear</Text>
-              </Pressable>
-            </View>
-            {history.map((h, i) => (
-              <Pressable
-                key={`${i}-${h.expr}`}
-                accessibilityRole="button"
-                accessibilityLabel={`Use ${h.result}`}
-                onPress={() => {
-                  haptic('tap');
-                  setExpr(h.result.replace(/,/g, ''));
-                  setDone(true);
-                  setGst(null);
-                }}
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  paddingVertical: 6,
-                }}
-              >
-                <Text style={{ color: colors.textMuted, flexShrink: 1 }} numberOfLines={1}>
-                  {h.expr}
-                </Text>
-                <Text style={{ fontWeight: '800', color: colors.text }}> = {h.result}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
+        {displayBlock}
+        {panelsBlock}
       </ScrollView>
-
-      {/* keypad, always in thumb reach */}
-      <View
-        style={{
-          padding: 12,
-          paddingBottom: Math.max(insets.bottom, 12),
-          gap: 8,
-          width: '100%',
-          maxWidth: 460,
-          alignSelf: 'center',
-        }}
-      >
-        {ROWS.map((row, r) => (
-          <View key={r} style={{ flexDirection: 'row', gap: 8 }}>
-            {row.map((c) => (
-              <KeyButton key={c.label} cell={c} onPress={() => onCell(c)} />
-            ))}
-          </View>
-        ))}
-      </View>
+      {keypadBlock}
     </View>
   );
 }

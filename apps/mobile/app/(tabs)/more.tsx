@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/auth/AuthProvider';
+import { PharmacyMore } from '@/pharmacy/PharmacyMore';
 import {
   Button,
   Card,
@@ -31,7 +32,13 @@ interface Item {
 }
 
 /** Everything that is not a main tab, as picture tiles grouped by job. Hidden when the role can't use it. */
-export default function MoreScreen() {
+/** A medical shop gets the pharmacy More screen. */
+export default function MoreRoute() {
+  const { isMedical } = useAuth();
+  return isMedical ? <PharmacyMore /> : <MoreScreen />;
+}
+
+function MoreScreen() {
   const { profile, branch, switchBranch, signOut, can } = useAuth();
   const { stats } = useSync();
   const [busy, setBusy] = useState(false);
@@ -107,6 +114,67 @@ export default function MoreScreen() {
           href: '/daily-closing',
           show: can('cashbook.read') || can('closing.manage'),
         },
+      ],
+    },
+    {
+      title: 'Records',
+      tint: 'blue',
+      items: [
+        {
+          title: 'Invoice register',
+          art: icons.gstInvoice,
+          href: '/invoices',
+          show: can('sale.read'),
+        },
+        {
+          title: 'Returns',
+          art: icons.returns,
+          href: '/returns',
+          show: can('sale.read') || can('purchase.read'),
+        },
+        {
+          title: 'Supplier payments',
+          art: icons.payReceived,
+          href: '/supplier-payments',
+          show: can('supplier.read'),
+        },
+        {
+          title: 'Stock history',
+          art: icons.stockAdjust,
+          href: '/stock-history',
+          show: can('stock.read'),
+        },
+        {
+          title: 'Check my books',
+          art: icons.repDayBook,
+          href: '/books-check',
+          show: can('system.reconcile'),
+        },
+        {
+          title: 'Expense categories',
+          art: icons.expenses,
+          href: '/expense-categories',
+          show: can('expense.read'),
+        },
+      ],
+    },
+    {
+      title: 'My account',
+      tint: 'lavender',
+      items: [
+        {
+          title: 'My account',
+          art: icons.roleOwner ?? icons.roleManager,
+          href: '/account',
+          show: true,
+        },
+        {
+          title: 'My plan',
+          art: icons.notification,
+          href: '/plan',
+          show: can('organization.manage'),
+        },
+        { title: 'Help & support', art: icons.reminder, href: '/help', show: true },
       ],
     },
     {

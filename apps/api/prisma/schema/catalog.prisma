@@ -73,6 +73,9 @@ model Product {
   gstRatePercent  Decimal?          @map("gst_rate_percent") @db.Decimal(7, 4)
   taxMode         TaxMode?          @map("tax_mode") // null = use organization default
   imageKey        String?           @map("image_key") // R2 object key
+  // Medical shops: CATALOGUE = price from the catalogue, BATCH_MRP = price from the batch MRP (medicines).
+  priceSource     String            @default("CATALOGUE") @map("price_source")
+  defaultDiscountPercent Decimal?   @map("default_discount_percent") @db.Decimal(7, 4)
   version         Int               @default(1) // optimistic concurrency for sync
   createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -86,6 +89,7 @@ model Product {
   batches       InventoryBatch[]
   purchaseItems PurchaseItem[]
   saleItems     SaleItem[]
+  drugDetails   ProductDrugDetails?
 
   @@unique([organizationId, sku])
   @@index([organizationId, status])

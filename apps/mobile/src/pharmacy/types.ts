@@ -1,0 +1,100 @@
+/** What the pharmacy API returns (only the fields the screens use). Money and quantities are decimal strings. */
+
+export interface MedicineHit {
+  id: string;
+  name: string;
+  sku: string;
+  baseUnit: { id: string; code: string };
+  isMedicine: boolean;
+  genericName: string | null;
+  strength: string | null;
+  dosageForm: string | null;
+  manufacturer: string | null;
+  schedule: string;
+  stockBase: string;
+  nextBatch: {
+    id: string;
+    batchNumber: string;
+    expiry: string | null;
+    mrp: string | null;
+    mrpFactor: string | null;
+  } | null;
+  units: {
+    unitId: string;
+    code: string;
+    factorToBase: string;
+    isSaleUnit: boolean;
+    isPurchaseUnit: boolean;
+  }[];
+}
+
+export interface BatchRow {
+  id: string;
+  batchNumber: string;
+  expiry: string | null;
+  expired: boolean;
+  quantityBase: string;
+  mrp: string | null;
+  mrpFactor: string | null;
+  manufacturedOn: string | null;
+  status: string;
+}
+
+export interface Licence {
+  id: string;
+  form: string;
+  number: string;
+  validUntil: string | null;
+  isActive: boolean;
+  expired: boolean;
+}
+
+export interface Pharmacist {
+  id: string;
+  name: string;
+  registrationNo: string;
+  councilState: string | null;
+  isDefault: boolean;
+  isActive: boolean;
+}
+
+export interface PharmacyHomeData {
+  expiredBatches: number;
+  expiredValue: string;
+  expiringThisMonthBatches: number;
+  expiringThisMonthValue: string;
+  prescriptionsToday: number;
+  licenceWarnings: Licence[];
+  hasLicence: boolean;
+}
+
+export interface RegisterEntry {
+  serial: number;
+  kind: string;
+  date: string;
+  billNumber: string | null;
+  productName: string;
+  genericName: string | null;
+  batchNumber: string | null;
+  expiry: string | null;
+  manufacturer: string | null;
+  quantity: string;
+  prescriberName: string | null;
+  patientName: string | null;
+  patientAddress: string | null;
+}
+
+export interface ExpiryRow {
+  batchId: string;
+  productId: string;
+  name: string;
+  batchNumber: string;
+  expiry: string;
+  quantityBase: string;
+  unitCost: string;
+  mrp: string | null;
+  value: string;
+  supplier: string | null;
+  /** The purchase this batch came in on (for returning expired stock to the supplier). */
+  purchaseId: string | null;
+}

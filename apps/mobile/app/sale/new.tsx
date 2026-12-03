@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { Redirect, router, Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -63,7 +63,13 @@ const METHODS = [
   { key: 'BANK_TRANSFER', label: 'Bank' },
 ] as const;
 
-export default function NewBillScreen() {
+/** A medical shop bills on the pharmacy screen (batch MRP, prescriptions, registers). */
+export default function NewBillRoute() {
+  const { isMedical } = useAuth();
+  return isMedical ? <Redirect href="/pharmacy/bill" /> : <NewBillScreen />;
+}
+
+function NewBillScreen() {
   const { can, branch } = useAuth();
   const layout = useLayout();
   const desktop = layout.mode !== 'phone';

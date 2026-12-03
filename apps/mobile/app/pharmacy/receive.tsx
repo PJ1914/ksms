@@ -1,0 +1,371 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import Decimal from 'decimal.js';
+import { getData, newKey, postData, query } from '@/api/client';
+import {
+  Chip,
+  PButton,
+  PCard,
+  PError,
+  PField,
+  PScreen,
+  PSearch,
+  SectionHead,
+  Sheet,
+  useWide,
+} from '@/pharmacy/kit';
+import { expiryFromTyped } from '@/pharmacy/stock-text';
+import { pc } from '@/pharmacy/theme';
+import type { MedicineHit } from '@/pharmacy/types';
+import { formatINR } from '@/utils/currency';
+import { friendlyError } from '@/utils/errors';
+
+interface Line {
+  uid: string;
+  med: MedicineHit;
+  unitId: string;
+  unitCode: string;
+  quantity: string;
+  free: string;
+  cost: string;
+  mrp: string;
+  batch: string;
+  expiry: string;
+  mfd: string;
+}
+interface Supplier {
+  id: string;
+  name: string;
+  phone: string | null;
+}
+
+/**
+ * "New stock arrived": supplier bill, then every medicine with batch, expiry (MM/YYYY), MRP of the pack,
+ * cost, and any free quantity. Saves the purchase and receives it into stock in one step.
+ */
+export default function ReceiveStockScreen() {
+  const params = useLocalSearchParams<{ productId?: string }>();
+  const w = useWide();
+  const [supplier, setSupplier] = useState<Supplier | null>(null);
+  const [supplierOpen, setSupplierOpen] = useState(false);
+  const [billNo, setBillNo] = useState('');
+  const [lines, setLines] = useState<Line[]>([]);
+  const [search, setSearch] = useState('');
+  const [hits, setHits] = useState<MedicineHit[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const key = useRef(newKey());
+
+  const add = (med: MedicineHit) => {
+    const purchase = [...med.units.filter((u) => u.isPurchaseUnit)].sort(
+      (a, b) => Number(b.factorToBase) - Number(a.factorToBase),
+    )[0];
+    if (!purchase) {
+      setError(`${med.name} has no unit it can be bought in`);
+      return;
+    }
+    setLines((x) => [
+      ...x,
+      {
+        uid: `${med.id}-${Date.now()}`,
+        med,
+        unitId: purchase.unitId,
+        unitCode: purchase.code,
+        quantity: '',
+        free: '',
+        cost: '',
+        mrp: '',
+        batch: '',
+        expiry: '',
+        mfd: '',
+      },
+    ]);
+    setSearch('');
+    setHits([]);
+  };
+
+  // arriving from a medicine page: start with that medicine
+  useEffect(() => {
+    if (!params.productId) return;
+    getData<{ name: string }>(`/products/${params.productId}`)
+      .then((p) => getData<MedicineHit[]>(`/pharmacy/search${query({ q: p.name, limit: 5 })}`))
+      .then((r) => {
+        const m = r.find((x) => x.id === params.productId);
+        if (m) add(m);
+      })
+      .catch(() => undefined);
+  }, [params.productId]);
+
+  useEffect(() => {
+    const q = search.trim();
+    if (q.length < 2) {
+      setHits([]);
+      return;
+    }
+    const t = setTimeout(() => {
+      getData<MedicineHit[]>(`/pharmacy/search${query({ q, limit: 12 })}`)
+        .then(setHits)
+        .catch(() => setHits([]));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const set = (uid: string, patch: Partial<Line>) =>
+    setLines((x) => x.map((l) => (l.uid === uid ? { ...l, ...patch } : l)));
+  const money = (v: string) => /^\d{1,9}(\.\d{1,2})?$/.test(v);
+  const qty = (v: string) => /^\d{1,9}(\.\d{1,3})?$/.test(v) && Number(v) > 0;
+
+  const problem = (() => {
+    if (!supplier) return 'Choose the supplier';
+    if (lines.length === 0) return 'Add the medicines that arrived';
+    for (const l of lines) {
+      if (!qty(l.quantity)) return `${l.med.name}: enter the quantity`;
+      if (!money(l.cost)) return `${l.med.name}: enter the cost per ${l.unitCode}`;
+      if (!money(l.mrp)) return `${l.med.name}: enter the MRP of one ${l.unitCode}`;
+      if (l.batch.trim().length < 1) return `${l.med.name}: enter the batch number`;
+      if (!expiryFromTyped(l.expiry)) return `${l.med.name}: enter expiry as MM/YYYY`;
+      if (l.free && !/^\d{1,9}(\.\d{1,3})?$/.test(l.free))
+        return `${l.med.name}: free quantity is not a number`;
+      if (l.mfd && !expiryFromTyped(l.mfd)) return `${l.med.name}: manufacture date as MM/YYYY`;
+    }
+    return null;
+  })();
+
+  const total = lines.reduce(
+    (a, l) =>
+      qty(l.quantity) && money(l.cost) ? a.plus(new Decimal(l.quantity).times(l.cost)) : a,
+    new Decimal(0),
+  );
+
+  const save = async () => {
+    if (problem || !supplier) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const body = {
+        supplierId: supplier.id,
+        ...(billNo.trim() ? { supplierInvoiceNo: billNo.trim() } : {}),
+        receiveNow: true,
+        items: lines.map((l) => ({
+          productId: l.med.id,
+          unitId: l.unitId,
+          quantity: l.quantity,
+          unitCost: l.cost,
+          mrp: l.mrp,
+          batchNumber: l.batch.trim(),
+          expiryDate: expiryFromTyped(l.expiry)!,
+          ...(l.mfd ? { manufacturedOn: `${expiryFromTyped(l.mfd)!.slice(0, 8)}01` } : {}),
+          ...(l.free && Number(l.free) > 0 ? { freeQuantity: l.free } : {}),
+        })),
+      };
+      const created = await postData<{ id: string }>('/purchases', body, key.current);
+      key.current = newKey();
+      router.replace({ pathname: '/purchase/[id]', params: { id: created.id } });
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <PScreen
+      title="New stock arrived"
+      subtitle="Batch, expiry, MRP and free quantity"
+      max={980}
+      footer={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.sub}>{problem ?? 'Ready to receive'}</Text>
+            <Text style={s.total}>{formatINR(total.toFixed(2))}</Text>
+          </View>
+          <View style={{ width: w.phone ? 160 : 220 }}>
+            <PButton
+              title="Receive stock"
+              icon="checkmark-circle"
+              disabled={!!problem}
+              busy={busy}
+              onPress={save}
+            />
+          </View>
+        </View>
+      }
+    >
+      <PError message={error} />
+      <PCard onPress={() => setSupplierOpen(true)}>
+        <View style={s.row}>
+          <Ionicons name="business" size={22} color={pc.teal} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.name}>{supplier ? supplier.name : 'Choose supplier'}</Text>
+            <Text style={s.sub}>{supplier?.phone ?? 'Who sent the stock'}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={pc.muted} />
+        </View>
+      </PCard>
+      <PField label="Supplier bill no. (optional)" value={billNo} onChangeText={setBillNo} />
+
+      <SectionHead title="Medicines" />
+      <PSearch
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Add a medicine by brand or salt"
+      />
+      {hits.map((h) => (
+        <PCard key={h.id} onPress={() => add(h)}>
+          <Text style={s.name}>{h.name}</Text>
+          <Text style={s.sub}>
+            {[h.genericName, h.strength, h.manufacturer].filter(Boolean).join(' · ')}
+          </Text>
+        </PCard>
+      ))}
+
+      {lines.map((l) => (
+        <PCard key={l.uid}>
+          <View style={s.row}>
+            <Text style={[s.name, { flex: 1 }]}>{l.med.name}</Text>
+            <Pressable
+              accessibilityLabel={`Remove ${l.med.name}`}
+              onPress={() => setLines((x) => x.filter((y) => y.uid !== l.uid))}
+              hitSlop={10}
+            >
+              <Ionicons name="trash-outline" size={20} color={pc.coral} />
+            </Pressable>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginVertical: 6 }}>
+            {l.med.units
+              .filter((u) => u.isPurchaseUnit)
+              .map((u) => (
+                <Chip
+                  key={u.unitId}
+                  label={u.code}
+                  selected={l.unitId === u.unitId}
+                  onPress={() => set(l.uid, { unitId: u.unitId, unitCode: u.code })}
+                />
+              ))}
+          </View>
+          <View style={w.phone ? undefined : { flexDirection: 'row', gap: 12 }}>
+            <PField
+              style={{ flex: 1 }}
+              label={`Quantity (${l.unitCode})`}
+              value={l.quantity}
+              onChangeText={(t) => set(l.uid, { quantity: t.replace(/[^0-9.]/g, '') })}
+              keyboardType="decimal-pad"
+            />
+            <PField
+              style={{ flex: 1 }}
+              label={`Free (${l.unitCode})`}
+              value={l.free}
+              onChangeText={(t) => set(l.uid, { free: t.replace(/[^0-9.]/g, '') })}
+              keyboardType="decimal-pad"
+              hint="Given free by the supplier"
+            />
+          </View>
+          <View style={w.phone ? undefined : { flexDirection: 'row', gap: 12 }}>
+            <PField
+              style={{ flex: 1 }}
+              label={`Cost per ${l.unitCode}`}
+              value={l.cost}
+              onChangeText={(t) => set(l.uid, { cost: t.replace(/[^0-9.]/g, '') })}
+              keyboardType="decimal-pad"
+            />
+            <PField
+              style={{ flex: 1 }}
+              label={`MRP of one ${l.unitCode}`}
+              value={l.mrp}
+              onChangeText={(t) => set(l.uid, { mrp: t.replace(/[^0-9.]/g, '') })}
+              keyboardType="decimal-pad"
+              hint="As printed on the pack"
+            />
+          </View>
+          <View style={w.phone ? undefined : { flexDirection: 'row', gap: 12 }}>
+            <PField
+              style={{ flex: 1 }}
+              label="Batch no."
+              value={l.batch}
+              onChangeText={(t) => set(l.uid, { batch: t.toUpperCase() })}
+              autoCapitalize="characters"
+            />
+            <PField
+              style={{ flex: 1 }}
+              label="Expiry (MM/YYYY)"
+              value={l.expiry}
+              onChangeText={(t) => set(l.uid, { expiry: t })}
+              placeholder="07/2027"
+            />
+            <PField
+              style={{ flex: 1 }}
+              label="Made (MM/YYYY)"
+              value={l.mfd}
+              onChangeText={(t) => set(l.uid, { mfd: t })}
+              placeholder="optional"
+            />
+          </View>
+        </PCard>
+      ))}
+      <SupplierSheet
+        visible={supplierOpen}
+        onClose={() => setSupplierOpen(false)}
+        onPick={(x) => {
+          setSupplier(x);
+          setSupplierOpen(false);
+        }}
+      />
+    </PScreen>
+  );
+}
+
+function SupplierSheet({
+  visible,
+  onClose,
+  onPick,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onPick: (s: Supplier) => void;
+}) {
+  const [q, setQ] = useState('');
+  const [rows, setRows] = useState<Supplier[]>([]);
+  useEffect(() => {
+    if (!visible) return;
+    const t = setTimeout(() => {
+      getData<Supplier[]>(
+        `/suppliers${query({ q: q.trim() || undefined, isActive: true, pageSize: 20 })}`,
+      )
+        .then(setRows)
+        .catch(() => setRows([]));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [visible, q]);
+  return (
+    <Sheet
+      visible={visible}
+      title="Supplier"
+      onClose={onClose}
+      footer={
+        <PButton
+          title="Add a new supplier"
+          variant="soft"
+          icon="add"
+          onPress={() => router.push('/supplier-new')}
+        />
+      }
+    >
+      <PSearch value={q} onChangeText={setQ} placeholder="Search supplier" />
+      {rows.map((r) => (
+        <PCard key={r.id} onPress={() => onPick(r)}>
+          <Text style={s.name}>{r.name}</Text>
+          {r.phone ? <Text style={s.sub}>{r.phone}</Text> : null}
+        </PCard>
+      ))}
+    </Sheet>
+  );
+}
+
+const s = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  name: { fontSize: 16, fontWeight: '800', color: pc.ink },
+  sub: { fontSize: 12.5, color: pc.muted, marginTop: 2 },
+  total: { fontSize: 24, fontWeight: '800', color: pc.ink, letterSpacing: -0.5 },
+});

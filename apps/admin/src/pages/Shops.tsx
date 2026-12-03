@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, date, dateTime, newKey, request, rupees, type Role } from '../api';
 import {
   Alert,
+  AssignPlatformDialog,
   Avatar,
   Badge,
   errorText,
@@ -9,6 +10,8 @@ import {
   Loading,
   Modal,
   PageHead,
+  PLATFORMS,
+  PlatformBadge,
   ReasonDialog,
   useLoad,
 } from '../ui';
@@ -17,6 +20,7 @@ interface ShopRow {
   id: string;
   name: string;
   phone: string | null;
+  businessType: string;
   createdAt: string;
   owner: { fullName: string; phone: string } | null;
   state: string;
@@ -31,6 +35,7 @@ export function Shops({ params }: { params: URLSearchParams }) {
   const [q, setQ] = useState(params.get('q') ?? '');
   const [status, setStatus] = useState(params.get('status') ?? '');
   const [plan, setPlan] = useState(params.get('plan') ?? '');
+  const [platform, setPlatform] = useState(params.get('platform') ?? '');
   const expiring = params.get('expiringInDays') ?? '';
   const [rows, setRows] = useState<ShopRow[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -40,6 +45,7 @@ export function Shops({ params }: { params: URLSearchParams }) {
     if (q.trim()) p.set('q', q.trim());
     if (status) p.set('status', status);
     if (plan) p.set('plan', plan);
+    if (platform) p.set('businessType', platform);
     if (expiring) p.set('expiringInDays', expiring);
     if (c) p.set('cursor', c);
     return `/shops?${p.toString()}`;
@@ -48,7 +54,7 @@ export function Shops({ params }: { params: URLSearchParams }) {
     const r = await request<ShopRow[]>('GET', query());
     setRows(r.data);
     setCursor(r.meta?.nextCursor ?? null);
-  }, [q, status, plan, expiring]);
+  }, [q, status, plan, platform, expiring]);
 
   const more = async () => {
     const r = await request<ShopRow[]>('GET', query(cursor));
@@ -88,6 +94,18 @@ export function Shops({ params }: { params: URLSearchParams }) {
           <option>BASIC</option>
           <option>PRO</option>
         </select>
+        <select
+          value={platform}
+          onChange={(e) => setPlatform(e.target.value)}
+          aria-label="Platform"
+        >
+          <option value="">Any platform</option>
+          {PLATFORMS.map((p) => (
+            <option key={p.code} value={p.code}>
+              {p.label}
+            </option>
+          ))}
+        </select>
         {expiring && <span className="badge b-GRACE">Ending within {expiring} days</span>}
       </div>
       <Loading loading={loading && rows.length === 0} error={error} />
@@ -96,6 +114,7 @@ export function Shops({ params }: { params: URLSearchParams }) {
           <thead>
             <tr>
               <th>Shop</th>
+              <th>Platform</th>
               <th>Owner</th>
               <th>State</th>
               <th>Plan</th>
@@ -114,6 +133,9 @@ export function Shops({ params }: { params: URLSearchParams }) {
                       {r.phone && <div className="muted small">{r.phone}</div>}
                     </div>
                   </div>
+                </td>
+                <td data-label="Platform">
+                  <PlatformBadge value={r.businessType} />
                 </td>
                 <td data-label="Owner">
                   {r.owner ? (
@@ -169,6 +191,7 @@ interface Detail {
   phone: string | null;
   email: string | null;
   gstEnabled: boolean;
+  businessType: string;
   createdAt: string;
   lock: {
     status: string;
@@ -240,7 +263,17 @@ interface Plan {
   isActive: boolean;
 }
 
-type Action = 'lock' | 'unlock' | 'logout' | 'reset' | 'note' | 'extend' | 'plan' | 'adjust' | null;
+type Action =
+  | 'platform'
+  | 'lock'
+  | 'unlock'
+  | 'logout'
+  | 'reset'
+  | 'note'
+  | 'extend'
+  | 'plan'
+  | 'adjust'
+  | null;
 
 export function ShopDetail({ id, role }: { id: string; role: Role }) {
   const { data, error, loading, reload } = useLoad(() => api.get<Detail>(`/shops/${id}`), [id]);
@@ -270,6 +303,7 @@ export function ShopDetail({ id, role }: { id: string; role: Role }) {
             <div className="row">
               <Badge value={sub.state} />
               <Badge value={sub.planCode ?? 'No plan'} />
+              <PlatformBadge value={data.businessType} />
               {data.phone && <span className="muted">{data.phone}</span>}
               <span className="muted">Joined {date(data.createdAt)}</span>
             </div>
@@ -280,6 +314,7 @@ export function ShopDetail({ id, role }: { id: string; role: Role }) {
                 {Icon.money} Record payment
               </button>
             )}
+            {isAdmin && <button onClick={() => setAction('platform')}>{Icon.user} Platform</button>}
             {isAdmin &&
               (data.lock.status === 'LOCKED' ? (
                 <button onClick={() => setAction('unlock')}>{Icon.check} Unlock</button>
@@ -524,6 +559,15 @@ export function ShopDetail({ id, role }: { id: string; role: Role }) {
         </div>
       )}
 
+      {action === 'platform' && (
+        <AssignPlatformDialog
+          shopId={id}
+          shopName={data.name}
+          current={data.businessType}
+          onDone={(m) => done(m)}
+          onClose={() => setAction(null)}
+        />
+      )}
       {action === 'lock' && (
         <ReasonDialog
           title={`Lock ${data.name}?`}

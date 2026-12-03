@@ -35,6 +35,7 @@ export function supplierView(s: SupplierRow) {
     addressLine: s.addressLine,
     stateCode: s.stateCode,
     paymentTermsDays: s.paymentTermsDays,
+    drugLicenceNumber: s.drugLicenceNumber,
     /** Positive = the shop owes the supplier; negative = the supplier holds an advance of the shop's money. */
     balance: money(s.balance),
     isActive: s.isActive,
@@ -75,6 +76,7 @@ export class SuppliersService {
           addressLine: dto.addressLine,
           stateCode: dto.stateCode,
           paymentTermsDays: dto.paymentTermsDays,
+          drugLicenceNumber: dto.drugLicenceNumber,
         },
       });
       if (opening.gt(0)) {

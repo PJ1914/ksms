@@ -28,6 +28,8 @@ interface AuthState {
   /** Tries again to restore the saved session after a network problem at start-up. */
   retry: () => void;
   can: (permission: string) => boolean;
+  /** True for a medical shop: the app shows the pharmacy screens. */
+  isMedical: boolean;
   /** The branch the app is working in right now. */
   branch: { id: string; code: string; name: string } | null;
   switchBranch: (id: string) => void;
@@ -89,6 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setStatus('signedOut');
       },
       retry: restore,
+      isMedical: profile?.organization.businessType === 'MEDICAL',
       can: (permission) =>
         profile?.role.name === 'Owner' || (profile?.permissions.includes(permission) ?? false),
       branch: profile?.branches.find((b) => b.id === branchId) ?? null,

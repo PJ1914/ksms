@@ -60,6 +60,8 @@ export class CreateSupplierDto {
   @Matches(STATE_CODE_REGEX, { message: 'stateCode must be the 2-digit GST state code' })
   stateCode?: string;
   @IsOptional() @IsInt() @Min(0) @Max(365) paymentTermsDays?: number;
+  /** Wholesaler's drug licence number; shown on purchase records (Rule 65). */
+  @IsOptional() @trim() @IsString() @MaxLength(60) drugLicenceNumber?: string;
   /** What the shop already owed this supplier when it started using Yapaaram. Needs the X-Branch-Id header. */
   @IsOptional() @Matches(MONEY, msg('openingBalance')) openingBalance?: string;
 }
@@ -91,6 +93,12 @@ export class UpdateSupplierDto {
   stateCode?: string | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsInt() @Min(0) @Max(365) paymentTermsDays?:
     number | null;
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @trim()
+  @IsString()
+  @MaxLength(60)
+  drugLicenceNumber?: string | null;
   /** Send the version you loaded; a stale value is refused (409). */
   @IsOptional() @IsInt() @Min(1) version?: number;
 }
@@ -129,6 +137,13 @@ export class PurchaseItemDto {
   @IsOptional() @Matches(RATE, msg('taxRatePercent')) taxRatePercent?: string;
   @IsOptional() @trim() @IsString() @Length(1, 60) batchNumber?: string;
   @IsOptional() @Matches(DATE, { message: 'expiryDate must be YYYY-MM-DD' }) expiryDate?: string;
+  /** Medicines: printed MRP of ONE purchase unit (e.g. one strip). */
+  @IsOptional() @Matches(MONEY, msg('mrp')) mrp?: string;
+  @IsOptional()
+  @Matches(DATE, { message: 'manufacturedOn must be YYYY-MM-DD' })
+  manufacturedOn?: string;
+  /** Medicines: free units given by the supplier, in the purchase unit. They enter stock at zero cost. */
+  @IsOptional() @Matches(QTY, msg('freeQuantity')) freeQuantity?: string;
 }
 
 export class CreatePurchaseDto {

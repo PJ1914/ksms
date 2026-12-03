@@ -206,7 +206,7 @@ describe('renderInvoicePdf', () => {
 
   it('prints khata balance and round-off only when there is one, and a walk-in customer by name', () => {
     const base = invoice([line('A')], { buyer: null });
-    expect(text(renderInvoicePdf(base))).toContain('Customer: Walk-in Customer');
+    expect(text(renderInvoicePdf(base))).toContain('(Walk-in Customer)');
     expect(text(renderInvoicePdf(base))).not.toContain('Balance on Khata');
     const credit = invoice([line('A')]);
     credit.totals = { ...credit.totals, creditAmount: '50.00', roundOff: '-0.40' };

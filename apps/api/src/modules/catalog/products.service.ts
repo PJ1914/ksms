@@ -341,8 +341,15 @@ export class ProductsService {
     const points = p.prices
       .filter((x) => x.isActive)
       .map((x) => ({ unitId: x.unitId, quantity: dec(x.quantity), price: dec(x.price) }));
-    const quote = priceForQuantity(points, p.baseUnitId, factors, unitId, quantity);
+    // Medicines are priced from the batch MRP at billing time (pharmacy module), not from catalogue prices.
+    const quote =
+      p.priceSource === 'BATCH_MRP'
+        ? { amount: new Decimal(0), source: 'BATCH_MRP' as unknown as 'EXACT' }
+        : priceForQuantity(points, p.baseUnitId, factors, unitId, quantity);
     return {
+      fromBatchMrp: p.priceSource === 'BATCH_MRP',
+      defaultDiscountPercent:
+        p.defaultDiscountPercent === null ? null : dec(p.defaultDiscountPercent),
       productId: p.id,
       name: p.name,
       sku: p.sku,

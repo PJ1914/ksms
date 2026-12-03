@@ -5,6 +5,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/AuthProvider';
 import { colors, shadow } from '@/theme/colors';
+import { pc } from '@/pharmacy/theme';
+import { PharmacyBottomBar } from '@/pharmacy/Shell';
 import { useLayout } from '@/components/ui';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -23,15 +25,16 @@ const TABS: { name: string; title: string; icon: IconName; active: IconName }[] 
  */
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
-  const { can } = useAuth();
+  const { can, isMedical } = useAuth();
   const layout = useLayout();
   return (
     <Tabs
+      tabBar={isMedical ? (props) => <PharmacyBottomBar {...props} /> : undefined}
       screenOptions={{
         headerShown: false,
         // the tab bar would otherwise ride up on top of the keyboard
         tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: isMedical ? pc.teal : colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
         tabBarStyle: [
@@ -54,7 +57,7 @@ export default function TabsLayout() {
                   accessibilityRole="button"
                   accessibilityLabel="New bill"
                   onPress={(e) => {
-                    if (can('sale.create')) router.push('/sale/new');
+                    if (can('sale.create')) router.push(isMedical ? '/pharmacy/bill' : '/sale/new');
                     else props.onPress?.(e);
                   }}
                   style={styles.centerWrap}
@@ -74,7 +77,7 @@ export default function TabsLayout() {
             key={t.name}
             name={t.name}
             options={{
-              title: t.title,
+              title: isMedical && t.name === 'stock' ? 'Medicines' : t.title,
               tabBarIcon: ({ color, focused }) => (
                 <Ionicons
                   name={focused ? t.active : t.icon}

@@ -84,14 +84,16 @@ export class ProcurementReconciliationService {
               <> COALESCE((SELECT sum(CASE WHEN direction = 'OUT' THEN -amount ELSE amount END) FROM payments
                            WHERE supplier_id = s.id AND purpose = 'SUPPLIER_PAYMENT'), 0)
         LIMIT 50`,
-      // 7. Stock received through a purchase line equals what the line says was received.
+      // 7. Stock received through a purchase line equals what the line says was received, plus the supplier's free
+      //    quantity once the line is fully in (free goods enter stock at zero cost, in the same line).
       db.$queryRaw<object[]>`
-        SELECT i.id AS "purchaseItemId", i.received_base_quantity::text AS "received",
+        SELECT i.id AS "purchaseItemId",
+               (i.received_base_quantity + CASE WHEN i.received_base_quantity >= i.base_quantity THEN i.free_quantity ELSE 0 END)::text AS "received",
                COALESCE(sum(m.quantity), 0)::text AS "stockMovements"
         FROM purchase_items i
         LEFT JOIN stock_movements m ON m.reference_line_id = i.id AND m.type = 'PURCHASE_RECEIPT' AND m.reference_type = 'PURCHASE'
         WHERE i.organization_id = ${org}::uuid
-        GROUP BY i.id HAVING i.received_base_quantity <> COALESCE(sum(m.quantity), 0) LIMIT 50`,
+        GROUP BY i.id HAVING i.received_base_quantity + CASE WHEN i.received_base_quantity >= i.base_quantity THEN i.free_quantity ELSE 0 END <> COALESCE(sum(m.quantity), 0) LIMIT 50`,
       // 8. Stock sent back through returns equals what the line says was returned.
       db.$queryRaw<object[]>`
         SELECT i.id AS "purchaseItemId", i.returned_base_quantity::text AS "returned",

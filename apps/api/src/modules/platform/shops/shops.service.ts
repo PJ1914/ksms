@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { PlatformRoleName } from '@ksms/constants';
+import {
+  MEDICAL_STARTER_CATEGORIES,
+  PHARMACIST_ROLE,
+  type BusinessType,
+  type PlatformRoleName,
+} from '@ksms/constants';
 import { SessionCache } from '../../../common/auth/session-cache';
 import { AppException } from '../../../common/errors/app.exception';
 import { decodeKeyset, keysetPage } from '../../../common/pagination/keyset';
@@ -26,6 +31,7 @@ interface ShopRow {
   is_trial: boolean | null;
   owner_name: string | null;
   owner_phone: string | null;
+  business_type: string | null;
 }
 
 const notFound = () => new AppException('NOT_FOUND', 'Shop not found', 404);
@@ -55,6 +61,13 @@ export class ShopsService {
       );
     }
     if (q.plan) where.push(Prisma.sql`p.code = ${q.plan}`);
+    if (q.businessType) {
+      where.push(
+        q.businessType === 'KIRANA'
+          ? Prisma.sql`COALESCE(o.settings->>'businessType', 'KIRANA') = 'KIRANA'`
+          : Prisma.sql`o.settings->>'businessType' = ${q.businessType}`,
+      );
+    }
     if (q.expiringInDays !== undefined) {
       where.push(
         Prisma.sql`s.ends_at >= now() AND s.ends_at <= now() + make_interval(days => ${q.expiringInDays})`,
@@ -90,7 +103,8 @@ export class ShopsService {
     const rows = await this.prisma.$queryRaw<ShopRow[]>`
       SELECT o.id, o.name, o.phone, o.created_at, o.lock_status, o.locked_at,
              s.ends_at, s.grace_days, p.code AS plan_code, p.is_trial,
-             owner.full_name AS owner_name, owner.phone AS owner_phone
+             owner.full_name AS owner_name, owner.phone AS owner_phone,
+             COALESCE(o.settings->>'businessType', 'KIRANA') AS business_type
       FROM organizations o
       LEFT JOIN subscriptions s ON s.organization_id = o.id
       LEFT JOIN plans p ON p.id = s.plan_id
@@ -124,6 +138,7 @@ export class ShopsService {
         id: r.id,
         name: r.name,
         phone: r.phone,
+        businessType: r.business_type ?? 'KIRANA',
         createdAt: r.created_at,
         owner: r.owner_phone ? { fullName: r.owner_name, phone: r.owner_phone } : null,
         state: sub.state,
@@ -269,6 +284,7 @@ export class ShopsService {
       phone: org.phone,
       email: org.email,
       gstEnabled: org.gstEnabled,
+      businessType: (org.settings as { businessType?: string } | null)?.businessType ?? 'KIRANA',
       settings: org.settings,
       createdAt: org.createdAt,
       lock: {
@@ -517,6 +533,92 @@ export class ShopsService {
       return { userId: member.userId, ...member.user };
     });
     return { owner, temporaryPassword };
+  }
+
+  /**
+   * ADMIN only. Moves a shop to another platform (KIRANA, GENERAL_STORE, MEDICAL, OTHER). Switching to MEDICAL also
+   * adds the Pharmacist role and the starter medicine categories when the shop does not have them yet.
+   * Nothing the shop already has is removed, so switching back never loses data.
+   */
+  async setBusinessType(
+    actor: PlatformPrincipal,
+    orgId: string,
+    businessType: BusinessType,
+    reason: string,
+    meta: PlatformRequestMeta,
+  ) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      const org = await tx.organization.findFirst({
+        where: { id: orgId, deletedAt: null },
+        select: { settings: true },
+      });
+      if (!org) throw notFound();
+      const settings = (org.settings as Record<string, unknown> | null) ?? {};
+      const before = (settings.businessType as string | undefined) ?? 'KIRANA';
+      if (before === businessType) {
+        throw new AppException('NO_CHANGE', `This shop is already on ${businessType}`, 409);
+      }
+      await tx.organization.update({
+        where: { id: orgId },
+        data: { settings: { ...settings, businessType } },
+        select: { id: true },
+      });
+      if (businessType === 'MEDICAL') {
+        await this.ensureMedicalSetup(tx, orgId);
+      }
+      await this.audit.record(tx, {
+        adminId: actor.adminId,
+        action: 'shop.business_type',
+        organizationId: orgId,
+        entityType: 'organization',
+        entityId: orgId,
+        before: { businessType: before },
+        after: { businessType },
+        reason,
+        meta,
+      });
+      return { businessType };
+    });
+    this.cache.invalidateAll();
+    return result;
+  }
+
+  private async ensureMedicalSetup(tx: Db, orgId: string) {
+    const perms = await tx.permission.findMany({ select: { id: true, key: true } });
+    const id = new Map(perms.map((p) => [p.key, p.id]));
+    let role = await tx.role.findFirst({
+      where: { organizationId: orgId, name: PHARMACIST_ROLE.name },
+      select: { id: true },
+    });
+    if (!role) {
+      role = await tx.role.create({
+        data: {
+          organizationId: orgId,
+          name: PHARMACIST_ROLE.name,
+          isSystem: true,
+          description: PHARMACIST_ROLE.description,
+        },
+        select: { id: true },
+      });
+      await tx.rolePermission.createMany({
+        data: PHARMACIST_ROLE.permissions
+          .filter((k) => id.has(k))
+          .map((k) => ({ roleId: role!.id, permissionId: id.get(k)! })),
+        skipDuplicates: true,
+      });
+    }
+    const have = await tx.productCategory.findMany({
+      where: { organizationId: orgId, parentId: null, deletedAt: null },
+      select: { name: true },
+    });
+    const names = new Set(have.map((c) => c.name));
+    const missing = MEDICAL_STARTER_CATEGORIES.filter((n) => !names.has(n));
+    if (missing.length) {
+      await tx.productCategory.createMany({
+        data: missing.map((name, i) => ({ organizationId: orgId, name, sortOrder: 100 + i })),
+        skipDuplicates: true,
+      });
+    }
   }
 
   /** ADMIN and SUPPORT. An internal note on the shop (e.g. SUPPORT recommending a lock). Audit only. */

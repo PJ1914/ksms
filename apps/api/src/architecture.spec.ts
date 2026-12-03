@@ -25,7 +25,9 @@ const ALLOWED: Record<string, string[]> = {
   customers: ['audit', 'organization'],
   collections: ['audit', 'organization', 'customers', 'finance'],
   procurement: ['audit', 'organization', 'catalog', 'inventory', 'finance'],
-  sales: ['audit', 'organization', 'catalog', 'inventory', 'customers', 'finance'],
+  // Medical shops: licences, medicine details, batch-MRP pricing, prescriptions and registers. Sales calls it.
+  pharmacy: ['audit', 'catalog'],
+  sales: ['audit', 'organization', 'catalog', 'inventory', 'customers', 'finance', 'pharmacy'],
   reporting: [],
   sync: [],
   notifications: [],

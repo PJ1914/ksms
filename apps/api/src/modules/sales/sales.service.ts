@@ -14,7 +14,7 @@ import {
   keysetPage,
 } from '../../common/pagination/keyset';
 import { CursorPage, Paginated } from '../../common/pagination/paginated';
-import { timestampRange } from '../../common/utils/dates';
+import { timestampRange, todayInIndia } from '../../common/utils/dates';
 import { uuidv7 } from '../../common/utils/ids';
 import type { Db } from '../../database/db.types';
 import { PrismaService } from '../../database/prisma.service';
@@ -24,6 +24,8 @@ import { ProductsService, requireForSale } from '../catalog/products.service';
 import { CustomerLedgerService } from '../customers/customer-ledger.service';
 import { CashbookService } from '../finance/cashbook.service';
 import { InventoryService, type StockContext } from '../inventory/inventory.service';
+import { PharmacySaleService } from '../pharmacy/pharmacy-sale.service';
+import { PharmacyService } from '../pharmacy/pharmacy.service';
 import { computeSale, effectiveUnitPrice, grossFromUnitPrice, settle } from './domain/sale-math';
 import type { CreateSaleDto, PreviewSaleDto, SaleItemDto, SalesQuery } from './sales.dto';
 
@@ -63,6 +65,8 @@ export class SalesService {
     private readonly idempotency: IdempotencyService,
     private readonly audit: AuditService,
     private readonly rolePerms: RolePermissionService,
+    private readonly pharmacy: PharmacySaleService,
+    private readonly pharmacySetup: PharmacyService,
   ) {}
 
   async checkout(t: TenantContext, key: string, dto: CreateSaleDto, meta: Meta) {
@@ -108,6 +112,21 @@ export class SalesService {
         const priced = await this.priceBill(tx, t, dto, perms, org, branch);
         const { customer, lines, figures, overrides, placeOfSupplyStateCode, interState } = priced;
 
+        // ---- medicines: who may sell what, and the details that go on the bill
+        const medicalLines = lines.filter((l) => l.price.fromBatchMrp);
+        const info = await this.pharmacy.medicalInfo(
+          tx,
+          t.organizationId,
+          medicalLines.map((l) => l.price.productId),
+        );
+        if (medicalLines.length > 0) {
+          this.pharmacy.assertMayDispense(
+            medicalLines.map((l) => info.get(l.price.productId)?.schedule ?? 'NONE'),
+            (k) => may(perms, k),
+            await this.pharmacy.scheduleXEnabled(tx, t.organizationId),
+          );
+        }
+
         // ---- how it is paid
         const payments = dto.payments.map((p) => ({ ...p, amount: new Decimal(p.amount) }));
         const { paid, credit } = settle(figures.total, payments);
@@ -150,9 +169,39 @@ export class SalesService {
             productId: l.item.productId,
             type: 'SALE' as const,
             baseQuantity: l.price.baseQuantity,
+            ...(l.item.batchId ? { batchId: l.item.batchId } : {}),
             reference: { type: 'SALE', id: saleId, lineId: itemIds[i]! },
           })),
         );
+        // what was actually in the customer's hand: the first batch the stock engine drew from
+        const usedBatchIds = [
+          ...new Set(
+            stock.map((s2, i) => (lines[i]!.price.fromBatchMrp ? s2.movements[0]?.batchId : null)),
+          ),
+        ].filter((x): x is string => !!x);
+        const usedBatches = new Map(
+          (usedBatchIds.length
+            ? await tx.inventoryBatch.findMany({ where: { id: { in: usedBatchIds } } })
+            : []
+          ).map((b) => [b.id, b]),
+        );
+        const snapshotOf = (i: number) => {
+          const l = lines[i]!;
+          if (!l.price.fromBatchMrp) return null;
+          const b = usedBatches.get(stock[i]!.movements[0]?.batchId ?? '');
+          const d = info.get(l.price.productId);
+          return {
+            batchId: b?.id ?? null,
+            batchNumber: b?.batchNumber ?? null,
+            expiry: b?.expiryDate ? b.expiryDate.toISOString().slice(0, 10) : null,
+            manufacturer: d?.manufacturer ?? null,
+            schedule: d?.schedule ?? 'NONE',
+            genericName: d?.genericName ?? null,
+          };
+        };
+        const licenceInfo = medicalLines.length
+          ? await this.pharmacySetup.billSnapshot(tx, t.organizationId, branchId)
+          : null;
 
         // ---- invoice & bill number (taken after stock, so refused bills waste no number)
         const invoiceType = !org.gstEnabled
@@ -216,6 +265,17 @@ export class SalesService {
                   igstAmount: f.igst.toFixed(2),
                   lineTotal: f.net.toFixed(2),
                   unitCostSnapshot: stock[i]!.averageCost,
+                  ...(snapshotOf(i)
+                    ? {
+                        batchId: snapshotOf(i)!.batchId,
+                        batchNumberSnapshot: snapshotOf(i)!.batchNumber,
+                        expirySnapshot: snapshotOf(i)!.expiry
+                          ? new Date(`${snapshotOf(i)!.expiry}T00:00:00Z`)
+                          : null,
+                        manufacturerSnapshot: snapshotOf(i)!.manufacturer,
+                        scheduleSnapshot: snapshotOf(i)!.schedule,
+                      }
+                    : {}),
                 };
               }),
             },
@@ -246,6 +306,7 @@ export class SalesService {
               gstin: branch.gstin,
               pan: org.pan,
               phone: branch.phone ?? org.phone,
+              ...(licenceInfo ?? {}),
             },
             buyerSnapshot: customer
               ? {
@@ -292,11 +353,47 @@ export class SalesService {
                   sgst: f.sgst.toFixed(2),
                   igst: f.igst.toFixed(2),
                   lineTotal: f.net.toFixed(2),
+                  ...(snapshotOf(i)
+                    ? {
+                        batchNumber: snapshotOf(i)!.batchNumber,
+                        expiry: snapshotOf(i)!.expiry,
+                        manufacturer: snapshotOf(i)!.manufacturer,
+                        mrp: l.price.mrp?.toFixed(2) ?? null,
+                      }
+                    : {}),
                 };
               }),
             },
           },
         });
+
+        // ---- prescription and registers, in the same transaction as the bill
+        if (medicalLines.length > 0) {
+          await this.pharmacy.recordSale(
+            tx,
+            { organizationId: t.organizationId, branchId, actorId: t.userId },
+            { id: saleId, saleNumber: number.number, date: todayInIndia() },
+            lines.flatMap((l, i) => {
+              const snap = snapshotOf(i);
+              if (!snap) return [];
+              return [
+                {
+                  itemId: itemIds[i]!,
+                  productId: l.price.productId,
+                  name: l.price.name,
+                  baseQuantity: l.price.baseQuantity,
+                  batchId: snap.batchId,
+                  schedule: snap.schedule,
+                  genericName: snap.genericName,
+                  manufacturer: snap.manufacturer,
+                  batchNumber: snap.batchNumber,
+                  expiry: snap.expiry,
+                },
+              ];
+            }),
+            dto.prescription,
+          );
+        }
 
         // ---- money received now: one payment per method, each with its cashbook line
         for (const p of payments) {
@@ -469,6 +566,8 @@ export class SalesService {
       lines: lines.map((l, i) => {
         const f = figures.lines[i]!;
         return {
+          /** Which line of the request this bill line came from (a medicine can be split by batch). */
+          sourceIndex: l.item.sourceIndex,
           productId: l.price.productId,
           name: l.price.name,
           unitId: l.price.unitId,
@@ -565,15 +664,64 @@ export class SalesService {
       t.organizationId,
       dto.items.map((i) => i.productId),
     );
-    for (const [index, item] of dto.items.entries()) {
+    // medicines that would draw from batches with different MRPs become one bill line per batch
+    const billItems = await this.pharmacy.splitByBatch(
+      db,
+      { organizationId: t.organizationId, branchId: branchOf(t) },
+      dto.items,
+      (productId, unitId) => {
+        const p = products.get(productId);
+        if (!p || p.priceSource !== 'BATCH_MRP') return null;
+        const c = p.conversions.find((x) => x.unitId === unitId);
+        return c ? dec(c.factorToBase) : null;
+      },
+    );
+    for (const [index, item] of billItems.entries()) {
       const quantity = new Decimal(item.quantity);
-      const price = this.catalog.priceLine(
+      let price = this.catalog.priceLine(
         requireForSale(products, item.productId),
         item.unitId,
         quantity,
       );
       let gross = price.amount;
-      if (item.unitPrice !== undefined) {
+      let batchId: string | null = null;
+      if (price.fromBatchMrp) {
+        // Medicine: price from the batch MRP (pro-rata, rounded down, less the default discount). Never above MRP.
+        const pricing = await this.pharmacy.priceBatches(
+          db,
+          { organizationId: t.organizationId, branchId: branchOf(t) },
+          price.productId,
+          price.name,
+          price.baseQuantity,
+          item.batchId,
+        );
+        batchId = item.batchId ?? pricing.batchId;
+        let typed: Decimal | null = null;
+        if (item.unitPrice !== undefined) {
+          if (!may(perms, 'price.override')) {
+            throw new AppException('FORBIDDEN', 'You may not change the selling price', 403, {
+              required: ['price.override'],
+            });
+          }
+          typed = grossFromUnitPrice(quantity, new Decimal(item.unitPrice));
+        }
+        const r = this.pharmacy.priceLine(
+          pricing,
+          price.baseQuantity,
+          price.defaultDiscountPercent,
+          typed,
+        );
+        gross = r.price;
+        price = { ...price, mrp: r.atMrp.div(quantity).toDecimalPlaces(2, Decimal.ROUND_DOWN) };
+        if (typed)
+          overrides.push({
+            line: index + 1,
+            catalogue: r.atMrp.toFixed(2),
+            typed: typed.toFixed(2),
+          });
+      } else if (item.batchId) {
+        throw new DomainError('BATCH_NOT_FOR_THIS_PRODUCT', `${price.name} is not sold by batch`);
+      } else if (item.unitPrice !== undefined) {
         if (!may(perms, 'price.override')) {
           throw new AppException('FORBIDDEN', 'You may not change the selling price', 403, {
             required: ['price.override'],
@@ -603,6 +751,7 @@ export class SalesService {
         item,
         quantity,
         price,
+        batchId,
         gross,
         lineDiscount: new Decimal(item.discount ?? 0),
         taxRatePercent,
@@ -740,11 +889,35 @@ export class SalesService {
             series: true,
             sequenceNumber: true,
             issuedAt: true,
+            sellerSnapshot: true,
           },
         },
       },
     });
     if (!s) throw new AppException('SALE_NOT_FOUND', 'Sale not found', 404);
+    // Medical shops: the licences frozen on the bill and the prescription particulars (null for kirana bills).
+    const { sellerSnapshot, ...invoice } = s.invoice ?? { sellerSnapshot: null };
+    const seller = sellerSnapshot as {
+      licences?: { form: string; number: string; validUntil: string | null }[];
+      pharmacist?: { name: string; registrationNo: string } | null;
+    } | null;
+    const rx = await db.prescription.findUnique({ where: { saleId: s.id } });
+    const pharmacy =
+      seller?.licences?.length || seller?.pharmacist || rx
+        ? {
+            licences: seller?.licences ?? [],
+            pharmacist: seller?.pharmacist ?? null,
+            prescription: rx
+              ? {
+                  prescriberName: rx.prescriberName,
+                  prescriberRegNo: rx.prescriberRegNo,
+                  patientName: rx.patientName,
+                  patientAddress: rx.patientAddress,
+                  prescriptionDate: rx.prescriptionDate.toISOString().slice(0, 10),
+                }
+              : null,
+          }
+        : null;
     const cgstTotal = dec(s.cgstTotal);
     const sgstTotal = dec(s.sgstTotal);
     const igstTotal = dec(s.igstTotal);
@@ -756,7 +929,8 @@ export class SalesService {
       soldAt: s.soldAt,
       soldBy: s.soldBy,
       customer: s.customer,
-      invoice: s.invoice,
+      invoice: s.invoice ? invoice : null,
+      pharmacy,
       taxMode: s.taxMode,
       placeOfSupplyStateCode: s.placeOfSupplyStateCode,
       subtotal: m2(s.subtotal),
@@ -796,6 +970,10 @@ export class SalesService {
         lineTotal: m2(i.lineTotal),
         returnedBaseQuantity: dec(i.returnedBaseQuantity).toFixed(3),
         returnedAmount: m2(i.returnedAmount),
+        batchNumber: i.batchNumberSnapshot,
+        expiry: i.expirySnapshot ? i.expirySnapshot.toISOString().slice(0, 10) : null,
+        manufacturer: i.manufacturerSnapshot,
+        schedule: i.scheduleSnapshot,
       })),
       payments: s.payments.map((x) => ({
         paymentId: x.paymentId,

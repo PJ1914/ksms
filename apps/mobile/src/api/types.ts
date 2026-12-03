@@ -179,7 +179,21 @@ export interface SaleRow {
   returnedTotal: string;
 }
 
+/** Medical shops: licences and pharmacist frozen on the bill, and the prescription (null for other shops). */
+export interface SalePharmacy {
+  licences: { form: string; number: string; validUntil: string | null }[];
+  pharmacist: { name: string; registrationNo: string } | null;
+  prescription: {
+    prescriberName: string;
+    prescriberRegNo: string | null;
+    patientName: string;
+    patientAddress: string;
+    prescriptionDate: string;
+  } | null;
+}
+
 export interface SaleDetail {
+  pharmacy?: SalePharmacy | null;
   id: string;
   saleNumber: string;
   status: 'COMPLETED' | 'CANCELLED';
@@ -219,8 +233,14 @@ export interface SaleDetail {
   cancelReason: string | null;
   items: {
     id: string;
+    productId?: string;
     name: string;
     hsn?: string | null;
+    batchNumber?: string | null;
+    schedule?: string | null;
+    expiry?: string | null;
+    manufacturer?: string | null;
+    mrp?: string | null;
     unitCode: string;
     quantity: string;
     unitPrice: string;
@@ -231,12 +251,15 @@ export interface SaleDetail {
     lineTotal: string;
     baseQuantity: string;
     returnedBaseQuantity: string;
+    returnedAmount: string;
   }[];
   payments: { paymentId: string; method: string; amount: string; status: string }[];
 }
 
 export interface SalePreview {
   lines: {
+    /** The request line this bill line came from (a medicine can be split into one line per batch). */
+    sourceIndex?: number;
     productId: string;
     name: string;
     unitCode: string;

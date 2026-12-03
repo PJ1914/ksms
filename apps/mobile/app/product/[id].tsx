@@ -20,6 +20,7 @@ import {
   SectionTitle,
   Stats,
 } from '@/components/ui';
+import { PackSizes } from '@/components/PackSizes';
 import { categoryArt, icons, illustrations } from '@/theme/art';
 import { colors } from '@/theme/colors';
 import { useLoad } from '@/hooks/useLoad';
@@ -174,6 +175,8 @@ export function ProductDetailPane({ id, embedded }: { id: string; embedded?: boo
           </Card>
         </>
       ) : null}
+
+      {can('product.manage') ? <PackSizes product={p} onChanged={() => void reload()} /> : null}
 
       {stock && stock.batches.length > 0 ? (
         <>

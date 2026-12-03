@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
+import { PharmacyMedicines } from '@/pharmacy/PharmacyMedicines';
 import { getData, query } from '@/api/client';
 import type { ExpiringRow, ProductDetail, StockRow } from '@/api/types';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
@@ -97,7 +98,13 @@ function stockSections(categories: CategoryChipItem[]): FilterSection[] {
   ];
 }
 
+/** A medical shop gets the medicines list; every other shop keeps the stock list. */
 export default function StockScreen() {
+  const { isMedical } = useAuth();
+  return isMedical ? <PharmacyMedicines /> : <KiranaStock />;
+}
+
+function KiranaStock() {
   return (
     <MasterDetail
       renderDetail={(id) => <ProductDetailPane id={id} embedded />}

@@ -162,6 +162,35 @@ function RootStack() {
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen
+              name="supplier-payments"
+              options={{ ...SCREEN_OPTIONS, title: 'Supplier payments' }}
+            />
+            <Stack.Screen
+              name="books-check"
+              options={{ ...SCREEN_OPTIONS, title: 'Check my books' }}
+            />
+            <Stack.Screen
+              name="stock-history"
+              options={{ ...SCREEN_OPTIONS, title: 'Stock history' }}
+            />
+            <Stack.Screen
+              name="invoices"
+              options={{ ...SCREEN_OPTIONS, title: 'Invoice register' }}
+            />
+            <Stack.Screen name="returns" options={{ ...SCREEN_OPTIONS, title: 'Returns' }} />
+            <Stack.Screen name="return-detail" options={{ ...SCREEN_OPTIONS, title: 'Return' }} />
+            <Stack.Screen
+              name="expense-categories"
+              options={{ ...SCREEN_OPTIONS, title: 'Expense categories' }}
+            />
+            <Stack.Screen name="account" options={{ ...SCREEN_OPTIONS, title: 'My account' }} />
+            <Stack.Screen name="plan" options={{ ...SCREEN_OPTIONS, title: 'My plan' }} />
+            <Stack.Screen
+              name="help/index"
+              options={{ ...SCREEN_OPTIONS, title: 'Help & support' }}
+            />
+            <Stack.Screen name="help/[id]" options={{ ...SCREEN_OPTIONS, title: 'Ticket' }} />
+            <Stack.Screen
               name="sync"
               options={{ ...SCREEN_OPTIONS, title: 'Sync & offline cache' }}
             />
@@ -198,6 +227,16 @@ function RootStack() {
               options={{ ...SCREEN_OPTIONS, title: 'Change stock' }}
             />
             <Stack.Screen name="sale/new" options={{ ...SCREEN_OPTIONS, title: 'New bill' }} />
+            {/* pharmacy screens draw their own header band */}
+            <Stack.Screen name="pharmacy/bill" options={{ headerShown: false }} />
+            <Stack.Screen name="pharmacy/medicine-new" options={{ headerShown: false }} />
+            <Stack.Screen name="pharmacy/medicine/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="pharmacy/receive" options={{ headerShown: false }} />
+            <Stack.Screen name="pharmacy/receipt/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="pharmacy/registers" options={{ headerShown: false }} />
+            <Stack.Screen name="pharmacy/expiry" options={{ headerShown: false }} />
+            <Stack.Screen name="pharmacy/reports" options={{ headerShown: false }} />
+            <Stack.Screen name="pharmacy/licences" options={{ headerShown: false }} />
             <Stack.Screen
               name="sale/add-item"
               options={{ ...SCREEN_OPTIONS, ...desktopPicker, title: 'Add items' }}

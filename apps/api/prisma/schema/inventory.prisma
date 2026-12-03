@@ -66,6 +66,10 @@ model InventoryBatch {
   expiryDate     DateTime?   @map("expiry_date") @db.Date
   quantityOnHand Decimal     @default(0) @map("quantity_on_hand") @db.Decimal(14, 3)
   unitCost       Decimal     @map("unit_cost") @db.Decimal(14, 4)
+  // Medicines: printed MRP of the pack (per mrpUnit, mrpFactor base units each). Null for kirana stock.
+  mrp            Decimal?    @db.Decimal(14, 2)
+  mrpFactor      Decimal?    @map("mrp_factor") @db.Decimal(18, 6)
+  manufacturedOn DateTime?   @map("manufactured_on") @db.Date
   status         BatchStatus @default(ACTIVE)
   receivedAt     DateTime    @default(now()) @map("received_at") @db.Timestamptz(3)
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)

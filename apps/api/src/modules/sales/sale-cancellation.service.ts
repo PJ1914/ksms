@@ -1,3 +1,4 @@
+import { PharmacySaleService } from '../pharmacy/pharmacy-sale.service';
 import { Injectable } from '@nestjs/common';
 import Decimal from 'decimal.js';
 import type { TenantContext } from '../../common/auth/auth.types';
@@ -39,6 +40,7 @@ export class SaleCancellationService {
     private readonly idempotency: IdempotencyService,
     private readonly audit: AuditService,
     private readonly rolePerms: RolePermissionService,
+    private readonly pharmacy: PharmacySaleService,
   ) {}
 
   async cancel(t: TenantContext, key: string, saleId: string, dto: CancelSaleDto, meta: Meta) {
@@ -181,6 +183,13 @@ export class SaleCancellationService {
             description: `Cancelled ${sale.saleNumber}`,
           });
         }
+
+        // pharmacy registers: REVERSAL entries for what was supplied (a no-op for kirana bills)
+        await this.pharmacy.reverseSale(
+          tx,
+          { organizationId: t.organizationId, branchId, actorId: t.userId },
+          saleId,
+        );
 
         await this.audit.record(tx, {
           organizationId: t.organizationId,

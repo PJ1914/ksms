@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Alert, Pressable, Share, Text, useWindowDimensions, View } from 'react-native';
@@ -7,7 +7,7 @@ import { getData } from '@/api/client';
 import type { BranchDetail, OrganizationSettings, SaleDetail } from '@/api/types';
 import { Invoice, type ShopDetails } from '@/components/Invoice';
 import { canPrint, printPage } from '@/utils/print';
-import { shareInvoicePdf } from '@/utils/share-invoice';
+import { downloadInvoicePdf, shareInvoicePdf } from '@/utils/share-invoice';
 import { useAuth } from '@/auth/AuthProvider';
 import { Card, ErrorText, Field, Loading, Screen } from '@/components/ui';
 import { useLoad } from '@/hooks/useLoad';
@@ -15,7 +15,18 @@ import { useSubmit } from '@/hooks/useSubmit';
 import { formatINR, isMoreThan, isPositive, isZero } from '@/utils/currency';
 import { formatDateTime, trimZeros } from '@/utils/format';
 
-export default function SaleScreen() {
+/** A medical shop sees its bills on the pharmacy receipt. */
+export default function SaleRoute() {
+  const { isMedical } = useAuth();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return isMedical ? (
+    <Redirect href={{ pathname: '/pharmacy/receipt/[id]' as never, params: { id } } as never} />
+  ) : (
+    <SaleScreen />
+  );
+}
+
+function SaleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { can, profile, branch } = useAuth();
   const {
@@ -55,6 +66,25 @@ export default function SaleScreen() {
       setAsking(false);
       setReason('');
       void reload();
+    }
+  }
+
+  async function downloadInvoice() {
+    if (!s) return;
+    if (!s.invoice) {
+      Alert.alert(
+        'No PDF for this bill',
+        'This bill has no saved invoice, so there is no PDF to download.',
+      );
+      return;
+    }
+    try {
+      await downloadInvoicePdf(s.invoice.id, s.invoice.invoiceNumber);
+    } catch (e) {
+      Alert.alert(
+        'Could not download',
+        e instanceof Error ? e.message : 'Check the internet and try again.',
+      );
     }
   }
 
@@ -116,6 +146,12 @@ export default function SaleScreen() {
           {canPrint ? (
             <BillAction primary label="Print bill" icon="print-outline" onPress={printPage} />
           ) : null}
+          <BillAction
+            label="Download PDF"
+            icon="download-outline"
+            onPress={() => void downloadInvoice()}
+            grid={narrow}
+          />
           <BillAction
             label="Share PDF"
             icon="share-outline"

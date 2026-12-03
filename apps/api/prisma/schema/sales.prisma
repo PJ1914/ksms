@@ -131,6 +131,12 @@ model SaleItem {
   unitCostSnapshot         Decimal  @map("unit_cost_snapshot") @db.Decimal(14, 4) // per base unit, for COGS / gross profit
   returnedBaseQuantity     Decimal  @default(0) @map("returned_base_quantity") @db.Decimal(14, 3)
   returnedAmount           Decimal  @default(0) @map("returned_amount") @db.Decimal(14, 2) // value given back for this line so far
+  // Medicines: what was in the customer's hand, frozen at billing time.
+  batchId                  String?  @map("batch_id") @db.Uuid
+  batchNumberSnapshot      String?  @map("batch_number_snapshot")
+  expirySnapshot           DateTime? @map("expiry_snapshot") @db.Date
+  manufacturerSnapshot     String?  @map("manufacturer_snapshot")
+  scheduleSnapshot         String?  @map("schedule_snapshot")
 
   returnItems SaleReturnItem[]
 

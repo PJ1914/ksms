@@ -8,10 +8,25 @@ import { randomUuid } from '@/utils/uuid';
 /** What the API returns about the signed-in person (GET /auth/me and every sign-in). */
 export interface Profile {
   user: { id: string; fullName: string; phone: string | null; email: string | null };
-  organization: { id: string; name: string; gstEnabled: boolean; currency: string };
+  organization: {
+    id: string;
+    name: string;
+    gstEnabled: boolean;
+    currency: string;
+    /** KIRANA, GENERAL_STORE, MEDICAL or OTHER: set at sign-up or by the platform admin. */
+    businessType?: string;
+  };
   role: { id: string; name: string };
   branches: { id: string; code: string; name: string; isDefault: boolean }[];
   permissions: string[];
+  /** The server's view of the plan at sign-in or "Refresh my account". Never computed from the phone clock. */
+  subscription?: {
+    state: 'ACTIVE' | 'TRIAL' | 'GRACE' | 'EXPIRED' | 'LOCKED';
+    daysLeft: number | null;
+    graceDaysLeft: number | null;
+    endsAt: string | null;
+    planName?: string | null;
+  };
 }
 
 interface AuthResponse extends Profile {
@@ -112,6 +127,7 @@ async function accept(r: AuthResponse): Promise<Profile> {
     role: r.role,
     branches: r.branches,
     permissions: r.permissions,
+    subscription: r.subscription,
   };
 }
 

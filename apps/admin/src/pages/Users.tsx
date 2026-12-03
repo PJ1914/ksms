@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, dateTime, request, type Role } from '../api';
 import {
   Alert,
+  AssignPlatformDialog,
   Avatar,
   Badge,
   Empty,
@@ -10,6 +11,7 @@ import {
   Loading,
   Modal,
   PageHead,
+  PlatformBadge,
   ReasonDialog,
   useLoad,
 } from '../ui';
@@ -18,7 +20,7 @@ interface UserRow {
   memberId: string;
   status: 'ACTIVE' | 'DEACTIVATED' | 'INVITED';
   joinedAt: string;
-  shop: { id: string; name: string };
+  shop: { id: string; name: string; businessType: string };
   role: { id: string; name: string; isOwner: boolean };
   user: {
     id: string;
@@ -37,6 +39,7 @@ type Pending =
   | { kind: 'restore'; u: UserRow }
   | { kind: 'logout'; u: UserRow }
   | { kind: 'reset'; u: UserRow }
+  | { kind: 'platform'; u: UserRow }
   | null;
 
 const TABS = [
@@ -134,6 +137,7 @@ export function Users({ params, role }: { params: URLSearchParams; role: Role })
             <tr>
               <th>Person</th>
               <th>Shop</th>
+              <th>Platform</th>
               <th>Role</th>
               <th>Status</th>
               <th>Last sign-in</th>
@@ -157,6 +161,9 @@ export function Users({ params, role }: { params: URLSearchParams; role: Role })
                 <td data-label="Shop">
                   <a href={`#/shops/${u.shop.id}`}>{u.shop.name}</a>
                 </td>
+                <td data-label="Platform">
+                  <PlatformBadge value={u.shop.businessType} />
+                </td>
                 <td data-label="Role">
                   <span className={`badge b-${roleTone(u.role.name)}`}>{u.role.name}</span>
                 </td>
@@ -175,6 +182,11 @@ export function Users({ params, role }: { params: URLSearchParams; role: Role })
                 <td data-label="Last sign-in">{dateTime(u.user.lastLoginAt)}</td>
                 <td data-label="">
                   <div className="row" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                    {isAdmin && (
+                      <button className="small" onClick={() => setPending({ kind: 'platform', u })}>
+                        Platform
+                      </button>
+                    )}
                     {isAdmin && (
                       <button className="small" onClick={() => setPending({ kind: 'edit', u })}>
                         {Icon.user} Edit
@@ -212,6 +224,15 @@ export function Users({ params, role }: { params: URLSearchParams; role: Role })
           onClose={() => setPending(null)}
           onSaved={(m) => done(m)}
           onAction={(kind) => setPending({ kind, u: pending.u })}
+        />
+      )}
+      {pending?.kind === 'platform' && (
+        <AssignPlatformDialog
+          shopId={pending.u.shop.id}
+          shopName={pending.u.shop.name}
+          current={pending.u.shop.businessType}
+          onDone={(m) => done(m)}
+          onClose={() => setPending(null)}
         />
       )}
       {pending?.kind === 'remove' && (

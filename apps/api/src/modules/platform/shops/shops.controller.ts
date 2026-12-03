@@ -13,7 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CursorPage } from '../../../common/pagination/paginated';
 import { CurrentAdmin, PlatformRoles, PlatformRoute } from '../platform.decorators';
 import { platformMeta, type PlatformPrincipal, type PlatformRequest } from '../platform.types';
-import { ShopNoteDto, ShopReasonDto, ShopsQuery } from './shops.dto';
+import { ShopBusinessTypeDto, ShopNoteDto, ShopReasonDto, ShopsQuery } from './shops.dto';
 import { ShopsService } from './shops.service';
 
 @ApiTags('Platform: shops')
@@ -110,6 +110,21 @@ export class ShopsController {
     @Req() req: PlatformRequest,
   ) {
     return this.shops.resetOwnerPassword(a, orgId, dto.reason, platformMeta(req));
+  }
+
+  @PlatformRoles('ADMIN')
+  @HttpCode(200)
+  @Post(':orgId/business-type')
+  @ApiOperation({
+    summary: 'Assign the shop to a platform: kirana, general store, medical or other (ADMIN only)',
+  })
+  setBusinessType(
+    @CurrentAdmin() a: PlatformPrincipal,
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Body() dto: ShopBusinessTypeDto,
+    @Req() req: PlatformRequest,
+  ) {
+    return this.shops.setBusinessType(a, orgId, dto.businessType, dto.reason, platformMeta(req));
   }
 
   @PlatformRoles('ADMIN', 'SUPPORT')
