@@ -33,6 +33,8 @@ suite('Sales and POS (real database)', () => {
   beforeAll(async () => {
     db = await createTestSchema();
     ctx = await createIntegrationApp(db);
+    // These suites share one shop and add many branches/staff; plan limits are tested in subscription.int-spec.
+    await ctx.prisma.plan.updateMany({ data: { maxBranches: null, maxUsers: null } });
   });
   afterAll(async () => {
     await ctx?.close();
