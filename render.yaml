@@ -22,6 +22,29 @@ services:
       - key: PLATFORM_ADMIN_ORIGINS
         sync: false
 
+  # The public marketing site (apps/web): the page people see first. Set VITE_APP_URL (the "Open Web App" button),
+  # VITE_SITE_URL, VITE_WHATSAPP_NUMBER and VITE_SUPPORT_EMAIL in the Render dashboard (see apps/web/.env.example).
+  - type: web
+    name: ksms-landing
+    runtime: static
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @ksms/web build
+    staticPublishPath: apps/web/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: VITE_APP_URL
+        sync: false
+      - key: VITE_SITE_URL
+        sync: false
+      - key: VITE_WHATSAPP_NUMBER
+        sync: false
+      - key: VITE_SUPPORT_EMAIL
+        sync: false
+
   # The browser version of the app (Expo web export). Needs EXPO_PUBLIC_API_URL set in the Render
   # dashboard (the API's https URL ending in /api/v1), and this site's URL added to the API's CORS_ORIGINS.
   - type: web
