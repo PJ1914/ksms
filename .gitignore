@@ -37,3 +37,6 @@ Thumbs.db
 npm-debug.log*
 pnpm-debug.log*
 .expo-export/
+
+# built public site (landing page + shop app), made by `pnpm build:site`
+/site

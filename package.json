@@ -20,7 +20,8 @@
     "dev:web": "pnpm --filter @ksms/web dev",
     "db:generate": "pnpm --filter @ksms/api db:generate",
     "db:migrate:deploy": "pnpm --filter @ksms/api db:migrate:deploy",
-    "db:status": "pnpm --filter @ksms/api db:status"
+    "db:status": "pnpm --filter @ksms/api db:status",
+    "build:site": "node scripts/build-site.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

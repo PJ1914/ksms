@@ -22,44 +22,30 @@ services:
       - key: PLATFORM_ADMIN_ORIGINS
         sync: false
 
-  # The public marketing site (apps/web): the page people see first. Set VITE_APP_URL (the "Open Web App" button),
-  # VITE_SITE_URL, VITE_WHATSAPP_NUMBER and VITE_SUPPORT_EMAIL in the Render dashboard (see apps/web/.env.example).
+  # The PUBLIC site: the marketing landing page at / and the shop app (web version) at /app, one deployment.
+  # Built by scripts/build-site.mjs into ./site. Set in the Render dashboard:
+  #   EXPO_PUBLIC_API_URL  the API's https URL ending in /api/v1        (shop app)
+  #   VITE_SITE_URL, VITE_WHATSAPP_NUMBER, VITE_SUPPORT_EMAIL            (landing page, see apps/web/.env.example)
+  # and add this site's URL to the API's CORS_ORIGINS. The admin console is NOT part of this site (see below).
   - type: web
-    name: ksms-landing
+    name: ksms-site
     runtime: static
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @ksms/web build
-    staticPublishPath: apps/web/dist
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build:site
+    staticPublishPath: site
     routes:
       - type: rewrite
-        source: /*
-        destination: /index.html
+        source: /app/*
+        destination: /app/index.html
     envVars:
       - key: NODE_VERSION
         value: 24
-      - key: VITE_APP_URL
+      - key: EXPO_PUBLIC_API_URL
         sync: false
       - key: VITE_SITE_URL
         sync: false
       - key: VITE_WHATSAPP_NUMBER
         sync: false
       - key: VITE_SUPPORT_EMAIL
-        sync: false
-
-  # The browser version of the app (Expo web export). Needs EXPO_PUBLIC_API_URL set in the Render
-  # dashboard (the API's https URL ending in /api/v1), and this site's URL added to the API's CORS_ORIGINS.
-  - type: web
-    name: ksms-app
-    runtime: static
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm -r --filter "./packages/*" build && pnpm --filter @ksms/mobile exec expo export --platform web
-    staticPublishPath: apps/mobile/dist
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    envVars:
-      - key: NODE_VERSION
-        value: 24
-      - key: EXPO_PUBLIC_API_URL
         sync: false
 
   # The admin panel (ADMIN_PANEL.md Phase C, apps/admin). Set VITE_API_ORIGIN to the API's https origin
