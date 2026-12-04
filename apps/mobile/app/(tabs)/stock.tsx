@@ -1,9 +1,9 @@
-import { Alert, FlatList, Pressable, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
-import { PharmacyMedicines } from '@/pharmacy/PharmacyMedicines';
+import { stockText } from '@/pharmacy/stock-text';
 import { getData, query } from '@/api/client';
 import type { ExpiringRow, ProductDetail, StockRow } from '@/api/types';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
@@ -52,7 +52,7 @@ const LEVELS = [
 ] as const;
 
 /** Every stock filter. Categories come from the shop. */
-function stockSections(categories: CategoryChipItem[]): FilterSection[] {
+function stockSections(categories: CategoryChipItem[], medical = false): FilterSection[] {
   return [
     {
       kind: 'choice',
@@ -70,7 +70,8 @@ function stockSections(categories: CategoryChipItem[]): FilterSection[] {
       default: 'all',
       options: [
         { key: 'all', label: 'All' },
-        { key: 'soon', label: 'Expiring in 30 days' },
+        // medicines are returned to the supplier months ahead, so a pharmacy looks 3 months out
+        { key: 'soon', label: medical ? 'Expiring in 3 months' : 'Expiring in 30 days' },
       ],
     },
     ...(categories.length
@@ -87,7 +88,7 @@ function stockSections(categories: CategoryChipItem[]): FilterSection[] {
     {
       kind: 'multi',
       key: 'status',
-      title: 'Product status',
+      title: medical ? 'Medicine status' : 'Product status',
       noun: 'statuses',
       options: [
         { key: 'ACTIVE', label: 'On sale' },
@@ -98,30 +99,29 @@ function stockSections(categories: CategoryChipItem[]): FilterSection[] {
   ];
 }
 
-/** A medical shop gets the medicines list; every other shop keeps the stock list. */
+/**
+ * The stock list, for every kind of shop. A medical shop sees the same list as "Medicines": searched by brand,
+ * salt or barcode, stock shown as strips + loose tablets, and each row opens the medicine's page.
+ */
 export default function StockScreen() {
   const { isMedical } = useAuth();
-  return isMedical ? <PharmacyMedicines /> : <KiranaStock />;
-}
-
-function KiranaStock() {
   return (
     <MasterDetail
       renderDetail={(id) => <ProductDetailPane id={id} embedded />}
       emptyTitle="Choose a product"
       emptyNote="Its stock, prices and history appear here."
     >
-      <StockListScreen />
+      <StockListScreen medical={isMedical} />
     </MasterDetail>
   );
 }
 
-function StockListScreen() {
-  const { can } = useAuth();
+function StockListScreen({ medical }: { medical: boolean }) {
+  const { can, branch } = useAuth();
   const { db } = useSync();
   const params = useLocalSearchParams<{ level?: string }>();
   const [values, setValues] = useState<FilterValues>(() => ({
-    ...filterDefaults(stockSections([])),
+    ...filterDefaults(stockSections([], medical)),
     category: '',
     ...fromLink(params.level),
   }));
@@ -148,7 +148,7 @@ function StockListScreen() {
     [db],
     'stock-categories',
   );
-  const sections = useMemo(() => stockSections(cats.data ?? []), [cats.data]);
+  const sections = useMemo(() => stockSections(cats.data ?? [], medical), [cats.data, medical]);
   const expiring = values.expiry === 'soon';
   const categoryIds = multiKeys(values.category);
 
@@ -169,12 +169,15 @@ function StockListScreen() {
         }
       }
       if (product) {
-        router.push({ pathname: '/product/[id]', params: { id: product.id } });
+        router.push({
+          pathname: medical ? '/pharmacy/medicine/[id]' : '/product/[id]',
+          params: { id: product.id },
+        } as never);
         return;
       }
       promptMissing(code);
     } catch (err) {
-      if (can('product.manage') && !isNetworkFailure(err)) {
+      if (canAdd && !isNetworkFailure(err)) {
         promptMissing(code);
       } else {
         Alert.alert('Barcode not found', friendlyError(err));
@@ -182,32 +185,46 @@ function StockListScreen() {
     }
   }
 
+  const canAdd = medical ? can('pharmacy.manage') : can('product.manage');
+  const noun = medical ? 'medicine' : 'product';
+  const addPath = medical ? '/pharmacy/medicine-new' : '/product-new';
+
   function promptMissing(code: string) {
-    if (!can('product.manage')) {
-      Alert.alert('Barcode not found', `No product matches barcode ${code}.`);
+    if (!canAdd) {
+      Alert.alert('Barcode not found', `No ${noun} matches barcode ${code}.`);
       return;
     }
     Alert.alert(
-      'Product not found',
-      `No product has barcode ${code}. Would you like to add a new product with this barcode?`,
+      medical ? 'Medicine not found' : 'Product not found',
+      `No ${noun} has barcode ${code}. Would you like to add a new ${noun} with this barcode?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Add product',
-          onPress: () => router.push({ pathname: '/product-new', params: { barcode: code } }),
+          text: medical ? 'Add medicine' : 'Add product',
+          onPress: () => router.push({ pathname: addPath, params: { barcode: code } } as never),
         },
       ],
     );
   }
 
+  const levels = multiKeys(values.level);
+  const showOrderList = medical && !expiring && (levels.includes('low') || levels.includes('out'));
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <TabHeader
-        title="Stock"
-        subtitle="Your products and what is on the shelf"
+        title={medical ? 'Medicines' : 'Stock'}
+        subtitle={
+          medical
+            ? (branch?.name ?? 'Your medicines and what is on the shelf')
+            : 'Your products and what is on the shelf'
+        }
         action={
-          can('product.manage')
-            ? { label: 'Product', onPress: () => router.push('/product-new') }
+          canAdd
+            ? {
+                label: medical ? 'Medicine' : 'Product',
+                onPress: () => router.push(addPath as never),
+              }
             : undefined
         }
       />
@@ -216,7 +233,7 @@ function StockListScreen() {
           <SearchBox
             value={search}
             onChangeText={setSearch}
-            placeholder="Search name, SKU or barcode"
+            placeholder={medical ? 'Search brand, salt or barcode' : 'Search name, SKU or barcode'}
             onScan={() => setScanning(true)}
           />
         )}
@@ -228,12 +245,27 @@ function StockListScreen() {
             onChange={(id) => setValues((v) => ({ ...v, category: id ?? '' }))}
           />
         ) : null}
-        {expiring ? <ExpiringList /> : <StockList values={values} search={search} />}
+        {showOrderList ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/pharmacy/reorder' as never)}
+            style={({ pressed }) => [styles.orderBtn, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="list-outline" size={18} color={colors.primary} />
+            <Text style={styles.orderText}>Make an order list for the supplier</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.primary} />
+          </Pressable>
+        ) : null}
+        {expiring ? (
+          <ExpiringList medical={medical} />
+        ) : (
+          <StockList values={values} search={search} medical={medical} />
+        )}
       </Page>
       <BarcodeScannerModal
         visible={scanning}
-        title="Scan product barcode"
-        hint="Scan a packet to open its stock page, or add it if it is new."
+        title={medical ? 'Scan medicine barcode' : 'Scan product barcode'}
+        hint={`Scan a packet to open its stock page, or add it if it is new.`}
         onScanned={(code) => void onBarcodeScanned(code)}
         onClose={() => setScanning(false)}
       />
@@ -247,9 +279,18 @@ function fromLink(level: string | undefined): FilterValues {
   return level === 'low' || level === 'out' || level === 'in' ? { level } : {};
 }
 
-function StockList({ values, search }: { values: FilterValues; search: string }) {
+function StockList({
+  values,
+  search,
+  medical,
+}: {
+  values: FilterValues;
+  search: string;
+  medical: boolean;
+}) {
   const { can } = useAuth();
-  const open = useOpenDetail('/product/[id]');
+  const open = useOpenDetail(medical ? '/pharmacy/medicine/[id]' : '/product/[id]');
+  const noun = medical ? 'medicine' : 'product';
   const canAdjust = can('stock.adjust');
   const levels = multiKeys(values.level);
   const sort = SORTS[(values.sort as SortKey) ?? 'name_asc'] ?? SORTS.name_asc;
@@ -301,23 +342,46 @@ function StockList({ values, search }: { values: FilterValues; search: string })
                 : onlyLevel === 'out'
                   ? 'Nothing is out of stock'
                   : search.trim() || filtered
-                    ? 'No products match'
-                    : 'No products yet'
+                    ? `No ${noun}s match`
+                    : `No ${noun}s yet`
             }
             note={
               !filtered && !search.trim()
-                ? 'Tap “+ Product” at the top to add your first product.'
+                ? `Tap “+ ${medical ? 'Medicine' : 'Product'}” at the top to add your first ${noun}.`
                 : filtered
                   ? 'Try removing a filter.'
-                  : undefined
+                  : search.trim() && medical
+                    ? 'Try the salt name, or scan the strip.'
+                    : undefined
+            }
+            action={
+              medical && search.trim() && !filtered && can('pharmacy.manage')
+                ? {
+                    title: 'Add as a new medicine',
+                    onPress: () =>
+                      router.push({
+                        pathname: '/pharmacy/medicine-new',
+                        // a typed or scanned code goes onto the new medicine as its barcode
+                        params: /^[A-Za-z0-9._-]{6,}$/.test(search.trim())
+                          ? { barcode: search.trim() }
+                          : {},
+                      } as never),
+                  }
+                : undefined
             }
           />
         }
         renderItem={({ item }) => (
           <ListRow
-            leading={<IconTile art={categoryArt(item.name)} tint="mango" size={48} />}
+            leading={
+              medical ? (
+                <IconTile icon="medkit-outline" tint="blue" size={48} />
+              ) : (
+                <IconTile art={categoryArt(item.name)} tint="mango" size={48} />
+              )
+            }
             title={item.name}
-            subtitle={item.sku}
+            subtitle={medical ? (item.genericName ?? item.sku) : item.sku}
             right={
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ alignItems: 'flex-end' }}>
@@ -328,7 +392,9 @@ function StockList({ values, search }: { values: FilterValues; search: string })
                       color: item.isLowStock ? colors.danger : colors.text,
                     }}
                   >
-                    {trimZeros(item.quantityOnHand)} {item.baseUnitCode}
+                    {item.pack && medical
+                      ? stockText(item.quantityOnHand, item.baseUnitCode, [item.pack])
+                      : `${trimZeros(item.quantityOnHand)} ${item.baseUnitCode}`}
                   </Text>
                   {item.isLowStock ? (
                     <Text style={{ fontSize: 12, color: colors.danger, fontWeight: '600' }}>
@@ -374,11 +440,12 @@ function StockList({ values, search }: { values: FilterValues; search: string })
   );
 }
 
-function ExpiringList() {
-  const open = useOpenDetail('/product/[id]');
+function ExpiringList({ medical }: { medical: boolean }) {
+  const open = useOpenDetail(medical ? '/pharmacy/medicine/[id]' : '/product/[id]');
+  const days = medical ? 90 : 30;
   const { data, loading, error, refreshing, reload } = useLoad(
-    () => getData<ExpiringRow[]>('/inventory/expiring?withinDays=30'),
-    [],
+    () => getData<ExpiringRow[]>(`/inventory/expiring?withinDays=${days}`),
+    [days],
   );
   if (loading) return <Loading />;
   return (
@@ -393,7 +460,11 @@ function ExpiringList() {
         ListEmptyComponent={
           <EmptyState
             art={illustrations.emptyExpiring}
-            title="Nothing expires in the next 30 days"
+            title={
+              medical
+                ? 'Nothing expires in the next 3 months'
+                : 'Nothing expires in the next 30 days'
+            }
             note="Everything on your shelves is fresh."
           />
         }
@@ -417,3 +488,17 @@ function ExpiringList() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  orderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: colors.primarySoft,
+    marginBottom: 12,
+  },
+  orderText: { flex: 1, fontSize: 14, fontWeight: '700', color: colors.primary },
+});

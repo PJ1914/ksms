@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import Decimal from 'decimal.js';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { getData } from '@/api/client';
+import { useAuth } from '@/auth/AuthProvider';
 import { useLoad } from '@/hooks/useLoad';
 import {
   Chip,
@@ -28,6 +30,7 @@ const OPTIONS = [
 
 /** Expired stock to return, and stock that expires soon, valued at cost, with the supplier to return it to. */
 export default function ExpiryScreen() {
+  const { can } = useAuth();
   const params = useLocalSearchParams<{ months?: string }>();
   const [months, setMonths] = useState(Number(params.months ?? 1));
   const r = useLoad(
@@ -89,20 +92,42 @@ export default function ExpiryScreen() {
                     {monthYear(x.expiry)}
                   </Text>
                   {x.supplier ? <Text style={s.sub}>Supplier: {x.supplier}</Text> : null}
-                  {months === 0 && x.purchaseId ? (
-                    <View style={{ alignSelf: 'flex-start', marginTop: 8 }}>
-                      <PButton
-                        title="Return to supplier"
-                        icon="return-down-back"
-                        small
-                        variant="soft"
-                        onPress={() =>
-                          router.push({
-                            pathname: '/purchase/return',
-                            params: { purchaseId: x.purchaseId! },
-                          })
-                        }
-                      />
+                  {months === 0 ? (
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                      {x.purchaseId ? (
+                        <PButton
+                          title="Return to supplier"
+                          icon="return-down-back"
+                          small
+                          variant="soft"
+                          onPress={() =>
+                            router.push({
+                              pathname: '/purchase/return',
+                              params: { purchaseId: x.purchaseId! },
+                            })
+                          }
+                        />
+                      ) : null}
+                      {can('stock.adjust') ? (
+                        <PButton
+                          title="Write off"
+                          icon="trash-outline"
+                          small
+                          variant="ghost"
+                          onPress={() =>
+                            router.push({
+                              pathname: '/stock-adjust',
+                              params: {
+                                productId: x.productId,
+                                mode: 'REMOVE',
+                                reason: 'EXPIRY',
+                                batchId: x.batchId,
+                                qty: new Decimal(x.quantityBase).toFixed(),
+                              },
+                            })
+                          }
+                        />
+                      ) : null}
                     </View>
                   ) : null}
                 </View>

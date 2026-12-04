@@ -230,7 +230,13 @@ function RootStack() {
             <Stack.Screen name="sale/new" options={{ ...SCREEN_OPTIONS, title: 'New bill' }} />
             {/* pharmacy screens draw their own header band */}
             <Stack.Screen name="pharmacy/bill" options={{ headerShown: false }} />
-            <Stack.Screen name="pharmacy/medicine-new" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="pharmacy/medicine-new"
+              options={{ ...SCREEN_OPTIONS, title: 'Add medicine', presentation: 'modal' }}
+            />
+            <Stack.Screen name="pharmacy/import" options={{ headerShown: false }} />
+            <Stack.Screen name="pharmacy/stock-count" options={{ headerShown: false }} />
+            <Stack.Screen name="pharmacy/reorder" options={{ headerShown: false }} />
             <Stack.Screen name="pharmacy/medicine/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="pharmacy/receive" options={{ headerShown: false }} />
             <Stack.Screen name="pharmacy/receipt/[id]" options={{ headerShown: false }} />

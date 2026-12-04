@@ -24,6 +24,7 @@ import { ProductsService, requireForSale } from '../catalog/products.service';
 import { CustomerLedgerService } from '../customers/customer-ledger.service';
 import { CashbookService } from '../finance/cashbook.service';
 import { InventoryService, type StockContext } from '../inventory/inventory.service';
+import { needsPrescription } from '../pharmacy/domain/mrp';
 import { PharmacySaleService } from '../pharmacy/pharmacy-sale.service';
 import { PharmacyService } from '../pharmacy/pharmacy.service';
 import { computeSale, effectiveUnitPrice, grossFromUnitPrice, settle } from './domain/sale-math';
@@ -561,13 +562,55 @@ export class SalesService {
       }
     }
 
+    // medicines: the batch each line sells from, and which medicines need a prescription on this bill
+    const batchIds = [...new Set(lines.map((l) => l.batchId).filter((b): b is string => !!b))];
+    const medicineIds = [
+      ...new Set(lines.filter((l) => l.price.fromBatchMrp).map((l) => l.price.productId)),
+    ];
+    const [batchRows, drugRows] = await Promise.all([
+      batchIds.length
+        ? this.prisma.inventoryBatch.findMany({
+            where: { id: { in: batchIds }, organizationId: t.organizationId },
+            select: { id: true, batchNumber: true, expiryDate: true },
+          })
+        : [],
+      medicineIds.length
+        ? this.prisma.productDrugDetails.findMany({
+            where: { productId: { in: medicineIds }, organizationId: t.organizationId },
+            select: { productId: true, schedule: true },
+          })
+        : [],
+    ]);
+    const batchOf = new Map(batchRows.map((b) => [b.id, b]));
+    const scheduleOf = new Map(drugRows.map((d) => [d.productId, d.schedule]));
+    const prescriptionFor = [
+      ...new Set(
+        lines
+          .filter((l) => needsPrescription(scheduleOf.get(l.price.productId)))
+          .map((l) => l.price.name),
+      ),
+    ];
+
     return {
       customer,
+      /** Medicines on this bill that need the doctor and patient details (empty when none). */
+      prescriptionRequiredFor: prescriptionFor,
       lines: lines.map((l, i) => {
         const f = figures.lines[i]!;
+        const b = l.batchId ? batchOf.get(l.batchId) : undefined;
         return {
           /** Which line of the request this bill line came from (a medicine can be split by batch). */
           sourceIndex: l.item.sourceIndex,
+          /** Medicines: MRP of one unit sold, the batch and its expiry, and the schedule. */
+          mrp: l.price.fromBatchMrp && l.price.mrp ? l.price.mrp.toFixed(2) : null,
+          batch: b
+            ? {
+                id: b.id,
+                batchNumber: b.batchNumber,
+                expiryDate: b.expiryDate ? b.expiryDate.toISOString().slice(0, 10) : null,
+              }
+            : null,
+          schedule: scheduleOf.get(l.price.productId) ?? null,
           productId: l.price.productId,
           name: l.price.name,
           unitId: l.price.unitId,

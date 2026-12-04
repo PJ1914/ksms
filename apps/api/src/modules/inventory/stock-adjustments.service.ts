@@ -45,13 +45,21 @@ export class StockAdjustmentsService {
       'POST /inventory/opening-stock',
       { branchId: ctx.branchId, ...dto },
       async (tx) => {
-        const { baseQuantity, baseCost, product } = await this.convert(
+        const { baseQuantity, baseCost, product, factor } = await this.convert(
           tx,
           t,
           dto.productId,
           dto.unitId,
           new Decimal(dto.quantity),
           dto.unitCost,
+          dto.priceUnitId,
+        );
+        const pricing = this.batchPricing(
+          product,
+          factor,
+          dto.mrp,
+          dto.manufacturedOn,
+          dto.batchId,
         );
 
         // Opening stock is for setting up; once real activity exists, use an adjustment instead.
@@ -79,7 +87,12 @@ export class StockAdjustmentsService {
           type: 'OPENING',
           baseQuantity,
           unitCost: baseCost,
-          batch: { batchId: dto.batchId, batchNumber: dto.batchNumber, expiryDate: dto.expiryDate },
+          batch: {
+            batchId: dto.batchId,
+            batchNumber: dto.batchNumber,
+            expiryDate: dto.expiryDate,
+            ...pricing,
+          },
           reference: { type: 'OPENING_STOCK', id: referenceId },
         });
         await this.noteSupplier(
@@ -159,13 +172,14 @@ export class StockAdjustmentsService {
           }
         }
         await this.assertSupplier(tx, t, dto.supplierId);
-        const { baseQuantity, baseCost, product } = await this.convert(
+        const { baseQuantity, baseCost, product, factor } = await this.convert(
           tx,
           t,
           dto.productId,
           dto.unitId,
           signed.abs(),
           dto.unitCost,
+          dto.priceUnitId,
         );
         if (signed.gt(0) && dto.unitCost !== undefined)
           await this.assertBuyingCost(tx, t, product, baseCost, dto.reason === 'RECEIVED');
@@ -206,6 +220,7 @@ export class StockAdjustmentsService {
               batchId: dto.batchId,
               batchNumber: dto.batchNumber,
               expiryDate: dto.expiryDate,
+              ...this.batchPricing(product, factor, dto.mrp, dto.manufacturedOn, dto.batchId),
             },
             reference,
             reason: dto.notes ?? dto.reason,
@@ -416,16 +431,36 @@ export class StockAdjustmentsService {
     unitId: string,
     quantity: Decimal,
     unitCost: string | undefined,
+    priceUnitId?: string,
   ) {
     const product = await this.catalog.stockRules(tx, t.organizationId, productId);
     const conv = product.conversions.get(unitId);
-    if (!conv)
+    const priceConv = priceUnitId ? product.conversions.get(priceUnitId) : conv;
+    if (!conv || !priceConv)
       throw new AppException('UNIT_NOT_CONFIGURED', 'This unit is not set up for the product', 422);
     const baseQuantity = toBaseQuantity(quantity, conv.factorToBase);
+    // the cost (and MRP) may be given per pack while the quantity is in loose units
     const baseCost = new Decimal(unitCost ?? '0')
-      .div(conv.factorToBase)
+      .div(priceConv.factorToBase)
       .toDecimalPlaces(COST_SCALE, Decimal.ROUND_HALF_UP);
-    return { product, baseQuantity, baseCost };
+    return { product, baseQuantity, baseCost, factor: priceConv.factorToBase };
+  }
+
+  /** MRP and manufacture date for a batch; a medicine (batch-MRP pricing) cannot be received without an MRP. */
+  private batchPricing(
+    product: { priceSource?: string },
+    factor: Decimal,
+    mrp: string | undefined,
+    manufacturedOn: string | undefined,
+    existingBatchId?: string,
+  ) {
+    if (mrp === undefined) {
+      // stock added to a batch that already exists keeps the MRP that batch was recorded with
+      if (product.priceSource === 'BATCH_MRP' && !existingBatchId)
+        throw new DomainError('MRP_REQUIRED', 'Enter the MRP printed on the pack for this batch');
+      return {};
+    }
+    return { mrp, mrpFactor: factor.toFixed(6), ...(manufacturedOn ? { manufacturedOn } : {}) };
   }
 
   private async assertNegativeOverrideAllowed(

@@ -79,6 +79,13 @@ export const NAV: NavItem[] = [
     perm: 'pharmacy.register.read',
   },
   {
+    label: 'Calculator',
+    icon: 'calculator-outline',
+    active: 'calculator',
+    href: '/calculator' as Href,
+    match: /^\/calculator/,
+  },
+  {
     label: 'More',
     icon: 'grid-outline',
     active: 'grid',
@@ -88,7 +95,7 @@ export const NAV: NavItem[] = [
   },
 ];
 
-const BILL = '/pharmacy/bill' as Href;
+const BILL = '/sale/new' as Href;
 
 /** Wide screens: a slim dark rail with a big New bill button. Replaces the old sidebar for medical shops. */
 export function PharmacyShell({ children }: { children: React.ReactNode }) {

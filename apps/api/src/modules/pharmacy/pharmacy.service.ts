@@ -360,6 +360,41 @@ export class PharmacyService {
   }
 
   /**
+   * Adds many medicines from a pasted list. A brand name already in the shop (or repeated in the list) is
+   * skipped, so running the same list twice never makes duplicates. One bad row does not stop the others.
+   */
+  async importMedicines(t: TenantContext, rows: CreateMedicineDto[], meta: Meta) {
+    const have = await this.prisma.product.findMany({
+      where: { organizationId: t.organizationId, deletedAt: null },
+      select: { name: true },
+    });
+    const seen = new Set(have.map((p) => p.name.trim().toLowerCase()));
+    const created: { row: number; name: string }[] = [];
+    const skipped: { row: number; name: string }[] = [];
+    const failed: { row: number; name: string; message: string }[] = [];
+    for (const [i, dto] of rows.entries()) {
+      const row = i + 1;
+      const k = dto.name.trim().toLowerCase();
+      if (seen.has(k)) {
+        skipped.push({ row, name: dto.name });
+        continue;
+      }
+      try {
+        await this.createMedicine(t, dto, meta);
+        seen.add(k);
+        created.push({ row, name: dto.name });
+      } catch (e) {
+        failed.push({
+          row,
+          name: dto.name,
+          message: e instanceof Error ? e.message : 'Could not add this medicine',
+        });
+      }
+    }
+    return { created: created.length, skipped, failed };
+  }
+
+  /**
    * Creates a medicine in one go: tablets and capsules are counted in TAB/CAP and sold by the strip or loose;
    * syrups, injections and ointments are counted in pieces. Then the drug details are saved.
    */
@@ -387,9 +422,9 @@ export class PharmacyService {
         categoryId: dto.categoryId,
         trackBatch: true,
         trackExpiry: true,
-        isTaxable: true,
-        hsnCode: '3004',
-        gstRatePercent: '5',
+        isTaxable: new Decimal(dto.gstRatePercent ?? '5').gt(0),
+        hsnCode: dto.hsnCode ?? '3004',
+        gstRatePercent: dto.gstRatePercent ?? '5',
         taxMode: 'INCLUSIVE',
         minStockLevel: dto.minStockLevel,
         barcodes: dto.barcode ? [dto.barcode] : undefined,
@@ -509,6 +544,7 @@ export class PharmacyService {
         sku: p.sku,
         baseUnit: p.baseUnit,
         isMedicine: p.priceSource === 'BATCH_MRP',
+        gstRatePercent: p.isTaxable && p.gstRatePercent ? p.gstRatePercent.toString() : '0',
         genericName: p.drugDetails?.genericName ?? null,
         strength: p.drugDetails?.strength ?? null,
         dosageForm: p.drugDetails?.dosageForm ?? null,

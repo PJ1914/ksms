@@ -10,12 +10,14 @@ import {
 import {
   type Cart,
   type CartLine,
+  type CartPrescription,
   type IdempotencyHandle,
   addToCart,
   emptyCart,
   removeLine,
   setBillDiscount,
   setCustomer,
+  setPrescription,
   updateLine,
 } from '@ksms/validation';
 import { newKey } from '@/api/client';
@@ -28,6 +30,7 @@ type Action =
   | { type: 'remove'; key: string }
   | { type: 'customer'; id: string | null; name: string | null }
   | { type: 'billDiscount'; value: string }
+  | { type: 'prescription'; value: CartPrescription | null }
   | { type: 'load'; cart: Cart }
   | { type: 'clear' };
 
@@ -43,6 +46,8 @@ function reducer(cart: Cart, a: Action): Cart {
       return setCustomer(cart, a.id, a.name);
     case 'billDiscount':
       return setBillDiscount(cart, a.value);
+    case 'prescription':
+      return setPrescription(cart, a.value);
     case 'load':
       return a.cart;
     case 'clear':
@@ -60,6 +65,8 @@ interface CartApi {
   remove: (key: string) => void;
   setCustomer: (id: string | null, name: string | null) => void;
   setBillDiscount: (value: string) => void;
+  /** Medical shops: the doctor and patient for this bill. */
+  setPrescription: (value: CartPrescription | null) => void;
   load: (cart: Cart) => void;
   clear: () => void;
   /** The idempotency key of the checkout in progress (kept while the cart is unchanged, so a retry cannot sell twice). */
@@ -120,6 +127,7 @@ export function CartProvider({
       remove: (key) => dispatch({ type: 'remove', key }),
       setCustomer: (id, name) => dispatch({ type: 'customer', id, name }),
       setBillDiscount: (v) => dispatch({ type: 'billDiscount', value: v }),
+      setPrescription: (v) => dispatch({ type: 'prescription', value: v }),
       load: (c) => {
         checkoutKey.current = null;
         dispatch({ type: 'load', cart: c });

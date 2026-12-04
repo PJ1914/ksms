@@ -1,5 +1,8 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -11,6 +14,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import { SCHEDULES } from './domain/mrp';
 
@@ -125,4 +129,19 @@ export class CreateMedicineDto extends DrugDetailsDto {
   @IsOptional() @trim() @IsString() @MaxLength(64) barcode?: string;
   /** Alert level, in tablets (or bottles/tubes). */
   @IsOptional() @Matches(/^\d{1,9}(\.\d{1,3})?$/) minStockLevel?: string;
+  /** GST rate in percent (default 5) and HSN code (default 3004), as on the supplier's bill. */
+  @IsOptional()
+  @Matches(PERCENT, { message: 'gstRatePercent must be like "5" or "12"' })
+  gstRatePercent?: string;
+  @IsOptional() @Matches(/^\d{4,8}$/, { message: 'hsnCode must be 4-8 digits' }) hsnCode?: string;
+}
+
+/** Many medicines at once (a pasted list). Rows whose brand name already exists are skipped. */
+export class ImportMedicinesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(300)
+  @ValidateNested({ each: true })
+  @Type(() => CreateMedicineDto)
+  rows!: CreateMedicineDto[];
 }

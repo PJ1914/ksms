@@ -6,6 +6,8 @@ export interface MedicineHit {
   sku: string;
   baseUnit: { id: string; code: string };
   isMedicine: boolean;
+  /** GST rate in percent set on the medicine ("0" when untaxed). */
+  gstRatePercent?: string;
   genericName: string | null;
   strength: string | null;
   dosageForm: string | null;

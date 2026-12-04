@@ -71,8 +71,15 @@ export class InventoryQueriesService {
       Prisma.sql`p.deleted_at IS NULL`,
     ];
     if (q.q)
+      // name, SKU, a medicine's salt, or an exact barcode
       conditions.push(
-        Prisma.sql`(p.name ILIKE ${likePattern(q.q)} OR p.sku ILIKE ${likePattern(q.q)})`,
+        Prisma.sql`(p.name ILIKE ${likePattern(q.q)} OR p.sku ILIKE ${likePattern(q.q)}
+          OR EXISTS (SELECT 1 FROM product_drug_details dd
+                     WHERE dd.product_id = p.id AND dd.organization_id = ${t.organizationId}::uuid
+                       AND dd.generic_name ILIKE ${likePattern(q.q)})
+          OR EXISTS (SELECT 1 FROM product_barcodes pb
+                     WHERE pb.product_id = p.id AND pb.organization_id = ${t.organizationId}::uuid
+                       AND pb.barcode = ${q.q}))`,
       );
     if (q.categoryId) {
       const catIds = await this.categoryTreeIds(t.organizationId, q.categoryId);
@@ -139,6 +146,9 @@ export class InventoryQueriesService {
           reserved: string;
           average: string;
           selling: string | null;
+          generic: string | null;
+          pack_code: string | null;
+          pack_factor: string | null;
         }[]
       >`
         SELECT p.id, p.sku, p.name, p.type::text AS type, p.status::text AS status, u.code AS base_unit,
@@ -147,8 +157,15 @@ export class InventoryQueriesService {
                COALESCE(b.average_cost, 0)::text AS average,
                (SELECT pp.price::text FROM product_unit_prices pp
                  WHERE pp.product_id = p.id AND pp.unit_id = p.base_unit_id AND pp.quantity = 1 AND pp.is_active
-                 LIMIT 1) AS selling
+                 LIMIT 1) AS selling,
+               (SELECT dd.generic_name FROM product_drug_details dd WHERE dd.product_id = p.id) AS generic,
+               pk.pack_code, pk.pack_factor
         ${from}
+        LEFT JOIN LATERAL (
+          SELECT pu.code AS pack_code, c.factor_to_base::text AS pack_factor
+            FROM product_unit_conversions c JOIN units_of_measurement pu ON pu.id = c.unit_id
+           WHERE c.product_id = p.id AND c.factor_to_base > 1
+           ORDER BY c.factor_to_base DESC LIMIT 1) pk ON TRUE
         WHERE ${where}
         ORDER BY ${balancesOrder(q)}
         LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
@@ -177,6 +194,10 @@ export class InventoryQueriesService {
         trackExpiry: r.track_expiry,
         /** Selling price of one base unit (null when none is set). */
         sellingPrice: r.selling === null ? null : d(r.selling).toFixed(2),
+        /** A medicine's salt (null for other products). */
+        genericName: r.generic,
+        /** The biggest pack the product is counted in (e.g. a STRIP of 10 TAB), to show "3 STRIP + 4 TAB". */
+        pack: r.pack_code ? { code: r.pack_code, factorToBase: d(r.pack_factor!).toFixed() } : null,
         ...(includeCost
           ? {
               averageCost: d(r.average).toFixed(4),

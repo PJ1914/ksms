@@ -124,6 +124,13 @@ export interface StockForm {
   sellingPrice?: string | null;
   /** Optional: the supplier this stock came from (adding or opening stock only). */
   supplierId?: string;
+  /** Medicines: the printed MRP of ONE of the chosen unit is required when stock comes in. */
+  needsMrp?: boolean;
+  mrp?: string;
+  /** Medicines: manufacture date, YYYY-MM-DD (optional). */
+  manufacturedOn?: string;
+  /** The unit unitCost and mrp are priced in when it differs from unitId (strips + loose tablets). */
+  priceUnitId?: string;
 }
 
 export function validateStockForm(f: StockForm): string | null {
@@ -137,6 +144,8 @@ export function validateStockForm(f: StockForm): string | null {
   if (f.mode !== 'OPENING' && !f.reason) return 'Choose a reason.';
   if (f.tracked && f.mode === 'REMOVE' && !f.batchId)
     return 'Choose which batch the stock is removed from.';
+  if (f.needsMrp && f.mode !== 'REMOVE' && !isMoney(trim(f.mrp ?? '')))
+    return 'Enter the MRP printed on the pack, like 45 or 45.50.';
   if (f.tracked && f.mode !== 'REMOVE') {
     if (trim(f.expiryDate) && !isRealDate(trim(f.expiryDate)))
       return 'Enter the expiry date as YYYY-MM-DD, like 2026-12-31.';
@@ -157,6 +166,13 @@ export function buildStockRequest(f: StockForm): { path: string; body: Record<st
       : {}),
     ...(f.tracked && f.mode !== 'REMOVE' && trim(f.expiryDate)
       ? { expiryDate: trim(f.expiryDate) }
+      : {}),
+    ...(f.needsMrp && f.mode !== 'REMOVE' && trim(f.mrp ?? '') ? { mrp: trim(f.mrp ?? '') } : {}),
+    ...(f.needsMrp && f.mode !== 'REMOVE' && f.manufacturedOn
+      ? { manufacturedOn: f.manufacturedOn }
+      : {}),
+    ...(f.mode !== 'REMOVE' && f.priceUnitId && f.priceUnitId !== f.unitId
+      ? { priceUnitId: f.priceUnitId }
       : {}),
   };
   if (f.mode === 'OPENING') {
