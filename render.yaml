@@ -22,13 +22,13 @@ services:
       - key: PLATFORM_ADMIN_ORIGINS
         sync: false
 
-  # The PUBLIC site: the marketing landing page at / and the shop app (web version) at /app, one deployment.
+  # The main website (already live as ksms-app): the marketing landing page at / and the shop app (web version) at /app.
   # Built by scripts/build-site.mjs into ./site. Set in the Render dashboard:
   #   EXPO_PUBLIC_API_URL  the API's https URL ending in /api/v1        (shop app)
   #   VITE_SITE_URL, VITE_WHATSAPP_NUMBER, VITE_SUPPORT_EMAIL            (landing page, see apps/web/.env.example)
   # and add this site's URL to the API's CORS_ORIGINS. The admin console is NOT part of this site (see below).
   - type: web
-    name: ksms-site
+    name: ksms-app
     runtime: static
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build:site
     staticPublishPath: site
