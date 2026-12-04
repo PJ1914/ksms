@@ -6,6 +6,12 @@ import { quantityString, type CartLine } from '@ksms/validation';
 import { getData, query } from '@/api/client';
 import type { ProductDetail, ProductRow } from '@/api/types';
 import { useCart } from '@/cart/CartProvider';
+import { useAuth } from '@/auth/AuthProvider';
+import Decimal from 'decimal.js';
+import { MedicinePicker } from '@/pharmacy/MedicinePicker';
+import { searchMedicines } from '@/pharmacy/offline';
+import { stockText } from '@/pharmacy/stock-text';
+import type { MedicineHit } from '@/pharmacy/types';
 import { CategoryChips, type CategoryChipItem } from '@/components/CategoryChips';
 import { ListFooter } from '@/components/ListFooter';
 import { FrequentItems, type QuickProduct } from '@/components/QuickItems';
@@ -63,6 +69,7 @@ export function ProductPicker({
   initialProductId?: string;
 }) {
   const { cart, add, update, remove } = useCart();
+  const { isMedical } = useAuth();
   const { db } = useSync();
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -125,36 +132,93 @@ export function ProductPicker({
     <View style={embedded ? styles.embedded : pageStyle}>
       {embedded ? null : <Stack.Screen options={{ title: 'Add items' }} />}
       {selected ? (
-        <Picker
-          productId={selected}
-          onCancel={() => setSelected(null)}
-          onAdd={(line, label) => {
-            haptic('tap');
-            add(line);
-            setAdded(label);
-            setSelected(null);
-          }}
-        />
+        isMedical ? (
+          // a medicine: strip or loose, and the batch; anything else in the shop uses the usual picker
+          <MedicinePicker
+            productId={selected}
+            onCancel={() => setSelected(null)}
+            onAdd={(line, label) => {
+              haptic('tap');
+              add(line);
+              setAdded(label);
+              setSelected(null);
+            }}
+            fallback={
+              <Picker
+                productId={selected}
+                onCancel={() => setSelected(null)}
+                onAdd={(line, label) => {
+                  haptic('tap');
+                  add(line);
+                  setAdded(label);
+                  setSelected(null);
+                }}
+              />
+            }
+          />
+        ) : (
+          <Picker
+            productId={selected}
+            onCancel={() => setSelected(null)}
+            onAdd={(line, label) => {
+              haptic('tap');
+              add(line);
+              setAdded(label);
+              setSelected(null);
+            }}
+          />
+        )
       ) : (
         <>
           <SearchBox
             value={search}
             onChangeText={setSearch}
-            placeholder="Search name, SKU or barcode"
+            placeholder={isMedical ? 'Brand, salt or barcode' : 'Search name, SKU or barcode'}
             onScan={() => router.push('/sale/scan')}
-            autoFocus={embedded}
+            autoFocus={embedded || isMedical}
           />
           {!search.trim() && !categoryId ? <FrequentItems onPick={pick} inBill={inBill} /> : null}
-          <CategoryChips categories={cats.data ?? []} value={categoryId} onChange={setCategoryId} />
-          <Results
-            embedded={embedded}
-            search={search}
-            categoryId={categoryId}
-            inBill={inBill}
-            plainLines={plainLines}
-            onTap={pick}
-            onMinus={stepDown}
-          />
+          {isMedical ? (
+            <MedicineResults
+              search={search}
+              inBill={inBill}
+              onOpen={(h) => setSelected(h.id)}
+              onQuickAdd={(h) => {
+                // one of the biggest pack (a strip), from the batch that expires first
+                const u = [...h.units.filter((x) => x.isSaleUnit)].sort((a, b) =>
+                  new Decimal(b.factorToBase).comparedTo(a.factorToBase),
+                )[0];
+                if (!u) return setSelected(h.id);
+                haptic('tap');
+                add({
+                  productId: h.id,
+                  name: h.name,
+                  unitId: u.unitId,
+                  unitCode: u.code,
+                  quantity: '1',
+                });
+                setAdded(`${h.name}, 1 ${u.code}`);
+              }}
+            />
+          ) : null}
+          {isMedical ? null : (
+            <CategoryChips
+              categories={cats.data ?? []}
+              value={categoryId}
+              onChange={setCategoryId}
+            />
+          )}
+          {isMedical ? null : (
+            <Results
+              embedded={embedded}
+              search={search}
+              categoryId={categoryId}
+              inBill={inBill}
+              plainLines={plainLines}
+              onTap={pick}
+              onMinus={stepDown}
+            />
+          )}
         </>
       )}
 
@@ -181,6 +245,124 @@ export function ProductPicker({
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** A medical shop's search: brand, salt or barcode, with stock, expiry and MRP on every row. */
+function MedicineResults({
+  search,
+  inBill,
+  onOpen,
+  onQuickAdd,
+}: {
+  search: string;
+  inBill: Map<string, string>;
+  onOpen: (h: MedicineHit) => void;
+  onQuickAdd: (h: MedicineHit) => void;
+}) {
+  const { db } = useSync();
+  const [hits, setHits] = useState<MedicineHit[] | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const q = search.trim();
+
+  useEffect(() => {
+    if (!q) {
+      setHits(null);
+      return;
+    }
+    let alive = true;
+    const t = setTimeout(() => {
+      searchMedicines(db, q, 30)
+        .then((r) => {
+          if (!alive) return;
+          setHits(r.hits);
+          setOffline(r.offline);
+          setError(null);
+        })
+        .catch((e) => alive && setError(friendlyError(e)));
+    }, 200);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [q, db]);
+
+  if (!q) {
+    return (
+      <Text style={styles.tip}>
+        Type the first letters of the brand or the salt (for example "para"), or scan the strip.
+      </Text>
+    );
+  }
+  if (hits === null && !error) return <Loading />;
+  return (
+    <>
+      {offline ? (
+        <Text style={{ color: colors.warning, fontSize: 13, marginBottom: 8 }}>
+          Offline: showing saved medicines. Stock and batches may be out of date.
+        </Text>
+      ) : null}
+      <ErrorText message={error} />
+      <Text style={styles.tip}>
+        Tap + to add one strip. Tap the name for loose tablets or a batch.
+      </Text>
+      <FlatList
+        data={hits ?? []}
+        keyExtractor={(h) => h.id}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: 96 }}
+        ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+        ListEmptyComponent={
+          <EmptyState
+            art={illustrations.emptySearch}
+            title="No medicine found"
+            note="Try the salt name, or scan the barcode."
+          />
+        }
+        renderItem={({ item: h }) => {
+          const out = new Decimal(h.stockBase).lte(0);
+          const mrp = h.nextBatch?.mrp;
+          const qty = inBill.get(h.id);
+          return (
+            <ListRow
+              leading={<IconTile icon="medkit-outline" tint="blue" size={48} />}
+              title={h.name}
+              subtitle={[
+                h.genericName,
+                out ? 'Out of stock' : stockText(h.stockBase, h.baseUnit.code, h.units),
+                h.nextBatch?.expiry
+                  ? `exp ${h.nextBatch.expiry.slice(5, 7)}/${h.nextBatch.expiry.slice(0, 4)}`
+                  : '',
+                h.schedule && h.schedule !== 'NONE' ? `Sch ${h.schedule}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              right={
+                <View style={styles.rowRight}>
+                  {qty ? <Badge text={`On bill: ${qty}`} tone="good" /> : null}
+                  {mrp ? (
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>
+                      {formatINR(mrp)}
+                    </Text>
+                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add ${h.name}`}
+                    onPress={() => onQuickAdd(h)}
+                    hitSlop={6}
+                    style={[styles.addBtn, out && { opacity: 0.4 }]}
+                  >
+                    <Ionicons name="add" size={22} color={colors.onPrimary} />
+                  </Pressable>
+                </View>
+              }
+              onPress={() => onOpen(h)}
+            />
+          );
+        }}
+      />
+    </>
   );
 }
 

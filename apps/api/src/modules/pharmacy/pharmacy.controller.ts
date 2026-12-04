@@ -20,6 +20,7 @@ import {
   DateRangeQuery,
   DrugDetailsDto,
   ExpiryReportQuery,
+  ImportMedicinesDto,
   InsightsQuery,
   LicenceDto,
   MedicineSearchQuery,
@@ -145,6 +146,19 @@ export class PharmacyController {
     @Req() req: AppRequest,
   ) {
     return this.pharmacy.createMedicine(t, dto, meta(req));
+  }
+
+  @Post('medicines/import')
+  @RequirePermission('pharmacy.manage')
+  @ApiOperation({
+    summary: 'Add up to 300 medicines from a pasted list; names that already exist are skipped',
+  })
+  importMedicines(
+    @Tenant() t: TenantContext,
+    @Body() dto: ImportMedicinesDto,
+    @Req() req: AppRequest,
+  ) {
+    return this.pharmacy.importMedicines(t, dto.rows, meta(req));
   }
 
   @Get('catalogue')

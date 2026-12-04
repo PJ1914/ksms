@@ -85,7 +85,7 @@ export default function InvoicesScreen() {
               router.push(
                 isMedical
                   ? ({
-                      pathname: '/pharmacy/receipt/[id]' as never,
+                      pathname: '/sale/[id]' as never,
                       params: { id: i.saleId },
                     } as never)
                   : { pathname: '/sale/[id]', params: { id: i.saleId } },

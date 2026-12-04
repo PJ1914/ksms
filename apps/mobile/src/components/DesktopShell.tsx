@@ -82,7 +82,7 @@ const pharmacyGroups: [string, Entry[]][] = [
   [
     'Counter',
     [
-      ['New bill', 'add', '/pharmacy/bill' as Href, /^\/pharmacy\/bill$/, 'sale.create'],
+      ['New bill', 'add', '/sale/new' as Href, /^\/sale\/new$/, 'sale.create'],
       ['Sales', 'receipt-outline', '/(tabs)/billing', /^\/(billing$|sale\/)/, 'sale.read'],
       [
         'Customers',
@@ -251,7 +251,7 @@ function Sidebar({
                 icon={icon}
                 compact={compact}
                 active={match.test(path)}
-                primary={href === '/sale/new' || href === '/pharmacy/bill'}
+                primary={href === '/sale/new'}
                 onPress={() => (href === '/stock-adjust' ? adjust() : router.navigate(href))}
               />
             ))}
@@ -331,7 +331,7 @@ export function DesktopShell({ children }: { children: React.ReactNode }) {
 function KiranaShell({ children }: { children: React.ReactNode }) {
   const { mode } = useLayout();
   const insets = useSafeAreaInsets();
-  const { status, can, isMedical } = useAuth();
+  const { status, can } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState<'all' | 'adjust' | null>(null);
   const [menu, setMenu] = useState(false);
@@ -349,9 +349,7 @@ function KiranaShell({ children }: { children: React.ReactNode }) {
   );
   useShortcut(
     'Ctrl+n',
-    wide && !search && can('sale.create')
-      ? () => router.navigate(isMedical ? ('/pharmacy/bill' as Href) : '/sale/new')
-      : undefined,
+    wide && !search && can('sale.create') ? () => router.navigate('/sale/new') : undefined,
   );
   const inPicker = mode === 'desktop' && ['/sale/add-item', '/sale/customer'].includes(path);
   useShortcut(

@@ -5,6 +5,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { getData } from '@/api/client';
 import type { ProductDetail } from '@/api/types';
 import { useCart } from '@/cart/CartProvider';
+import { useAuth } from '@/auth/AuthProvider';
+import Decimal from 'decimal.js';
 import { Button, ErrorText } from '@/components/ui';
 import { isNetworkFailure } from '@/sync/backoff';
 import { getCachedProductByBarcode } from '@/sync/cache-store';
@@ -23,6 +25,7 @@ interface Lookup {
 export default function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const { add } = useCart();
+  const { isMedical } = useAuth();
   const { db } = useSync();
   const busy = useRef(false);
   const guard = useRef(createScanGuard()).current;
@@ -55,8 +58,14 @@ export default function ScanScreen() {
       }
       if (r.product.status !== 'ACTIVE') throw new Error('inactive');
       const sale = r.product.conversions.filter((c) => c.isSaleUnit);
+      // a medicine's barcode is on the strip: one scan is one strip, not one tablet
+      const biggest = [...sale].sort((a, b) =>
+        new Decimal(b.factorToBase).comparedTo(a.factorToBase),
+      )[0];
       const unit =
-        sale.find((c) => c.unitId === r.barcode.unitId) ?? sale.find((c) => c.isBase) ?? sale[0];
+        sale.find((c) => c.unitId === r.barcode.unitId) ??
+        (isMedical ? biggest : sale.find((c) => c.isBase)) ??
+        sale[0];
       if (!unit) throw new Error('no sale unit');
       add({
         productId: r.product.id,

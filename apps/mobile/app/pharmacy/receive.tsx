@@ -34,6 +34,10 @@ interface Line {
   batch: string;
   expiry: string;
   mfd: string;
+  /** Discount for the whole line in rupees. */
+  discount: string;
+  /** GST rate in percent, as on the supplier's bill. */
+  gst: string;
 }
 interface Supplier {
   id: string;
@@ -50,6 +54,8 @@ export default function ReceiveStockScreen() {
   const w = useWide();
   const [supplier, setSupplier] = useState<Supplier | null>(null);
   const [supplierOpen, setSupplierOpen] = useState(false);
+  const [freight, setFreight] = useState('');
+  const [notes, setNotes] = useState('');
   const [billNo, setBillNo] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
   const [search, setSearch] = useState('');
@@ -80,6 +86,8 @@ export default function ReceiveStockScreen() {
         batch: '',
         expiry: '',
         mfd: '',
+        discount: '',
+        gst: med.gstRatePercent ? new Decimal(med.gstRatePercent).toFixed() : '',
       },
     ]);
     setSearch('');
@@ -129,15 +137,32 @@ export default function ReceiveStockScreen() {
       if (l.free && !/^\d{1,9}(\.\d{1,3})?$/.test(l.free))
         return `${l.med.name}: free quantity is not a number`;
       if (l.mfd && !expiryFromTyped(l.mfd)) return `${l.med.name}: manufacture date as MM/YYYY`;
+      if (l.discount && !money(l.discount)) return `${l.med.name}: discount is not an amount`;
+      if (l.discount && lineBase(l).lt(l.discount))
+        return `${l.med.name}: discount is more than the line total`;
+      if (l.gst && !/^\d{1,2}(\.\d{1,2})?$/.test(l.gst)) return `${l.med.name}: GST is not a rate`;
     }
     return null;
   })();
 
-  const total = lines.reduce(
-    (a, l) =>
-      qty(l.quantity) && money(l.cost) ? a.plus(new Decimal(l.quantity).times(l.cost)) : a,
-    new Decimal(0),
+  /** Quantity times cost, before discount and GST. */
+  function lineBase(l: Line) {
+    return qty(l.quantity) && money(l.cost)
+      ? new Decimal(l.quantity).times(l.cost)
+      : new Decimal(0);
+  }
+  const extra = money(freight) ? new Decimal(freight) : new Decimal(0);
+  const { subtotal, gstTotal } = lines.reduce(
+    (a, l) => {
+      const taxable = Decimal.max(lineBase(l).minus(money(l.discount) ? l.discount : 0), 0);
+      const tax = /^\d{1,2}(\.\d{1,2})?$/.test(l.gst)
+        ? taxable.times(l.gst).div(100)
+        : new Decimal(0);
+      return { subtotal: a.subtotal.plus(taxable), gstTotal: a.gstTotal.plus(tax) };
+    },
+    { subtotal: new Decimal(0), gstTotal: new Decimal(0) },
   );
+  const total = subtotal.plus(gstTotal).plus(extra);
 
   const save = async () => {
     if (problem || !supplier) return;
@@ -148,6 +173,8 @@ export default function ReceiveStockScreen() {
         supplierId: supplier.id,
         ...(billNo.trim() ? { supplierInvoiceNo: billNo.trim() } : {}),
         receiveNow: true,
+        ...(money(freight) && new Decimal(freight).gt(0) ? { additionalCosts: freight } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
         items: lines.map((l) => ({
           productId: l.med.id,
           unitId: l.unitId,
@@ -158,6 +185,8 @@ export default function ReceiveStockScreen() {
           expiryDate: expiryFromTyped(l.expiry)!,
           ...(l.mfd ? { manufacturedOn: `${expiryFromTyped(l.mfd)!.slice(0, 8)}01` } : {}),
           ...(l.free && Number(l.free) > 0 ? { freeQuantity: l.free } : {}),
+          ...(l.discount && new Decimal(l.discount).gt(0) ? { discount: l.discount } : {}),
+          ...(l.gst ? { taxRatePercent: l.gst } : {}),
         })),
       };
       const created = await postData<{ id: string }>('/purchases', body, key.current);
@@ -302,8 +331,42 @@ export default function ReceiveStockScreen() {
               placeholder="optional"
             />
           </View>
+          <View style={w.phone ? undefined : { flexDirection: 'row', gap: 12 }}>
+            <PField
+              style={{ flex: 1 }}
+              label="Discount on this line (₹)"
+              value={l.discount}
+              onChangeText={(t) => set(l.uid, { discount: t.replace(/[^0-9.]/g, '') })}
+              keyboardType="decimal-pad"
+              hint="Total off for the whole line"
+            />
+            <PField
+              style={{ flex: 1 }}
+              label="GST (%)"
+              value={l.gst}
+              onChangeText={(t) => set(l.uid, { gst: t.replace(/[^0-9.]/g, '') })}
+              keyboardType="decimal-pad"
+              hint="As on the supplier's bill"
+            />
+          </View>
         </PCard>
       ))}
+      {lines.length > 0 ? (
+        <PCard>
+          <PField
+            label="Freight and other costs (₹, optional)"
+            value={freight}
+            onChangeText={(t) => setFreight(t.replace(/[^0-9.]/g, ''))}
+            keyboardType="decimal-pad"
+            hint="Shared across the lines to give each medicine its true cost."
+          />
+          <PField label="Notes (optional)" value={notes} onChangeText={setNotes} />
+          <Text style={s.sub}>
+            Items {formatINR(subtotal.toFixed(2))} + GST {formatINR(gstTotal.toFixed(2))}
+            {extra.gt(0) ? ` + costs ${formatINR(extra.toFixed(2))}` : ''}
+          </Text>
+        </PCard>
+      ) : null}
       <SupplierSheet
         visible={supplierOpen}
         onClose={() => setSupplierOpen(false)}

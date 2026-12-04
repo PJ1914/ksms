@@ -1,4 +1,4 @@
-import { Redirect, router, Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -17,6 +17,7 @@ import {
   cartIsEmpty,
   fingerprint,
   idempotencyFor,
+  prescriptionProblem,
   previewBody,
   saleBody,
   validateCart,
@@ -27,6 +28,9 @@ import { deleteData, newKey, postData } from '@/api/client';
 import type { SalePreview } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { useCart } from '@/cart/CartProvider';
+import { RxSheet } from '@/pharmacy/RxSheet';
+import { todayInIndia } from '@/utils/today';
+import Decimal from 'decimal.js';
 import { isLoose, ProductPicker } from './add-item';
 import { FrequentItems, LastBillCard, type QuickProduct } from '@/components/QuickItems';
 import { useShortcut } from '@/hooks/useShortcut';
@@ -63,17 +67,17 @@ const METHODS = [
   { key: 'BANK_TRANSFER', label: 'Bank' },
 ] as const;
 
-/** A medical shop bills on the pharmacy screen (batch MRP, prescriptions, registers). */
-export default function NewBillRoute() {
-  const { isMedical } = useAuth();
-  return isMedical ? <Redirect href="/pharmacy/bill" /> : <NewBillScreen />;
-}
-
-function NewBillScreen() {
-  const { can, branch } = useAuth();
+/**
+ * The counter bill, for every shop. In a medical shop the same screen also shows each medicine's batch and MRP
+ * (priced by the server from the batch MRP, never above it) and asks for the prescription when a medicine needs one.
+ */
+export default function NewBillScreen() {
+  const { can, branch, isMedical } = useAuth();
   const layout = useLayout();
   const desktop = layout.mode !== 'phone';
-  const { cart, add, update, remove, setBillDiscount, clear, checkoutKey } = useCart();
+  const { cart, add, update, remove, setBillDiscount, setPrescription, clear, checkoutKey } =
+    useCart();
+  const [rxOpen, setRxOpen] = useState(false);
   const { db, holdBill } = useSync();
   const [payments, setPayments] = useState<PaymentEntry[]>([]);
   const [allowOverLimit, setAllowOverLimit] = useState(false);
@@ -122,6 +126,36 @@ function NewBillScreen() {
   const stockProblem = (preview?.warnings.stock.length ?? 0) > 0;
   const limitProblem = !!preview?.warnings.creditLimit;
   const creditBlocked = onCredit && !cart.customerId;
+  // medicines on schedule C, H, H1 or X: the server says which, and the bill needs the doctor and patient
+  const rxNeededFor = preview?.prescriptionRequiredFor ?? [];
+  const rxProblem = rxNeededFor.length
+    ? prescriptionProblem(cart.prescription, todayInIndia())
+    : null;
+
+  /**
+   * The server's figures for one bill line. A medicine drawing from two batches with different MRPs comes back
+   * as one priced line per batch, so they are added up here.
+   */
+  function priced(i: number) {
+    const parts = preview?.lines.filter((x, k) => (x.sourceIndex ?? k) === i) ?? [];
+    if (!parts.length) return null;
+    const sum = (f: (x: (typeof parts)[number]) => string) =>
+      parts.reduce((a, x) => a.plus(f(x)), new Decimal(0)).toFixed(2);
+    const first = parts[0]!;
+    return {
+      unitPrice: first.unitPrice,
+      net: sum((x) => x.net),
+      discount: sum((x) => x.discount),
+      mrp: first.mrp ?? null,
+      batch: parts.length === 1 ? (first.batch ?? null) : null,
+      batches: parts.length,
+    };
+  }
+  // what the customer saves against the printed MRP (medicines)
+  const savedOnMrp = (preview?.lines ?? []).reduce(
+    (a, x) => (x.mrp ? a.plus(Decimal.max(new Decimal(x.mrp).mul(x.quantity).minus(x.net), 0)) : a),
+    new Decimal(0),
+  );
 
   const blocker = cartIsEmpty(cart)
     ? 'Add items to the bill.'
@@ -133,7 +167,8 @@ function NewBillScreen() {
       (creditBlocked
         ? `Choose a customer to put ${formatINR(left!)} on khata, or take the full payment.`
         : null) ??
-      (limitProblem && !allowOverLimit ? 'This is over the customer’s credit limit.' : null));
+      (limitProblem && !allowOverLimit ? 'This is over the customer’s credit limit.' : null) ??
+      (rxProblem ? `Prescription needed for ${rxNeededFor.join(', ')}.` : null));
 
   async function pay() {
     if (blocker || !request || busy) return;
@@ -334,7 +369,7 @@ function NewBillScreen() {
         >
           <Ionicons name="search" size={20} color={colors.textMuted} />
           <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.addText}>
-            Add item by name
+            {isMedical ? 'Add medicine by brand or salt' : 'Add item by name'}
           </Text>
         </Pressable>
         <Pressable
@@ -372,13 +407,17 @@ function NewBillScreen() {
         <EmptyState
           art={illustrations.emptyCart}
           title="The bill is empty"
-          note="Search an item by name, or scan its barcode."
+          note={
+            isMedical
+              ? 'Search a medicine by brand or salt, or scan the strip.'
+              : 'Search an item by name, or scan its barcode.'
+          }
         />
       ) : (
         <>
           <View style={styles.lines}>
             {cart.lines.map((l, i) => {
-              const pl = preview?.lines[i];
+              const pl = priced(i);
               const open = openLine === l.key;
               const canEditPrice = can('discount.apply') || can('price.override');
               return (
@@ -394,8 +433,18 @@ function NewBillScreen() {
                       </Text>
                       <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.lineSub}>
                         {pl ? `${formatINR(pl.unitPrice)} / ${l.unitCode}` : l.unitCode}
+                        {pl?.mrp ? ` · MRP ${formatINR(pl.mrp)}` : ''}
                         {pl && isPositive(pl.discount ?? '0') ? ' · discount' : ''}
                       </Text>
+                      {pl?.batch || (pl && pl.batches > 1) || l.batchLabel ? (
+                        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.lineSub}>
+                          {pl?.batch
+                            ? `Batch ${pl.batch.batchNumber}${pl.batch.expiryDate ? ` · exp ${pl.batch.expiryDate.slice(5, 7)}/${pl.batch.expiryDate.slice(0, 4)}` : ''}`
+                            : pl && pl.batches > 1
+                              ? `From ${pl.batches} batches (earliest expiry first)`
+                              : l.batchLabel}
+                        </Text>
+                      ) : null}
                     </View>
                     <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.lineAmt}>
                       {pl ? formatINR(pl.net) : ''}
@@ -521,9 +570,47 @@ function NewBillScreen() {
                   <KeyValue label="Round off" value={formatINR(preview.roundOff)} tone="muted" />
                 ) : null}
                 <KeyValue label="Total to pay" value={formatINR(preview.total)} bold />
+                {savedOnMrp.gt(0) ? (
+                  <KeyValue
+                    label="Customer saves on MRP"
+                    value={formatINR(savedOnMrp.toFixed(2))}
+                    tone="success"
+                  />
+                ) : null}
               </View>
             ) : null}
           </View>
+
+          {rxNeededFor.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setRxOpen(true)}
+              style={({ pressed }) => [
+                styles.rx,
+                rxProblem ? styles.rxNeeded : styles.rxDone,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons
+                name="document-text-outline"
+                size={24}
+                color={rxProblem ? colors.warning : colors.success}
+              />
+              <View style={{ flex: 1 }}>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.customerName}>
+                  {rxProblem ? 'Prescription needed' : 'Prescription added'}
+                </Text>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.customerSub}>
+                  {rxProblem
+                    ? `For ${rxNeededFor.join(', ')}: doctor, patient name and address.`
+                    : `Dr. ${cart.prescription?.prescriberName ?? ''} · ${cart.prescription?.patientName ?? ''}`}
+                </Text>
+              </View>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.link}>
+                {rxProblem ? 'Add' : 'Change'}
+              </Text>
+            </Pressable>
+          ) : null}
 
           {can('discount.apply') ? (
             showBillDiscount || cart.billDiscount ? (
@@ -724,6 +811,15 @@ function NewBillScreen() {
           />
         </>
       )}
+      <RxSheet
+        visible={rxOpen}
+        value={cart.prescription}
+        onSave={(rx) => {
+          setPrescription(rx);
+          setRxOpen(false);
+        }}
+        onClose={() => setRxOpen(false)}
+      />
     </Screen>
   );
 
@@ -897,4 +993,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   methodNote: { fontSize: 12, color: colors.textMuted, marginTop: 8 },
+  rx: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: radius.lg,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1.5,
+  },
+  rxNeeded: { backgroundColor: colors.warningSoft, borderColor: colors.warning },
+  rxDone: { backgroundColor: colors.successSoft, borderColor: colors.successSoft },
 });

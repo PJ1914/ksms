@@ -58,6 +58,10 @@ export interface StockRow {
   stockValue?: string;
   /** Selling price of one base unit (null when none is set). */
   sellingPrice?: string | null;
+  /** A medicine's salt (null for other products). */
+  genericName?: string | null;
+  /** The biggest pack it is counted in, e.g. a STRIP of 10 TAB. */
+  pack?: { code: string; factorToBase: string } | null;
 }
 
 export interface Batch {
@@ -274,7 +278,13 @@ export interface SalePreview {
     igst?: string;
     tax?: string;
     net: string;
+    /** Medicines: MRP of one unit sold, the batch it comes from, and the schedule. */
+    mrp?: string | null;
+    batch?: { id: string; batchNumber: string; expiryDate: string | null } | null;
+    schedule?: string | null;
   }[];
+  /** Medicines on the bill that need a prescription (empty when none). */
+  prescriptionRequiredFor?: string[];
   subtotal: string;
   discountTotal: string;
   taxableTotal: string;

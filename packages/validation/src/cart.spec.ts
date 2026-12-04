@@ -7,11 +7,13 @@ import {
   fingerprint,
   idempotencyFor,
   parseHeldCart,
+  prescriptionProblem,
   previewBody,
   removeLine,
   saleBody,
   setBillDiscount,
   setCustomer,
+  setPrescription,
   updateLine,
   validateCart,
   validatePayments,
@@ -220,4 +222,58 @@ describe('held bills', () => {
       expect(parseHeldCart(payload)).toBeNull();
     },
   );
+});
+
+describe('medicines', () => {
+  const strip = {
+    productId: 'm1',
+    name: 'Dolo 650',
+    unitId: 'strip',
+    unitCode: 'STRIP',
+    quantity: '1',
+  };
+  const rx = {
+    prescriberName: 'Dr Rao',
+    prescriberRegNo: '',
+    patientName: 'Asha',
+    patientAddress: 'Main Road',
+    prescriptionDate: '2026-12-01',
+  };
+
+  it('a chosen batch is its own line and is sent; earliest-expiry lines join as usual', () => {
+    let c = addToCart(emptyCart(), strip, key);
+    c = addToCart(c, strip, key);
+    c = addToCart(c, { ...strip, batchId: 'b1', batchLabel: 'B1 · exp 07/2027' }, key);
+    c = addToCart(c, { ...strip, batchId: 'b1', batchLabel: 'B1 · exp 07/2027' }, key);
+    expect(c.lines.map((l) => [l.quantity, l.batchId ?? null])).toEqual([
+      ['2', null],
+      ['2', 'b1'],
+    ]);
+    expect(previewBody(c).items[1]).toMatchObject({ batchId: 'b1' });
+    expect(previewBody(c).items[0]).not.toHaveProperty('batchId');
+  });
+
+  it('the prescription goes with checkout (trimmed), never with the preview, and survives holding', () => {
+    let c = addToCart(emptyCart(), strip, key);
+    expect(saleBody(c, [])).not.toHaveProperty('prescription');
+    c = setPrescription(c, { ...rx, patientName: ' Asha ' });
+    expect(saleBody(c, []).prescription).toEqual({
+      prescriberName: 'Dr Rao',
+      patientName: 'Asha',
+      patientAddress: 'Main Road',
+      prescriptionDate: '2026-12-01',
+    });
+    expect(previewBody(c)).not.toHaveProperty('prescription');
+    const back = parseHeldCart(JSON.parse(JSON.stringify(c)));
+    expect(back?.prescription?.patientName).toBe(' Asha ');
+  });
+
+  it('says what is missing from a prescription', () => {
+    expect(prescriptionProblem(null, '2026-12-04')).toMatch(/prescription/);
+    expect(prescriptionProblem({ ...rx, patientAddress: '' }, '2026-12-04')).toMatch(/address/);
+    expect(prescriptionProblem({ ...rx, prescriptionDate: '2026-12-05' }, '2026-12-04')).toMatch(
+      /future/,
+    );
+    expect(prescriptionProblem(rx, '2026-12-04')).toBeNull();
+  });
 });

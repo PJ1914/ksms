@@ -102,6 +102,45 @@ describe('stock forms', () => {
     });
   });
 
+  it('a medicine batch coming in needs its MRP and sends it with the manufacture date', () => {
+    const add: StockForm = {
+      ...base,
+      mode: 'ADD',
+      reason: 'FOUND',
+      quantity: '2',
+      tracked: true,
+      batchNumber: 'B1',
+      expiryDate: '2027-07-31',
+      needsMrp: true,
+    };
+    expect(validateStockForm(add)).toMatch(/MRP/);
+    const ok = { ...add, mrp: '45.50', manufacturedOn: '2026-01-01' };
+    expect(validateStockForm(ok)).toBeNull();
+    expect(buildStockRequest(ok).body).toMatchObject({
+      mrp: '45.50',
+      manufacturedOn: '2026-01-01',
+    });
+    // removing never needs it, and kirana forms are unchanged
+    expect(validateStockForm({ ...base, needsMrp: true })).toBeNull();
+    expect(buildStockRequest({ ...base, needsMrp: true, mrp: '9' }).body).not.toHaveProperty('mrp');
+  });
+
+  it('strips + loose go in loose units with the prices of one strip', () => {
+    const add: StockForm = { ...base, mode: 'ADD', reason: 'FOUND', unitId: 'tab', quantity: '53' };
+    expect(buildStockRequest({ ...add, priceUnitId: 'strip' }).body).toMatchObject({
+      unitId: 'tab',
+      priceUnitId: 'strip',
+      quantity: '53',
+    });
+    // same unit, or removing stock: nothing extra is sent
+    expect(buildStockRequest({ ...add, priceUnitId: 'tab' }).body).not.toHaveProperty(
+      'priceUnitId',
+    );
+    expect(buildStockRequest({ ...base, priceUnitId: 'strip' }).body).not.toHaveProperty(
+      'priceUnitId',
+    );
+  });
+
   it('adding found stock may carry a cost; opening stock needs one', () => {
     const add = {
       ...base,

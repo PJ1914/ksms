@@ -87,7 +87,10 @@ export function PharmacyHome() {
   const w = useWide();
   const insets = useSafeAreaInsets();
   const today = todayInIndia();
-  const { db } = useSync();
+  const { db, syncState, stats } = useSync();
+  // a red dot on the bell when the sync status (inside Notifications) needs a look
+  const syncNeedsLook =
+    syncState === 'offline' || stats.failedOutbox > 0 || stats.pendingOutbox > 0;
 
   const { data, error, refreshing, reload } = useLoad(
     async () => {
@@ -181,6 +184,15 @@ export function PharmacyHome() {
           <View style={s.circleA} />
           <View style={s.circleB} />
           <View style={[s.heroInner, { paddingHorizontal: pad }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
+              onPress={() => router.push('/notifications')}
+              style={s.bell}
+            >
+              <Ionicons name="notifications-outline" size={22} color="#fff" />
+              {syncNeedsLook ? <View style={s.bellDot} /> : null}
+            </Pressable>
             <Text style={s.hello}>
               {greeting()}, {profile?.user.fullName.split(' ')[0]}
             </Text>
@@ -214,7 +226,7 @@ export function PharmacyHome() {
           {can('sale.create') ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => go('/pharmacy/bill')}
+              onPress={() => go('/sale/new')}
               style={({ pressed }) => [s.cta, pressed && { opacity: 0.92 }]}
             >
               <View style={s.ctaIcon}>
@@ -227,6 +239,22 @@ export function PharmacyHome() {
               <Ionicons name="arrow-forward-circle" size={32} color={pc.teal} />
             </Pressable>
           ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Calculator"
+            onPress={() => go('/calculator')}
+            style={({ pressed }) => [s.calc, pressed && { opacity: 0.9 }]}
+          >
+            <View style={[s.alertIcon, { backgroundColor: pc.violetSoft }]}>
+              <Ionicons name="calculator" size={22} color={pc.violet} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.alertTitle}>Calculator</Text>
+              <Text style={s.alertNote}>GST, discount, change to give back</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={pc.muted} />
+          </Pressable>
 
           <SyncBanner />
           <PlanBanner />
@@ -364,6 +392,27 @@ const s = StyleSheet.create({
     bottom: -70,
   },
   heroInner: { width: '100%', maxWidth: 1100 },
+  bell: {
+    position: 'absolute',
+    top: 0,
+    right: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  bellDot: {
+    position: 'absolute',
+    top: 9,
+    right: 10,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#ef4444',
+  },
   hello: { color: 'rgba(255,255,255,0.82)', fontSize: 14, fontWeight: '700' },
   shop: { color: '#fff', fontSize: 30, fontWeight: '800', letterSpacing: -0.6, marginTop: 2 },
   branchPill: {
@@ -412,6 +461,17 @@ const s = StyleSheet.create({
   },
   ctaTitle: { fontSize: 20, fontWeight: '800', color: pc.ink },
   ctaNote: { fontSize: 13, color: pc.muted, marginTop: 1 },
+  calc: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: pc.card,
+    borderRadius: 20,
+    padding: 12,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: pc.line,
+  },
   alert: {
     flexDirection: 'row',
     alignItems: 'center',

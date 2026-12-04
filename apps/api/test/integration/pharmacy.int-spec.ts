@@ -368,6 +368,32 @@ suite('Pharmacy (real database)', () => {
     expect(serials).toEqual(Array.from({ length: serials.length }, (_, i) => i + 1));
   });
 
+  it('the bill preview shows each medicine line’s batch and MRP, and which medicines need a prescription', async () => {
+    const h1Tab = (await api(shop).get(`/products/${h1Id}`)).body.data.conversions.find(
+      (c: { unitCode: string }) => c.unitCode === 'TAB',
+    ).unitId;
+    const crocin = { productId: medicineId, unitId: stripUnitId, quantity: '1' };
+    const both = (
+      await api(shop)
+        .post('/sales/preview', {
+          items: [crocin, { productId: h1Id, unitId: h1Tab, quantity: '1' }],
+        })
+        .expect(200)
+    ).body.data;
+    expect(both.prescriptionRequiredFor).toEqual(['Alprax 0.25']);
+    const line = both.lines.find((l: { productId: string }) => l.productId === medicineId);
+    expect(line.mrp).toMatch(/^\d+\.\d{2}$/);
+    expect(line.batch.batchNumber).toEqual(expect.any(String));
+    expect(line.schedule).toBe('NONE');
+    // an OTC medicine alone needs no prescription
+    const otc = (
+      await api(shop)
+        .post('/sales/preview', { items: [crocin] })
+        .expect(200)
+    ).body.data;
+    expect(otc.prescriptionRequiredFor).toEqual([]);
+  });
+
   it('a line spanning two batches with different MRPs is split into one bill line per batch', async () => {
     const m = await api(shop)
       .post('/pharmacy/medicines', {
@@ -436,5 +462,176 @@ suite('Pharmacy (real database)', () => {
     expect(Number(none.revenue)).toBe(0);
     expect(none.topMedicines).toHaveLength(0);
     await api(shop).get('/pharmacy/insights?days=5').expect(400);
+  });
+
+  it('opening stock for a medicine needs the MRP, saves the batch, and respects GST/HSN and tenant', async () => {
+    const m = (
+      await api(shop)
+        .post('/pharmacy/medicines', {
+          name: 'Opening Test 500',
+          genericName: 'Testsalt',
+          form: 'TABLET',
+          packQuantity: 10,
+          gstRatePercent: '12',
+          hsnCode: '30049099',
+        })
+        .expect(201)
+    ).body.data;
+    const detail = (await api(shop).get(`/products/${m.id}`).expect(200)).body.data;
+    expect(detail.gstRatePercent).toMatch(/^12/);
+    expect(detail.hsnCode).toBe('30049099');
+    const strip = detail.conversions.find(
+      (c: { unitCode: string }) => c.unitCode === 'STRIP',
+    ).unitId;
+    const body = {
+      productId: m.id,
+      unitId: strip,
+      quantity: '5',
+      unitCost: '20',
+      batchNumber: 'OB1',
+      expiryDate: `${iso(12).slice(0, 8)}01`,
+    };
+    // a medicine batch without an MRP cannot be sold, so it is refused
+    const noMrp = await api(shop).post('/inventory/opening-stock', body).expect(422);
+    expect(noMrp.body.error.code).toBe('MRP_REQUIRED');
+    await api(shop)
+      .post('/inventory/opening-stock', { ...body, mrp: '30', manufacturedOn: '2026-01-01' })
+      .expect(201);
+    const batches = (await api(shop).get(`/pharmacy/products/${m.id}/batches`).expect(200)).body
+      .data;
+    expect(batches).toHaveLength(1);
+    expect(batches[0].batchNumber).toBe('OB1');
+    expect(Number(batches[0].mrp)).toBe(30);
+    expect(Number(batches[0].quantityBase)).toBe(50);
+    // another shop cannot put stock on this medicine
+    await api(other)
+      .post('/inventory/opening-stock', { ...body, mrp: '30' })
+      .expect(404);
+    // stock found later (adjustment in) also needs the MRP
+    const found = {
+      productId: m.id,
+      unitId: strip,
+      quantity: '1',
+      reason: 'FOUND',
+      batchNumber: 'OB2',
+      expiryDate: `${iso(12).slice(0, 8)}01`,
+    };
+    expect(
+      (await api(shop).post('/inventory/adjustments', found).expect(422)).body.error.code,
+    ).toBe('MRP_REQUIRED');
+    await api(shop)
+      .post('/inventory/adjustments', { ...found, mrp: '31' })
+      .expect(201);
+    // a count correction into an existing batch keeps that batch's MRP, so none is asked for
+    const ob1 = (
+      await api(shop).get(`/pharmacy/products/${m.id}/batches`).expect(200)
+    ).body.data.find((b: { batchNumber: string }) => b.batchNumber === 'OB1');
+    await api(shop)
+      .post('/inventory/adjustments', {
+        productId: m.id,
+        unitId: strip,
+        quantity: '1',
+        reason: 'COUNT_CORRECTION',
+        batchId: ob1.id,
+      })
+      .expect(201);
+    await api(shop)
+      .post('/inventory/adjustments', {
+        productId: m.id,
+        unitId: strip,
+        quantity: '-2',
+        reason: 'EXPIRY',
+        batchId: ob1.id,
+      })
+      .expect(201);
+  });
+
+  it('takes stock as strips + loose tablets priced per strip, and lists it with salt and pack', async () => {
+    const m = (
+      await api(shop)
+        .post('/pharmacy/medicines', {
+          name: 'Loosecount 250',
+          genericName: 'Loosesalt',
+          form: 'TABLET',
+          packQuantity: 10,
+          barcode: '8901234500017',
+        })
+        .expect(201)
+    ).body.data;
+    const units = (await api(shop).get(`/products/${m.id}`).expect(200)).body.data.conversions;
+    const strip = units.find((c: { unitCode: string }) => c.unitCode === 'STRIP').unitId;
+    const tab = units.find((c: { unitCode: string }) => c.unitCode === 'TAB').unitId;
+    // 5 strips + 3 loose = 53 TAB, bought at ₹20 and MRP ₹30 for one strip
+    await api(shop)
+      .post('/inventory/opening-stock', {
+        productId: m.id,
+        unitId: tab,
+        priceUnitId: strip,
+        quantity: '53',
+        unitCost: '20',
+        mrp: '30',
+        batchNumber: 'LC1',
+        expiryDate: `${iso(12).slice(0, 8)}01`,
+      })
+      .expect(201);
+    const [b] = (await api(shop).get(`/pharmacy/products/${m.id}/batches`).expect(200)).body.data;
+    expect(Number(b.quantityBase)).toBe(53);
+    expect(Number(b.mrp)).toBe(30);
+    const bal = (await api(shop).get(`/inventory/balances/${m.id}`).expect(200)).body.data;
+    // ₹20 a strip of 10 is ₹2 a tablet
+    expect(Number(bal.averageCost)).toBe(2);
+    // a price unit the medicine does not have is refused
+    await api(shop)
+      .post('/inventory/adjustments', {
+        productId: m.id,
+        unitId: tab,
+        priceUnitId: '00000000-0000-4000-8000-000000000000',
+        quantity: '1',
+        reason: 'FOUND',
+        batchId: b.id,
+      })
+      .expect(422);
+
+    // the stock list finds it by salt and by barcode, with its strip size for "5 STRIP + 3 TAB"
+    for (const q of ['loosesalt', '8901234500017']) {
+      const rows = (await api(shop).get(`/inventory/balances?q=${q}`).expect(200)).body.data;
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        productId: m.id,
+        genericName: 'Loosesalt',
+        pack: { code: 'STRIP', factorToBase: '10' },
+      });
+      expect(Number(rows[0].quantityOnHand)).toBe(53);
+    }
+    // another shop's list does not find it
+    expect(
+      (await api(other).get('/inventory/balances?q=loosesalt').expect(200)).body.data,
+    ).toHaveLength(0);
+  });
+
+  it('imports a pasted list: skips names that exist, reports bad rows, and is per shop', async () => {
+    const rows = [
+      { name: 'Import Alpha 100', genericName: 'Alphasalt', form: 'TABLET', packQuantity: 15 },
+      { name: 'import alpha 100', genericName: 'Alphasalt', form: 'TABLET' },
+      { name: 'Import Beta Syrup', genericName: 'Betasalt', form: 'SYRUP', gstRatePercent: '12' },
+      { name: 'Crocin 650', genericName: 'Paracetamol', form: 'TABLET' },
+      { name: 'Import Gamma X', genericName: 'Gammasalt', form: 'TABLET', schedule: 'X' },
+    ];
+    const r = (await api(shop).post('/pharmacy/medicines/import', { rows }).expect(201)).body.data;
+    expect(r.created).toBe(2);
+    expect(r.skipped.map((x: { row: number }) => x.row)).toEqual([2, 4]);
+    // Schedule X is off for this shop, so that row fails but does not stop the others
+    expect(r.failed.map((x: { row: number }) => x.row)).toEqual([5]);
+    const again = (await api(shop).post('/pharmacy/medicines/import', { rows }).expect(201)).body
+      .data;
+    expect(again.created).toBe(0);
+    // another shop has none of them, so the same list is created there
+    const there = (
+      await api(other)
+        .post('/pharmacy/medicines/import', { rows: [rows[0]] })
+        .expect(201)
+    ).body.data;
+    expect(there.created).toBe(1);
+    await api(shop).post('/pharmacy/medicines/import', { rows: [] }).expect(400);
   });
 });

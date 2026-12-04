@@ -57,7 +57,7 @@ export default function TabsLayout() {
                   accessibilityRole="button"
                   accessibilityLabel="New bill"
                   onPress={(e) => {
-                    if (can('sale.create')) router.push(isMedical ? '/pharmacy/bill' : '/sale/new');
+                    if (can('sale.create')) router.push('/sale/new');
                     else props.onPress?.(e);
                   }}
                   style={styles.centerWrap}

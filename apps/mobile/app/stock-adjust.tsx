@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import {
   ADD_REASONS,
   REMOVE_REASONS,
@@ -11,6 +11,7 @@ import {
 } from '@ksms/validation';
 import { getData } from '@/api/client';
 import type { ProductDetail, StockDetail } from '@/api/types';
+import { expiryFromTyped, stockText } from '@/pharmacy/stock-text';
 import { SupplierPicker } from '@/components/SupplierPicker';
 import { Button, Choice, ErrorText, Field, FormHeader, Loading, Screen } from '@/components/ui';
 import { icons } from '@/theme/art';
@@ -28,28 +29,49 @@ const TITLES: Record<Mode, string> = {
 };
 
 export default function StockAdjustScreen() {
-  const { productId, mode: rawMode } = useLocalSearchParams<{ productId: string; mode: string }>();
+  const {
+    productId,
+    mode: rawMode,
+    reason: presetReason,
+    batchId: presetBatch,
+    qty: presetQty,
+  } = useLocalSearchParams<{
+    productId: string;
+    mode: string;
+    reason?: string;
+    batchId?: string;
+    qty?: string;
+  }>();
   const mode: Mode = rawMode === 'OPENING' || rawMode === 'REMOVE' ? rawMode : 'ADD';
   const {
     data,
     loading,
     error: loadError,
   } = useLoad(async () => {
-    const [product, stock] = await Promise.all([
+    const [product, stock, drug] = await Promise.all([
       getData<ProductDetail>(`/products/${productId}`),
       getData<StockDetail>(`/inventory/balances/${productId}`),
+      // a medicine has drug details; a grocery product does not
+      getData<{ genericName: string } | null>(`/pharmacy/products/${productId}/drug`).catch(
+        () => null,
+      ),
     ]);
-    return { product, stock };
+    return { product, stock, isMedicine: !!drug };
   }, [productId]);
 
   const { run, busy, error, setError } = useSubmit();
   const [unitId, setUnitId] = useState<string | null>(null);
-  const [quantity, setQuantity] = useState('');
+  const [quantity, setQuantity] = useState(presetQty ?? '');
+  // medicines: strips and loose tablets typed together (null = not typed yet)
+  const [strips, setStrips] = useState<string | null>(null);
+  const [loose, setLoose] = useState<string | null>(null);
   const [unitCost, setUnitCost] = useState('');
   const [costTouched, setCostTouched] = useState(false);
   const [reason, setReason] = useState<string>(
-    mode === 'REMOVE' ? 'DAMAGE' : mode === 'ADD' ? 'RECEIVED' : '',
+    presetReason ?? (mode === 'REMOVE' ? 'DAMAGE' : mode === 'ADD' ? 'RECEIVED' : ''),
   );
+  const [mrp, setMrp] = useState('');
+  const [madeOn, setMadeOn] = useState('');
   const [notes, setNotes] = useState('');
   const [batchId, setBatchId] = useState('');
   const [batchNumber, setBatchNumber] = useState('');
@@ -59,11 +81,35 @@ export default function StockAdjustScreen() {
 
   if (loading) return <Loading />;
   if (!data) return <ErrorText message={loadError ?? 'Could not load this product.'} />;
-  const { product, stock } = data;
+  const { product, stock, isMedicine } = data;
   const tracked = product.trackBatch || product.trackExpiry;
-  const chosenUnit = unitId ?? product.baseUnit.id;
+  // a medicine sold by the strip and loose: count both at once, price per strip
+  const pack = isMedicine
+    ? product.conversions
+        .filter((c) => !c.isBase && new Decimal(c.factorToBase).gt(1))
+        .sort((a, b) => new Decimal(b.factorToBase).comparedTo(a.factorToBase))[0]
+    : undefined;
+  const packFactor = new Decimal(pack?.factorToBase ?? '1');
+  const chosenUnit = pack ? product.baseUnit.id : (unitId ?? product.baseUnit.id);
   const unit = product.conversions.find((c) => c.unitId === chosenUnit);
-  const factor = new Decimal(unit?.factorToBase ?? '1');
+  // the unit prices are typed in: one strip for a split medicine, else the chosen unit
+  const priceUnit = pack ?? unit;
+  const factor = new Decimal(priceUnit?.factorToBase ?? '1');
+  // a preset quantity (e.g. writing off a batch) is in loose units; show it as strips + loose
+  const preset = new Decimal(/^\d+(\.\d+)?$/.test(presetQty ?? '') ? presetQty! : '0');
+  const stripsText =
+    strips ?? (pack && preset.gt(0) ? preset.div(packFactor).floor().toFixed() : '');
+  const looseText =
+    loose ??
+    (pack && preset.gt(0)
+      ? preset.minus(preset.div(packFactor).floor().mul(packFactor)).toFixed()
+      : '');
+  const numOk = (v: string) => v.trim() === '' || /^\d{1,9}(\.\d{1,3})?$/.test(v.trim());
+  const splitQty =
+    pack && numOk(stripsText) && numOk(looseText)
+      ? new Decimal(stripsText.trim() || '0').mul(packFactor).plus(looseText.trim() || '0')
+      : null;
+  const qtyText = pack ? (splitQty && splitQty.gt(0) ? splitQty.toFixed() : '') : quantity;
   // a delivery or opening stock needs the real buying price; corrections may use the average
   const needsCost = mode === 'OPENING' || (mode === 'ADD' && reason === 'RECEIVED');
   // last buying price, so the user only confirms it (in the chosen unit, to the paisa)
@@ -74,40 +120,62 @@ export default function StockAdjustScreen() {
       : '';
   const costText = costTouched ? unitCost : needsCost ? suggested : '';
   // selling price of one chosen unit: its own price, or the base price times the unit size
+  const priceUnitId = priceUnit?.unitId ?? chosenUnit;
+  const priceCode = priceUnit?.unitCode ?? 'unit';
   const ownPrice = product.prices.find(
-    (p) => p.isActive && p.unitId === chosenUnit && new Decimal(p.quantity).eq(1),
+    (p) => p.isActive && p.unitId === priceUnitId && new Decimal(p.quantity).eq(1),
   );
   const basePrice = product.prices.find(
     (p) => p.isActive && p.unitId === product.baseUnit.id && new Decimal(p.quantity).eq(1),
   );
-  const sellingPrice = ownPrice
-    ? ownPrice.price
-    : basePrice
-      ? new Decimal(basePrice.price)
-          .mul(factor)
-          .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
-          .toFixed(2)
-      : null;
-  const feedback = buyingFeedback(costText, sellingPrice, `each ${unit?.unitCode ?? 'unit'}`);
+  // a medicine sells at the batch's MRP, so the buying price is checked against the MRP typed here
+  const mrpOk = /^\d{1,9}(\.\d{1,2})?$/.test(mrp.trim()) && new Decimal(mrp.trim()).gt(0);
+  const sellingPrice = isMedicine
+    ? mrpOk
+      ? mrp.trim()
+      : null
+    : ownPrice
+      ? ownPrice.price
+      : basePrice
+        ? new Decimal(basePrice.price)
+            .mul(factor)
+            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+            .toFixed(2)
+        : null;
+  const feedback = buyingFeedback(costText, sellingPrice, `each ${priceCode}`);
+
+  // medicines type dates as MM/YYYY (the last day of the month is the expiry)
+  const typedExpiry = isMedicine ? (expiryFromTyped(expiryDate) ?? '') : expiryDate;
+  const madeIso = madeOn ? expiryFromTyped(madeOn) : null;
 
   const form: StockForm = {
     mode,
     productId: product.id,
     unitId: chosenUnit,
-    quantity,
+    priceUnitId,
+    quantity: qtyText,
     unitCost: costText,
     reason,
     notes,
     // only one batch to take from: use it without asking
-    batchId: batchId || (stock.batches.length === 1 ? stock.batches[0]!.id : ''),
+    batchId: batchId || presetBatch || (stock.batches.length === 1 ? stock.batches[0]!.id : ''),
     batchNumber,
-    expiryDate,
+    expiryDate: typedExpiry,
+    needsMrp: isMedicine,
+    mrp,
+    ...(madeIso ? { manufacturedOn: `${madeIso.slice(0, 8)}01` } : {}),
     tracked,
     supplierId,
     sellingPrice,
   };
 
   async function save() {
+    if (pack && !splitQty)
+      return setError('Enter strips and loose as whole numbers, like 5 and 3.');
+    if (isMedicine && mode !== 'REMOVE' && expiryDate.trim() && !typedExpiry)
+      return setError('Enter the expiry as MM/YYYY, like 07/2027.');
+    if (isMedicine && madeOn.trim() && !madeIso)
+      return setError('Enter the manufacture date as MM/YYYY, or leave it empty.');
     const problem = validateStockForm(form);
     if (problem) return setError(problem);
     const { path, body } = buildStockRequest(form);
@@ -123,31 +191,70 @@ export default function StockAdjustScreen() {
       <FormHeader
         art={icons.stockAdjust}
         title={TITLES[mode]}
-        note={`Now in stock: ${trimZeros(stock.quantityOnHand)} ${stock.baseUnitCode}`}
+        note={`Now in stock: ${
+          pack
+            ? stockText(stock.quantityOnHand, stock.baseUnitCode, [
+                { code: pack.unitCode, factorToBase: pack.factorToBase },
+              ])
+            : `${trimZeros(stock.quantityOnHand)} ${stock.baseUnitCode}`
+        }`}
       />
 
-      {product.conversions.length > 1 ? (
-        <Choice
-          label="Unit"
-          options={product.conversions.map((c) => ({ key: c.unitId, label: c.unitCode }))}
-          value={chosenUnit}
-          onChange={setUnitId}
-        />
-      ) : null}
-
-      <Field
-        label={`How many${unit ? ` (${unit.unitCode})` : ''}`}
-        value={quantity}
-        onChangeText={setQuantity}
-        keyboardType="decimal-pad"
-        placeholder="e.g. 25"
-        autoFocus
-        hint={
-          unit && !unit.isBase
-            ? `1 ${unit.unitCode} = ${trimZeros(unit.factorToBase)} ${product.baseUnit.code}`
-            : undefined
-        }
-      />
+      {pack ? (
+        <>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Field
+                label={`Full ${pack.unitCode.toLowerCase()}s`}
+                value={stripsText}
+                onChangeText={(t) => setStrips(t.replace(/[^0-9.]/g, ''))}
+                keyboardType="number-pad"
+                placeholder="0"
+                autoFocus
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Field
+                label={`Loose ${product.baseUnit.code.toLowerCase()}s`}
+                value={looseText}
+                onChangeText={(t) => setLoose(t.replace(/[^0-9.]/g, ''))}
+                keyboardType="number-pad"
+                placeholder="0"
+              />
+            </View>
+          </View>
+          <Text style={{ color: colors.textMuted, fontSize: 13, marginTop: -6, marginBottom: 12 }}>
+            {`1 ${pack.unitCode} = ${trimZeros(pack.factorToBase)} ${product.baseUnit.code}.`}
+            {splitQty && splitQty.gt(0)
+              ? ` Total ${splitQty.toFixed()} ${product.baseUnit.code}.`
+              : ' A cut strip goes in Loose.'}
+          </Text>
+        </>
+      ) : (
+        <>
+          {product.conversions.length > 1 ? (
+            <Choice
+              label="Unit"
+              options={product.conversions.map((c) => ({ key: c.unitId, label: c.unitCode }))}
+              value={chosenUnit}
+              onChange={setUnitId}
+            />
+          ) : null}
+          <Field
+            label={`How many${unit ? ` (${unit.unitCode})` : ''}`}
+            value={quantity}
+            onChangeText={setQuantity}
+            keyboardType="decimal-pad"
+            placeholder="e.g. 25"
+            autoFocus
+            hint={
+              unit && !unit.isBase
+                ? `1 ${unit.unitCode} = ${trimZeros(unit.factorToBase)} ${product.baseUnit.code}`
+                : undefined
+            }
+          />
+        </>
+      )}
 
       {mode === 'ADD' ? (
         <Choice
@@ -159,7 +266,7 @@ export default function StockAdjustScreen() {
       ) : null}
       {mode !== 'REMOVE' ? (
         <Field
-          label={`Buying price of one ${unit?.unitCode ?? 'unit'} (₹${needsCost ? '' : ', optional'})`}
+          label={`Buying price of one ${priceCode} (₹${needsCost ? '' : ', optional'})`}
           value={costText}
           onChangeText={(v) => {
             setCostTouched(true);
@@ -195,7 +302,7 @@ export default function StockAdjustScreen() {
               key: b.id,
               label: `${b.batchNumber}${b.expiryDate ? ` · ${formatDate(b.expiryDate)}` : ''} (${trimZeros(b.quantity)})`,
             }))}
-            value={batchId}
+            value={batchId || presetBatch || ''}
             onChange={setBatchId}
           />
         ) : stock.batches.length === 0 ? (
@@ -213,12 +320,38 @@ export default function StockAdjustScreen() {
             placeholder="e.g. B-2611"
           />
           <Field
-            label="Expiry date"
+            label={isMedicine ? 'Expiry (MM/YYYY)' : 'Expiry date'}
             value={expiryDate}
             onChangeText={setExpiryDate}
-            placeholder="YYYY-MM-DD, e.g. 2026-12-31"
+            placeholder={isMedicine ? '07/2027' : 'YYYY-MM-DD, e.g. 2026-12-31'}
             keyboardType="numbers-and-punctuation"
           />
+          {isMedicine ? (
+            <>
+              <Field
+                label={`MRP of one ${priceCode} (₹)`}
+                value={mrp}
+                onChangeText={setMrp}
+                keyboardType="decimal-pad"
+                placeholder="As printed on the pack"
+                hint={
+                  pack && mrpOk
+                    ? `One loose ${product.baseUnit.code} sells at ₹${new Decimal(mrp.trim())
+                        .div(packFactor)
+                        .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+                        .toFixed(2)} (MRP ÷ ${trimZeros(pack.factorToBase)}).`
+                    : 'Bills sell at this MRP, less the usual discount.'
+                }
+              />
+              <Field
+                label="Made (MM/YYYY, optional)"
+                value={madeOn}
+                onChangeText={setMadeOn}
+                placeholder="01/2026"
+                keyboardType="numbers-and-punctuation"
+              />
+            </>
+          ) : null}
         </>
       ) : null}
 

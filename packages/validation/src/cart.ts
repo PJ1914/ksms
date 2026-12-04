@@ -22,6 +22,20 @@ export interface CartLine {
   discount: string;
   /** A price typed at the counter instead of the catalogue price, "" for none (needs permission). */
   unitPrice: string;
+  /** Medicines: the batch chosen at the counter (none = the one that expires first). */
+  batchId?: string;
+  /** Medicines: how the chosen batch reads on screen, e.g. "B2611 · exp 07/2027". */
+  batchLabel?: string;
+}
+
+/** Medicines on schedule C, H, H1 or X: the doctor and patient, written to the registers with the bill. */
+export interface CartPrescription {
+  prescriberName: string;
+  prescriberRegNo: string;
+  patientName: string;
+  patientAddress: string;
+  /** YYYY-MM-DD */
+  prescriptionDate: string;
 }
 
 export interface Cart {
@@ -32,6 +46,8 @@ export interface Cart {
   /** The held bill this cart was resumed from (closed at checkout). */
   heldBillId: string | null;
   lines: CartLine[];
+  /** Medical shops: the prescription for this bill (null until it is filled in). */
+  prescription?: CartPrescription | null;
 }
 
 export const emptyCart = (): Cart => ({
@@ -45,7 +61,7 @@ export const emptyCart = (): Cart => ({
 export const cartIsEmpty = (cart: Cart): boolean => cart.lines.length === 0;
 
 type NewLine = Pick<CartLine, 'productId' | 'name' | 'unitId' | 'unitCode' | 'quantity'> &
-  Partial<Pick<CartLine, 'discount' | 'unitPrice'>>;
+  Partial<Pick<CartLine, 'discount' | 'unitPrice' | 'batchId' | 'batchLabel'>>;
 
 /** Adds an item. The same product in the same unit (with no special price or discount) is added to its line. */
 export function addToCart(cart: Cart, line: NewLine, newKey: () => string): Cart {
@@ -56,6 +72,7 @@ export function addToCart(cart: Cart, line: NewLine, newKey: () => string): Cart
       l.productId === line.productId &&
       l.unitId === line.unitId &&
       l.unitPrice === unitPrice &&
+      (l.batchId ?? '') === (line.batchId ?? '') &&
       l.discount === '' &&
       discount === '',
   );
@@ -72,6 +89,26 @@ export function addToCart(cart: Cart, line: NewLine, newKey: () => string): Cart
     ...cart,
     lines: [...cart.lines, { ...line, key: newKey(), discount, unitPrice }],
   };
+}
+
+export const setPrescription = (cart: Cart, prescription: CartPrescription | null): Cart => ({
+  ...cart,
+  prescription,
+});
+
+/** A message when the prescription is not complete enough to bill, else null. */
+export function prescriptionProblem(
+  rx: CartPrescription | null | undefined,
+  today: string,
+): string | null {
+  if (!rx) return 'Add the prescription: doctor, patient name and address.';
+  if (rx.prescriberName.trim().length < 2) return "Enter the doctor's name.";
+  if (rx.patientName.trim().length < 2) return "Enter the patient's name.";
+  if (rx.patientAddress.trim().length < 3) return "Enter the patient's address.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(rx.prescriptionDate.trim()))
+    return 'Enter the prescription date as YYYY-MM-DD.';
+  if (rx.prescriptionDate.trim() > today) return 'The prescription date cannot be in the future.';
+  return null;
 }
 
 export function updateLine(
@@ -129,6 +166,7 @@ export interface SaleItemBody {
   quantity: string;
   discount?: string;
   unitPrice?: string;
+  batchId?: string;
 }
 
 export interface PaymentEntry {
@@ -144,7 +182,22 @@ function itemsOf(cart: Cart): SaleItemBody[] {
     quantity: l.quantity.trim(),
     ...(l.discount.trim() ? { discount: l.discount.trim() } : {}),
     ...(l.unitPrice.trim() ? { unitPrice: l.unitPrice.trim() } : {}),
+    ...(l.batchId ? { batchId: l.batchId } : {}),
   }));
+}
+
+function prescriptionOf(cart: Cart) {
+  const rx = cart.prescription;
+  if (!rx) return {};
+  return {
+    prescription: {
+      prescriberName: rx.prescriberName.trim(),
+      ...(rx.prescriberRegNo.trim() ? { prescriberRegNo: rx.prescriberRegNo.trim() } : {}),
+      patientName: rx.patientName.trim(),
+      patientAddress: rx.patientAddress.trim(),
+      prescriptionDate: rx.prescriptionDate.trim(),
+    },
+  };
 }
 
 /** Body of POST /sales/preview. */
@@ -166,6 +219,7 @@ export function saleBody(cart: Cart, payments: PaymentEntry[], overrideCreditLim
     payments: cleanPayments(payments),
     ...(overrideCreditLimit ? { overrideCreditLimit: true } : {}),
     ...(cart.heldBillId ? { heldBillId: cart.heldBillId } : {}),
+    ...prescriptionOf(cart),
   };
 }
 
@@ -261,6 +315,8 @@ export function parseHeldCart(payload: unknown): Cart | null {
       quantity: l.quantity,
       discount: typeof l.discount === 'string' ? l.discount : '',
       unitPrice: typeof l.unitPrice === 'string' ? l.unitPrice : '',
+      ...(typeof l.batchId === 'string' ? { batchId: l.batchId } : {}),
+      ...(typeof l.batchLabel === 'string' ? { batchLabel: l.batchLabel } : {}),
     });
   }
   return {
@@ -269,5 +325,19 @@ export function parseHeldCart(payload: unknown): Cart | null {
     billDiscount: typeof p.billDiscount === 'string' ? p.billDiscount : '',
     heldBillId: null,
     lines,
+    prescription: parsePrescription(p.prescription),
+  };
+}
+
+function parsePrescription(raw: unknown): CartPrescription | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const str = (k: string) => (typeof r[k] === 'string' ? (r[k] as string) : '');
+  return {
+    prescriberName: str('prescriberName'),
+    prescriberRegNo: str('prescriberRegNo'),
+    patientName: str('patientName'),
+    patientAddress: str('patientAddress'),
+    prescriptionDate: str('prescriptionDate'),
   };
 }

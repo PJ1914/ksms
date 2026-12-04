@@ -1,4 +1,4 @@
-import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Alert, Pressable, Share, Text, useWindowDimensions, View } from 'react-native';
@@ -15,18 +15,8 @@ import { useSubmit } from '@/hooks/useSubmit';
 import { formatINR, isMoreThan, isPositive, isZero } from '@/utils/currency';
 import { formatDateTime, trimZeros } from '@/utils/format';
 
-/** A medical shop sees its bills on the pharmacy receipt. */
-export default function SaleRoute() {
-  const { isMedical } = useAuth();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return isMedical ? (
-    <Redirect href={{ pathname: '/pharmacy/receipt/[id]' as never, params: { id } } as never} />
-  ) : (
-    <SaleScreen />
-  );
-}
-
-function SaleScreen() {
+/** A finished bill and its printable invoice (medicines show batch, expiry, MRP and the prescription). */
+export default function SaleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { can, profile, branch } = useAuth();
   const {

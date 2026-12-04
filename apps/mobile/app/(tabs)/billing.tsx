@@ -2,7 +2,6 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { illustrations } from '@/theme/art';
-import { PharmacySales } from '@/pharmacy/PharmacySales';
 import { query } from '@/api/client';
 import type { HeldBill, SaleRow } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
@@ -28,13 +27,8 @@ import { formatINR, isPositive } from '@/utils/currency';
 import { formatDateTime } from '@/utils/format';
 import { todayInIndia } from '@/utils/today';
 
-/** A medical shop gets the pharmacy sales list. */
-export default function BillingRoute() {
-  const { isMedical } = useAuth();
-  return isMedical ? <PharmacySales /> : <BillingScreen />;
-}
-
-function BillingScreen() {
+/** Today's bills, held bills and the button to start one (the same for every kind of shop). */
+export default function BillingScreen() {
   const { can, branch } = useAuth();
   const { cart } = useCart();
   const { db } = useSync();

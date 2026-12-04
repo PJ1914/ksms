@@ -46,6 +46,18 @@ export class OpeningStockDto {
   @IsOptional() @Matches(DATE, { message: 'expiryDate must be YYYY-MM-DD' }) expiryDate?: string;
   /** Optional: the supplier this stock came from. Noted on the supplier; no money is recorded. */
   @IsOptional() @IsUUID() supplierId?: string;
+  /** Medicines: printed MRP of ONE of the given unit (required for medicines), and the manufacture date. */
+  @IsOptional()
+  @Matches(COST, { message: 'mrp must be a non-negative decimal string' })
+  mrp?: string;
+  @IsOptional()
+  @Matches(DATE, { message: 'manufacturedOn must be YYYY-MM-DD' })
+  manufacturedOn?: string;
+  /**
+   * The unit unitCost and mrp are priced in, when it differs from the quantity's unit: "5 strips + 3 tablets"
+   * goes in as 53 TAB with the prices of one STRIP. Defaults to unitId.
+   */
+  @IsOptional() @IsUUID() priceUnitId?: string;
 }
 
 export const ADJUSTMENT_REASONS = [
@@ -78,6 +90,15 @@ export class StockAdjustmentDto {
   unitCost?: string;
   /** Optional: the supplier added stock came from (only when adding stock). */
   @IsOptional() @IsUUID() supplierId?: string;
+  /** Medicines, when adding stock: printed MRP of ONE of the given unit, and the manufacture date. */
+  @IsOptional()
+  @Matches(COST, { message: 'mrp must be a non-negative decimal string' })
+  mrp?: string;
+  @IsOptional()
+  @Matches(DATE, { message: 'manufacturedOn must be YYYY-MM-DD' })
+  manufacturedOn?: string;
+  /** The unit unitCost and mrp are priced in, when it differs from unitId (see OpeningStockDto). */
+  @IsOptional() @IsUUID() priceUnitId?: string;
   /** Allow the balance to go below zero. Needs the shop setting, the stock.override_negative permission and notes. */
   @IsOptional() @IsBoolean() allowNegative?: boolean;
 }

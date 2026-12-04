@@ -768,6 +768,7 @@ export class ProductsService {
         minSaleIncrement: true,
         trackBatch: true,
         trackExpiry: true,
+        priceSource: true,
         baseUnitId: true,
         baseUnit: { select: { code: true } },
         conversions: {
@@ -793,6 +794,7 @@ export class ProductsService {
           baseUnitCode: p.baseUnit.code,
           trackBatch: p.trackBatch,
           trackExpiry: p.trackExpiry,
+          priceSource: p.priceSource,
           rules: this.rulesOf(p),
           conversions: new Map(
             p.conversions.map((c) => [

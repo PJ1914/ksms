@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 import { colors } from '@/theme/colors';
 
-type DetailRoute = '/customer/[id]' | '/supplier/[id]' | '/product/[id]';
+type DetailRoute =
+  '/customer/[id]' | '/supplier/[id]' | '/product/[id]' | '/pharmacy/medicine/[id]';
 
 export function useOpenDetail(pathname: DetailRoute) {
   return (id: string) => router.push({ pathname, params: { id } } as never);

@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import type { BranchDetail, OrganizationSettings, SaleDetail } from '@/api/types';
@@ -121,6 +122,12 @@ export function Invoice({ sale: s, shop }: { sale: SaleDetail; shop: ShopDetails
   const hasTax = isPositive(s.taxTotal);
   const showGstCol = gst || hasTax;
   const cancelled = s.status === 'CANCELLED';
+  // medicines: what the customer saved against the printed MRP
+  const savedOnMrp = s.items.reduce(
+    (a, i) =>
+      i.mrp ? a.plus(Decimal.max(new Decimal(i.mrp).mul(i.quantity).minus(i.lineTotal), 0)) : a,
+    new Decimal(0),
+  );
 
   return (
     <View
@@ -400,6 +407,9 @@ export function Invoice({ sale: s, shop }: { sale: SaleDetail; shop: ShopDetails
           >
             <Row big label="Grand total" value={formatINR(s.total)} />
           </View>
+          {savedOnMrp.gt(0) && !cancelled ? (
+            <Row label="You saved on MRP" value={formatINR(savedOnMrp.toFixed(2))} bold />
+          ) : null}
         </View>
       </View>
 
