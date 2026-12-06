@@ -8,6 +8,7 @@ import { SyncBanner } from '@/components/SyncBanner';
 import {
   Badge,
   Button,
+  ButtonSlot,
   Card,
   EmptyState,
   ErrorText,
@@ -95,24 +96,24 @@ export default function NotificationsScreen() {
 
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
         {can('stock.read') ? (
-          <View style={{ flex: 1 }}>
+          <ButtonSlot>
             <Button
               title="Check stock alerts"
               variant="secondary"
               busy={busy}
               onPress={() => void checkAlerts()}
             />
-          </View>
+          </ButtonSlot>
         ) : null}
         {(list.meta?.unreadCount ?? 0) > 0 ? (
-          <View style={{ flex: 1 }}>
+          <ButtonSlot>
             <Button
               title="Mark all read"
               variant="secondary"
               busy={busy}
               onPress={() => void markAllRead()}
             />
-          </View>
+          </ButtonSlot>
         ) : null}
       </View>
 

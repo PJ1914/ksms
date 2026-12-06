@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import Decimal from 'decimal.js';
 import type { TenantContext } from '../../common/auth/auth.types';
 import { AppException } from '../../common/errors/app.exception';
-import { todayInIndia } from '../../common/utils/dates';
+import { startOfIndiaDay, todayInIndia } from '../../common/utils/dates';
 import { PrismaService } from '../../database/prisma.service';
 import { Prisma } from '../../generated/prisma/client';
 import { renderTablePdf } from './domain/table-pdf';
@@ -271,34 +271,42 @@ export class PharmacyReportsService {
     prevStart.setUTCDate(prevStart.getUTCDate() - days);
     const prevFrom = prevStart.toISOString().slice(0, 10);
 
-    const day = Prisma.sql`(s.created_at AT TIME ZONE 'Asia/Kolkata')::date`;
+    // the day a bill was SOLD (an offline bill can reach the server later), in India time
+    const day = Prisma.sql`(s.sold_at AT TIME ZONE 'Asia/Kolkata')::date`;
+    // plain time ranges on sold_at, so the (organization, branch, sold_at) index is used
+    const tomorrow = new Date(`${today}T00:00:00Z`);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const fromTs = startOfIndiaDay(from);
+    const prevTs = startOfIndiaDay(prevFrom);
+    const endTs = startOfIndiaDay(tomorrow.toISOString().slice(0, 10));
+    const inPeriod = Prisma.sql`s.sold_at >= ${fromTs} AND s.sold_at < ${endTs}`;
     const [daily, prev, top, pay, sched, bands] = await Promise.all([
       this.prisma.$queryRaw<{ d: Date; total: string; bills: bigint }[]>`
         SELECT ${day} AS d, sum(s.total)::text AS total, count(*)::bigint AS bills
         FROM sales s WHERE s.organization_id = ${org}::uuid AND s.branch_id = ${branchId}::uuid
-          AND s.status = 'COMPLETED' AND ${day} BETWEEN ${from}::date AND ${today}::date
+          AND s.status = 'COMPLETED' AND ${inPeriod}
         GROUP BY 1 ORDER BY 1`,
       this.prisma.$queryRaw<{ total: string | null }[]>`
         SELECT sum(s.total)::text AS total FROM sales s
         WHERE s.organization_id = ${org}::uuid AND s.branch_id = ${branchId}::uuid AND s.status = 'COMPLETED'
-          AND ${day} >= ${prevFrom}::date AND ${day} < ${from}::date`,
+          AND s.sold_at >= ${prevTs} AND s.sold_at < ${fromTs}`,
       this.prisma.$queryRaw<{ name: string; revenue: string; units: string }[]>`
         SELECT si.product_name_snapshot AS name, sum(si.line_total)::text AS revenue, sum(si.base_quantity)::text AS units
         FROM sale_items si JOIN sales s ON s.id = si.sale_id
         WHERE s.organization_id = ${org}::uuid AND s.branch_id = ${branchId}::uuid AND s.status = 'COMPLETED'
-          AND ${day} BETWEEN ${from}::date AND ${today}::date
+          AND ${inPeriod}
         GROUP BY si.product_name_snapshot ORDER BY sum(si.line_total) DESC LIMIT 6`,
       this.prisma.$queryRaw<{ method: string; amount: string }[]>`
         SELECT p.method::text AS method, sum(sp.amount)::text AS amount
         FROM sale_payments sp JOIN payments p ON p.id = sp.payment_id JOIN sales s ON s.id = sp.sale_id
         WHERE s.organization_id = ${org}::uuid AND s.branch_id = ${branchId}::uuid AND s.status = 'COMPLETED'
-          AND ${day} BETWEEN ${from}::date AND ${today}::date
+          AND ${inPeriod}
         GROUP BY 1 ORDER BY 2 DESC`,
       this.prisma.$queryRaw<{ schedule: string; amount: string }[]>`
         SELECT COALESCE(si.schedule_snapshot, 'NONE') AS schedule, sum(si.line_total)::text AS amount
         FROM sale_items si JOIN sales s ON s.id = si.sale_id
         WHERE s.organization_id = ${org}::uuid AND s.branch_id = ${branchId}::uuid AND s.status = 'COMPLETED'
-          AND ${day} BETWEEN ${from}::date AND ${today}::date
+          AND ${inPeriod}
         GROUP BY 1 ORDER BY 2 DESC`,
       this.prisma.$queryRaw<{ band: string; value: string; batches: bigint }[]>`
         SELECT CASE

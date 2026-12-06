@@ -7,6 +7,7 @@ import type { OutboxRow } from '@/sync/types';
 import {
   Badge,
   Button,
+  ButtonSlot,
   Card,
   EmptyState,
   FormHeader,
@@ -154,22 +155,22 @@ export default function SyncScreen() {
                 </Text>
               ) : null}
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                <View style={{ flex: 1 }}>
+                <ButtonSlot>
                   <Button
                     title="Retry"
                     busy={busyId === item.operationId}
                     disabled={busyId !== null}
                     onPress={() => void onRetry(item)}
                   />
-                </View>
-                <View style={{ flex: 1 }}>
+                </ButtonSlot>
+                <ButtonSlot>
                   <Button
                     title="Discard"
                     variant="secondary"
                     disabled={busyId !== null}
                     onPress={() => onDiscard(item)}
                   />
-                </View>
+                </ButtonSlot>
               </View>
             </Card>
           );

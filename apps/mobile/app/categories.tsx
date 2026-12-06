@@ -4,6 +4,7 @@ import { Alert, Text, View } from 'react-native';
 import { deleteData, getData, patchData, postData } from '@/api/client';
 import {
   Button,
+  ButtonSlot,
   Card,
   EmptyState,
   ErrorText,
@@ -174,7 +175,7 @@ export default function CategoriesScreen() {
               {cat.name}
             </Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}>
+              <ButtonSlot>
                 <Button
                   title="Rename"
                   variant="secondary"
@@ -184,15 +185,15 @@ export default function CategoriesScreen() {
                     setEditName(cat.name);
                   }}
                 />
-              </View>
-              <View style={{ flex: 1 }}>
+              </ButtonSlot>
+              <ButtonSlot>
                 <Button
                   title="Delete"
                   variant="danger"
                   disabled={busy}
                   onPress={() => confirmDelete(cat)}
                 />
-              </View>
+              </ButtonSlot>
             </View>
           </Card>
         ))

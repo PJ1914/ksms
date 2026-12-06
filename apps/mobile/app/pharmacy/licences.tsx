@@ -1,3 +1,4 @@
+import { DateField } from '@/components/DatePicker';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { getData, patchData, postData, putData } from '@/api/client';
@@ -258,11 +259,14 @@ function LicenceSheet({
         onChangeText={setNumber}
         autoCapitalize="characters"
       />
-      <PField
+      <DateField
+        look="pharmacy"
         label="Valid until"
         value={until}
-        onChangeText={setUntil}
-        hint="YYYY-MM-DD, leave empty if none"
+        onChange={setUntil}
+        optional
+        placeholder="No end date"
+        hint="Leave empty if the licence has no end date."
       />
     </Sheet>
   );

@@ -131,7 +131,7 @@ export default function SaleScreen() {
     <Screen onRefresh={() => void reload(true)} refreshing={refreshing}>
       <Stack.Screen options={{ title: s.saleNumber }} />
 
-      <View style={{ width: '100%', maxWidth: 820, alignSelf: 'center', gap: 14 }}>
+      <View style={{ width: '100%', gap: 14 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {canPrint ? (
             <BillAction primary label="Print bill" icon="print-outline" onPress={printPage} />

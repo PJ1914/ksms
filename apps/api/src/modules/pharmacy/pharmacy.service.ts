@@ -3,7 +3,7 @@ import Decimal from 'decimal.js';
 import type { TenantContext } from '../../common/auth/auth.types';
 import { AppException } from '../../common/errors/app.exception';
 import { DomainError } from '../../common/errors/domain.error';
-import { todayInIndia } from '../../common/utils/dates';
+import { startOfIndiaDay, todayInIndia } from '../../common/utils/dates';
 import { PrismaService } from '../../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { ProductsService } from '../catalog/products.service';
@@ -13,6 +13,7 @@ import type {
   LicenceDto,
   PharmacistDto,
   PharmacySettingsDto,
+  UpdateBatchDto,
   UpdateLicenceDto,
   UpdatePharmacistDto,
 } from './pharmacy.dto';
@@ -597,6 +598,34 @@ export class PharmacyService {
     }));
   }
 
+  /** Fixes a wrong MRP on one batch of this branch. Only batches received with an MRP (medicines) can change. */
+  async updateBatchMrp(t: TenantContext, id: string, dto: UpdateBatchDto, meta: Meta) {
+    const branchId = branchOf(t);
+    const row = await this.prisma.inventoryBatch.findFirst({
+      where: { id, organizationId: t.organizationId, branchId },
+    });
+    if (!row) throw new AppException('NOT_FOUND', 'Batch not found', 404);
+    if (row.mrp === null) {
+      throw new AppException('BATCH_HAS_NO_MRP', 'This batch has no MRP to change', 422);
+    }
+    const mrp = new Decimal(dto.mrp);
+    if (mrp.lte(0)) throw new AppException('VALIDATION_ERROR', 'MRP must be more than 0', 400);
+    await this.prisma.inventoryBatch.update({ where: { id }, data: { mrp: mrp.toFixed(2) } });
+    await this.audit.record(this.prisma, {
+      organizationId: t.organizationId,
+      branchId,
+      actorId: t.userId,
+      action: 'pharmacy.batch.mrp',
+      entityType: 'inventory_batch',
+      entityId: id,
+      before: { mrp: row.mrp.toString() },
+      after: { mrp: mrp.toFixed(2) },
+      correlationId: meta.correlationId,
+      ipAddress: meta.ipAddress,
+    });
+    return { id, mrp: mrp.toString() };
+  }
+
   async prescribers(t: TenantContext, q?: string) {
     return this.prisma.prescriber.findMany({
       where: {
@@ -630,7 +659,11 @@ export class PharmacyService {
           AND quantity_on_hand > 0 AND expiry_date >= ${today}::date AND expiry_date <= ${monthEnd}::date`,
       this.licences(t),
       this.prisma.prescription.count({
-        where: { organizationId: t.organizationId, branchId, createdAt: { gte: today } },
+        where: {
+          organizationId: t.organizationId,
+          branchId,
+          createdAt: { gte: startOfIndiaDay(todayIso) },
+        },
       }),
     ]);
     const money = (v: string | null | undefined) => new Decimal(v ?? 0).toFixed(2);

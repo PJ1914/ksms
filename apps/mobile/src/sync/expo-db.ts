@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { Platform } from 'react-native';
 import { clearAllCache } from './cache-store';
 import { initSyncSchema, type SqlDb, type SqlParam } from './db';
 
@@ -24,9 +25,13 @@ export function getExpoSyncDb(): Promise<SqlDb> {
       withTransactionAsync: <T>(fn: () => Promise<T>): Promise<T> => {
         const run = txQueue.then(async () => {
           let result!: T;
-          await raw.withExclusiveTransactionAsync(async () => {
+          const body = async () => {
             result = await fn();
-          });
+          };
+          // the browser build of expo-sqlite has no exclusive transactions; our own queue above already
+          // runs one transaction at a time, so the plain one is enough there
+          if (Platform.OS === 'web') await raw.withTransactionAsync(body);
+          else await raw.withExclusiveTransactionAsync(body);
           return result;
         });
         txQueue = run.then(

@@ -1,15 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Alert,
-  Image,
-  type ImageSourcePropType,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
   type PaymentEntry,
@@ -32,6 +24,7 @@ import { RxSheet } from '@/pharmacy/RxSheet';
 import { todayInIndia } from '@/utils/today';
 import Decimal from 'decimal.js';
 import { isLoose, ProductPicker } from './add-item';
+import { DiscountField } from '@/components/DiscountField';
 import { FrequentItems, LastBillCard, type QuickProduct } from '@/components/QuickItems';
 import { useShortcut } from '@/hooks/useShortcut';
 import {
@@ -50,7 +43,7 @@ import {
   MAX_FONT_SCALE,
   useLayout,
 } from '@/components/ui';
-import { icons, illustrations } from '@/theme/art';
+import { icons, illustrations, type Art } from '@/theme/art';
 import { isNetworkFailure } from '@/sync/backoff';
 import { removeLocalHeldBillByServerId } from '@/sync/cache-store';
 import { useSync } from '@/sync/SyncProvider';
@@ -145,6 +138,7 @@ export default function NewBillScreen() {
     return {
       unitPrice: first.unitPrice,
       net: sum((x) => x.net),
+      gross: sum((x) => x.gross),
       discount: sum((x) => x.discount),
       mrp: first.mrp ?? null,
       batch: parts.length === 1 ? (first.batch ?? null) : null,
@@ -514,18 +508,18 @@ export default function NewBillScreen() {
                     <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
                       {can('discount.apply') ? (
                         <View style={{ flex: 1 }}>
-                          <Field
-                            label="Discount ₹"
+                          <DiscountField
+                            label="Discount"
                             value={l.discount}
-                            onChangeText={(v) => update(l.key, { discount: v })}
-                            keyboardType="decimal-pad"
+                            onChange={(v) => update(l.key, { discount: v })}
+                            base={pl?.gross ?? null}
                           />
                         </View>
                       ) : null}
                       {can('price.override') ? (
                         <View style={{ flex: 1 }}>
                           <Field
-                            label={`Price/${l.unitCode} ₹`}
+                            label={`Price per ${l.unitCode} (₹)`}
                             value={l.unitPrice}
                             onChangeText={(v) => update(l.key, { unitPrice: v })}
                             keyboardType="decimal-pad"
@@ -614,11 +608,21 @@ export default function NewBillScreen() {
 
           {can('discount.apply') ? (
             showBillDiscount || cart.billDiscount ? (
-              <Field
-                label="Discount on the whole bill ₹"
+              <DiscountField
+                label="Discount on the whole bill"
                 value={cart.billDiscount}
-                onChangeText={setBillDiscount}
-                keyboardType="decimal-pad"
+                onChange={setBillDiscount}
+                base={
+                  preview
+                    ? Decimal.max(
+                        cart.lines.reduce(
+                          (a, x) => a.minus(/^\d+(\.\d+)?$/.test(x.discount) ? x.discount : 0),
+                          new Decimal(preview.subtotal),
+                        ),
+                        0,
+                      ).toFixed(2)
+                    : null
+                }
               />
             ) : (
               <Pressable
@@ -851,7 +855,7 @@ function MethodTile({
   disabled,
   onPress,
 }: {
-  art: ImageSourcePropType;
+  art: Art;
   label: string;
   selected: boolean;
   disabled?: boolean;
@@ -870,7 +874,7 @@ function MethodTile({
         pressed && { opacity: 0.8 },
       ]}
     >
-      <Image source={art} style={{ width: 40, height: 40 }} resizeMode="contain" />
+      <Image source={art} style={{ width: 40, height: 40 }} contentFit="contain" />
       <Text
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         style={[styles.methodText, selected && { color: colors.primary }]}

@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -7,6 +8,7 @@ import type { ProductDetail } from '@/api/types';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
 import {
   Button,
+  ButtonSlot,
   Card,
   Choice,
   ErrorText,
@@ -79,7 +81,7 @@ export default function EditProductScreen() {
         setStatus(p.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE');
         setMrp(p.mrp ?? '');
         setMinStockLevel(p.minStockLevel ?? '0');
-        const rateNum = p.gstRatePercent ? String(Number(p.gstRatePercent)) : 'NONE';
+        const rateNum = p.gstRatePercent ? new Decimal(p.gstRatePercent).toFixed() : 'NONE';
         setGstRate(p.isTaxable && ['5', '12', '18', '28'].includes(rateNum) ? rateNum : 'NONE');
         setTaxMode(p.taxMode ?? 'INCLUSIVE');
         setHsnCode(p.hsnCode ?? '');
@@ -166,7 +168,8 @@ export default function EditProductScreen() {
       if (basePrice.trim() && basePrice.trim() !== (product.basePrice ?? '')) {
         const otherPrices = product.prices
           .filter(
-            (x) => x.isActive && !(x.unitId === product.baseUnit.id && Number(x.quantity) === 1),
+            (x) =>
+              x.isActive && !(x.unitId === product.baseUnit.id && new Decimal(x.quantity).eq(1)),
           )
           .map((x) => ({
             unitId: x.unitId,
@@ -295,15 +298,15 @@ export default function EditProductScreen() {
           placeholder="Type or scan barcode"
         />
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={{ flex: 1 }}>
+          <ButtonSlot>
             <Button
               title="Scan"
               variant="secondary"
               disabled={barcodeBusy}
               onPress={() => setScanning(true)}
             />
-          </View>
-          <View style={{ flex: 1 }}>
+          </ButtonSlot>
+          <ButtonSlot>
             <Button
               title="Add"
               variant="secondary"
@@ -311,7 +314,7 @@ export default function EditProductScreen() {
               disabled={!newBarcode.trim()}
               onPress={() => void addBarcode(newBarcode)}
             />
-          </View>
+          </ButtonSlot>
         </View>
       </Card>
 

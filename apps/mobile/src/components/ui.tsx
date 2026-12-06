@@ -3,8 +3,6 @@ import { layoutMode } from './layout';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ActivityIndicator,
-  Image,
-  type ImageSourcePropType,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -16,6 +14,8 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
+import { Image } from 'expo-image';
+import type { Art } from '@/theme/art';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, shadow, workspace, tints, type Tint } from '@/theme/colors';
 import { formatINR } from '@/utils/currency';
@@ -33,16 +33,25 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
  */
 export const CONTENT_MAX = 720;
 export const DESKTOP_CONTENT_MAX = 1440;
+/** Forms and detail pages stay this wide on a big screen; dashboards and tables use DESKTOP_CONTENT_MAX. */
+export const DESKTOP_SCREEN_MAX = 1040;
 export const NavigationWidth = createContext(0);
+/** Set by Screen on desktop and tablet: the column is narrower than the window, so grids measure against it. */
+const ColumnMax = createContext<number | null>(null);
+/** Desktop buttons stop growing at this width instead of stretching across the page. */
+const DESKTOP_BUTTON_MAX = 360;
 export const MAX_FONT_SCALE = 1.35;
 
 export function useLayout() {
   const { width, height, fontScale } = useWindowDimensions();
   const mode = layoutMode(width);
   const navWidth = useContext(NavigationWidth);
+  const columnMax = useContext(ColumnMax);
+  const pad = mode === 'phone' ? 40 : workspace.gutter * 2;
   const contentWidth =
-    Math.min(width - navWidth, mode === 'phone' ? CONTENT_MAX : DESKTOP_CONTENT_MAX) -
-    (mode === 'phone' ? 40 : workspace.gutter * 2);
+    columnMax !== null
+      ? Math.min(width - navWidth - pad, columnMax)
+      : Math.min(width - navWidth, mode === 'phone' ? CONTENT_MAX : DESKTOP_CONTENT_MAX) - pad;
   return {
     width,
     height,
@@ -96,9 +105,12 @@ export function Field({
   hint,
   error,
   prefix,
+  accessory,
   ...input
 }: TextInputProps & {
   label: string;
+  /** Something small inside the right edge of the box, such as a ₹ / % switch. */
+  accessory?: React.ReactNode;
   hint?: string;
   /** Shown in red under the field (for example "Enter 10 digits"). */
   error?: string | null;
@@ -121,6 +133,7 @@ export function Field({
             input.multiline && { minHeight: 96, textAlignVertical: 'top' },
             secret && { paddingRight: 52 },
             prefix ? { paddingLeft: 58 } : null,
+            accessory ? { paddingRight: 96 } : null,
             error ? { borderColor: colors.danger } : null,
           ]}
           autoCorrect={false}
@@ -128,6 +141,13 @@ export function Field({
           // a password hides its text until the user taps the eye
           secureTextEntry={secret && !revealed}
         />
+        {accessory ? (
+          <View
+            style={{ position: 'absolute', right: 8, top: 0, bottom: 0, justifyContent: 'center' }}
+          >
+            {accessory}
+          </View>
+        ) : null}
         {prefix ? (
           <Text
             maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -209,7 +229,12 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        wide && { minHeight: workspace.control, borderRadius: workspace.radius },
+        wide && {
+          minHeight: workspace.control,
+          borderRadius: workspace.radius,
+          maxWidth: DESKTOP_BUTTON_MAX,
+          paddingHorizontal: 22,
+        },
         { backgroundColor: palette.bg, borderColor: palette.border },
         variant === 'primary' && !wide && !disabled && shadow.raised,
         (pressed || busy || disabled) && { opacity: disabled ? 0.45 : 0.8 },
@@ -234,6 +259,15 @@ export function Button({
       )}
     </Pressable>
   );
+}
+
+/**
+ * Holds one of several buttons in a row. On a phone each slot takes an equal share of the row; on a big
+ * screen the buttons keep their own width and sit together instead of being pushed apart.
+ */
+export function ButtonSlot({ children }: { children: React.ReactNode }) {
+  const wide = useLayout().mode !== 'phone';
+  return <View style={wide ? undefined : { flex: 1 }}>{children}</View>;
 }
 
 export function ErrorText({ message }: { message: string | null }) {
@@ -285,12 +319,16 @@ export function Screen({
         }
       >
         <View style={[styles.column, layout.mode !== 'phone' && styles.desktopColumn]}>
-          {children}
+          <ColumnMax.Provider value={layout.mode !== 'phone' ? DESKTOP_SCREEN_MAX : null}>
+            {children}
+          </ColumnMax.Provider>
         </View>
       </ScrollView>
       {footer ? (
-        <View style={styles.footer}>
-          <View style={styles.column}>{footer}</View>
+        <View style={[styles.footer, layout.mode !== 'phone' && styles.desktopFooter]}>
+          <View style={[styles.column, layout.mode !== 'phone' && styles.desktopColumn]}>
+            {footer}
+          </View>
         </View>
       ) : null}
     </View>
@@ -493,7 +531,7 @@ export function EmptyState({
 }: {
   icon?: IconName;
   /** An illustration from `@/theme/art`; shown instead of the icon. */
-  art?: ImageSourcePropType;
+  art?: Art;
   title: string;
   note?: string;
   action?: { title: string; onPress: () => void };
@@ -504,7 +542,7 @@ export function EmptyState({
         <Image
           source={art}
           style={styles.emptyArt}
-          resizeMode="contain"
+          contentFit="contain"
           accessibilityIgnoresInvertColors
         />
       ) : (
@@ -541,7 +579,7 @@ export function IconTile({
   size = 44,
 }: {
   icon?: IconName;
-  art?: ImageSourcePropType;
+  art?: Art;
   tint?: Tint;
   size?: number;
 }) {
@@ -560,7 +598,7 @@ export function IconTile({
         <Image
           source={art}
           style={{ width: size * 0.82, height: size * 0.82 }}
-          resizeMode="contain"
+          contentFit="contain"
         />
       ) : icon ? (
         <Ionicons name={icon} size={size * 0.5} color={tints[tint].fg} />
@@ -625,7 +663,7 @@ export function ListRow({
   /** Anything on the left (an Avatar, IconTile…). `icon`/`art` are shortcuts for an IconTile. */
   leading?: React.ReactNode;
   icon?: IconName;
-  art?: ImageSourcePropType;
+  art?: Art;
   tint?: Tint;
 }) {
   const lead = leading ?? (icon || art ? <IconTile icon={icon} art={art} tint={tint} /> : null);
@@ -844,7 +882,7 @@ export function Hero({
   label: string;
   value: string;
   sub?: string;
-  art?: ImageSourcePropType;
+  art?: Art;
   tint?: Tint;
   valueTone?: 'danger' | 'success';
   children?: React.ReactNode;
@@ -880,7 +918,7 @@ export function Hero({
           <Image
             source={art}
             style={styles.heroArt}
-            resizeMode="contain"
+            contentFit="contain"
             accessibilityIgnoresInvertColors
           />
         ) : null}
@@ -903,16 +941,22 @@ export function QuickActions({
   }[];
 }) {
   const shown = actions.filter((a) => !a.hidden);
+  const wide = useLayout().mode !== 'phone';
   if (!shown.length) return null;
   return (
-    <View style={styles.qaRow}>
+    // desktop: the actions sit together on the left instead of spreading across the page
+    <View style={[styles.qaRow, wide && { justifyContent: 'flex-start', gap: 12 }]}>
       {shown.map((a) => (
         <Pressable
           key={a.label}
           accessibilityRole="button"
           accessibilityLabel={a.label}
           onPress={a.onPress}
-          style={({ pressed }) => [styles.qa, pressed && { opacity: 0.75 }]}
+          style={({ pressed }) => [
+            styles.qa,
+            wide && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: 104 },
+            pressed && { opacity: 0.75 },
+          ]}
         >
           <View style={[styles.qaIcon, a.primary && { backgroundColor: colors.primary }]}>
             <Ionicons
@@ -1033,19 +1077,11 @@ export function Stats({
 }
 
 /** A friendly header for forms: a picture, what this screen does, and one line of help. */
-export function FormHeader({
-  art,
-  title,
-  note,
-}: {
-  art: ImageSourcePropType;
-  title: string;
-  note?: string;
-}) {
+export function FormHeader({ art, title, note }: { art: Art; title: string; note?: string }) {
   return (
     <View style={styles.formHeader}>
       <View style={styles.formArt}>
-        <Image source={art} style={{ width: 52, height: 52 }} resizeMode="contain" />
+        <Image source={art} style={{ width: 52, height: 52 }} contentFit="contain" />
       </View>
       <View style={{ flex: 1 }}>
         <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.formTitle}>
@@ -1123,6 +1159,16 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   error: { flex: 1, color: colors.danger, fontSize: 14, fontWeight: '500' },
+  // desktop: a plain bar under the page, not a rounded phone sheet
+  desktopFooter: {
+    paddingHorizontal: workspace.gutter,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    borderTopWidth: 1,
+    borderColor: colors.border,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
   footer: {
     paddingHorizontal: 20,
     paddingTop: 8,
@@ -1164,13 +1210,13 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
     borderRadius: radius.pill,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    minHeight: 52,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    minHeight: 40,
     justifyContent: 'center',
   },
   pillSelected: { borderColor: colors.text, backgroundColor: colors.text },
-  pillText: { fontSize: 16, fontWeight: '600', color: colors.text },
+  pillText: { fontSize: 14, fontWeight: '600', color: colors.text },
   pillTextSelected: { color: colors.surface },
   segTrack: {
     flexDirection: 'row',
@@ -1270,7 +1316,8 @@ const styles = StyleSheet.create({
   },
   desktopTabHeader: { maxWidth: '100%', paddingBottom: 20 },
   column: { width: '100%', maxWidth: CONTENT_MAX - 40, alignSelf: 'center' },
-  desktopColumn: { maxWidth: '100%' },
+  // on a big screen the page lines up under its title instead of floating in the middle
+  desktopColumn: { maxWidth: DESKTOP_SCREEN_MAX, alignSelf: 'flex-start' },
   hero: { borderRadius: radius.xl, padding: 18, marginBottom: 12 },
   heroLabel: { fontSize: 13, fontWeight: '700' },
   heroValue: { fontSize: 32, fontWeight: '800', letterSpacing: -0.4, marginTop: 2 },

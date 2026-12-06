@@ -20,7 +20,7 @@ export interface ApiClientOptions {
   /** Request timeout in milliseconds (default 15s so unreachable LAN IPs fail fast instead of hanging). */
   timeoutMs?: number;
   /** Called when a request starts; the returned function is called when it ends (e.g. a "slow server" notice). */
-  onRequest?: () => () => void;
+  onRequest?: (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE') => () => void;
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -43,7 +43,7 @@ export function createApiClient(opts: ApiClientOptions) {
 
     const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
-    const done = opts.onRequest?.();
+    const done = opts.onRequest?.(method);
     let res: Response;
     try {
       res = await fetch(`${opts.baseUrl}${path}`, {

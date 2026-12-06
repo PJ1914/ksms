@@ -28,6 +28,7 @@ import {
   PharmacySettingsDto,
   PrescriberQuery,
   RegisterQuery,
+  UpdateBatchDto,
   UpdateLicenceDto,
   UpdatePharmacistDto,
 } from './pharmacy.dto';
@@ -194,6 +195,18 @@ export class PharmacyController {
   @ApiOperation({ summary: 'Batches of a medicine with expiry and MRP' })
   batches(@Tenant() t: TenantContext, @Param('productId', ParseUUIDPipe) id: string) {
     return this.pharmacy.batches(t, id);
+  }
+
+  @Patch('batches/:batchId')
+  @RequirePermission('pharmacy.manage')
+  @ApiOperation({ summary: 'Correct the MRP printed on a batch (a typo when it was received)' })
+  updateBatch(
+    @Tenant() t: TenantContext,
+    @Param('batchId', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateBatchDto,
+    @Req() req: AppRequest,
+  ) {
+    return this.pharmacy.updateBatchMrp(t, id, dto, meta(req));
   }
 
   @Get('prescribers')

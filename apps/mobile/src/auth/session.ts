@@ -1,6 +1,7 @@
 import * as SecureStore from './secure-store';
 import Constants from 'expo-constants';
 import { ApiError, createApiClient } from '@ksms/api-client';
+import { countingWrites } from '@/api/freshness';
 import { trackRequest } from '@/api/slow-requests';
 import { API_URL } from '@/config';
 import { randomUuid } from '@/utils/uuid';
@@ -66,7 +67,7 @@ export const api = createApiClient({
   baseUrl: API_URL,
   getAccessToken: () => validAccessToken(),
   getBranchId: () => branchId,
-  onRequest: trackRequest,
+  onRequest: countingWrites(trackRequest),
 });
 
 /** Sends an authenticated POST pinned to a specific branch (used by the outbox when uploading held bills). */
@@ -80,7 +81,7 @@ export function postForBranch<T>(
     baseUrl: API_URL,
     getAccessToken: () => validAccessToken(),
     getBranchId: () => targetBranchId,
-    onRequest: trackRequest,
+    onRequest: countingWrites(trackRequest),
   });
   return client.post<T>(path, body, idempotencyKey);
 }

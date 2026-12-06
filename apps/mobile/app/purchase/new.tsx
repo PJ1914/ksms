@@ -1,3 +1,6 @@
+import Decimal from 'decimal.js';
+import { DiscountField } from '@/components/DiscountField';
+import { DateField } from '@/components/DatePicker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -157,11 +160,15 @@ export default function NewPurchaseScreen() {
                 1 {unit.unitCode} = {trimZeros(unit.factorToBase)} {m.baseUnitCode}
               </Text>
             ) : null}
-            <Field
-              label="Discount ₹ (optional)"
+            <DiscountField
+              label="Discount (optional)"
               value={l.discount}
-              onChangeText={(v) => patch(l.key, { discount: v })}
-              keyboardType="decimal-pad"
+              onChange={(v) => patch(l.key, { discount: v })}
+              base={
+                /^\d+(\.\d+)?$/.test(l.quantity) && /^\d+(\.\d+)?$/.test(l.unitCost)
+                  ? new Decimal(l.quantity).times(l.unitCost).toFixed(2)
+                  : null
+              }
             />
             {m?.tracked ? (
               <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -173,14 +180,13 @@ export default function NewPurchaseScreen() {
                     autoCapitalize="characters"
                   />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Field
-                    label="Expiry (YYYY-MM-DD)"
-                    value={l.expiryDate}
-                    onChangeText={(v) => patch(l.key, { expiryDate: v })}
-                    keyboardType="numbers-and-punctuation"
-                  />
-                </View>
+                <DateField
+                  style={{ flex: 1 }}
+                  label="Expiry"
+                  value={l.expiryDate}
+                  onChange={(v) => patch(l.key, { expiryDate: v })}
+                  quick="future"
+                />
               </View>
             ) : null}
           </Card>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { illustrations, loginHero } from '@/theme/art';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -135,12 +136,12 @@ export default function LoginScreen() {
         >
           <View style={[styles.hero, desktop && styles.heroDesktop]}>
             {desktop ? (
-              <Image source={loginHero} style={styles.heroScene} resizeMode="cover" />
+              <Image source={loginHero} style={styles.heroScene} contentFit="cover" />
             ) : null}
             <Image
               source={illustrations.shopfront}
               style={[styles.heroArt, desktop && styles.heroArtDesktop]}
-              resizeMode="contain"
+              contentFit="contain"
               accessibilityIgnoresInvertColors
             />
             {/* Desktop: the picture speaks for itself; the text card is shown on phones only. */}

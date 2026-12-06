@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Page, getPage } from '@/api/client';
+import { writeCount } from '@/api/freshness';
 import { peek, remember } from '@/api/swr-cache';
 import { isNetworkFailure } from '@/sync/backoff';
 import { friendlyError } from '@/utils/errors';
@@ -9,6 +10,9 @@ import { friendlyError } from '@/utils/errors';
  * Loads one thing and reloads it whenever the screen comes back into view (after adding something, say).
  * Answers to out-of-date requests are ignored, so a slow reply can never overwrite a newer one.
  */
+/** How long a screen's data counts as fresh when nothing has been saved since. */
+const FRESH_MS = 30_000;
+
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[], cacheKey?: string) {
   const [data, setData] = useState<T | null>(() => (cacheKey ? (peek<T>(cacheKey) ?? null) : null));
   const [error, setError] = useState<string | null>(null);
@@ -16,16 +20,20 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[], cacheKey?: s
   const [refreshing, setRefreshing] = useState(false);
   const latest = useRef(0);
   const first = useRef(true);
+  // when the data was last fetched, and how many writes the app had made by then
+  const loadedAt = useRef({ time: 0, writes: -1 });
 
   const run = useCallback(load, deps);
 
   const reload = useCallback(
     async (pullToRefresh = false) => {
       const ticket = ++latest.current;
+      const stamp = { time: Date.now(), writes: writeCount() };
       if (pullToRefresh) setRefreshing(true);
       try {
         const result = await run();
         if (ticket !== latest.current) return;
+        loadedAt.current = stamp;
         setData(result);
         if (cacheKey) remember(cacheKey, result);
         setError(null);
@@ -53,13 +61,16 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[], cacheKey?: s
     void reload();
   }, [reload, cacheKey]);
 
-  // Coming back to the screen (not the very first time) refreshes quietly.
+  // Coming back to the screen (not the very first time) refreshes quietly, unless the data is
+  // under 30 seconds old and nothing was saved since (returning from a screen that only looked).
   useFocusEffect(
     useCallback(() => {
       if (first.current) {
         first.current = false;
         return;
       }
+      const { time, writes } = loadedAt.current;
+      if (writes === writeCount() && Date.now() - time < FRESH_MS) return;
       void reloadRef.current();
     }, []),
   );
@@ -82,6 +93,7 @@ export function usePagedList<T, M = Record<string, unknown>>(
   const [loadingMore, setLoadingMore] = useState(false);
   const latest = useRef(0);
   const first = useRef(true);
+  const loadedAt = useRef({ time: 0, writes: -1 });
   const fallbackRef = useRef(fallback);
   fallbackRef.current = fallback;
 
@@ -102,10 +114,12 @@ export function usePagedList<T, M = Record<string, unknown>>(
         return;
       }
       const ticket = ++latest.current;
+      const stamp = { time: Date.now(), writes: writeCount() };
       if (pull) setRefreshing(true);
       try {
         const res = await getPage<T, M>(target);
         if (ticket !== latest.current) return;
+        loadedAt.current = stamp;
         setItems(res.data);
         setMeta(res.meta);
         remember(target, res);
@@ -190,6 +204,8 @@ export function usePagedList<T, M = Record<string, unknown>>(
         first.current = false;
         return;
       }
+      const { time, writes } = loadedAt.current;
+      if (writes === writeCount() && Date.now() - time < FRESH_MS) return;
       void reloadRef.current();
     }, []),
   );

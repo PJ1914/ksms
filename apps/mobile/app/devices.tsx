@@ -8,6 +8,7 @@ import { thisDeviceUid } from '@/auth/session';
 import {
   Badge,
   Button,
+  ButtonSlot,
   Card,
   EmptyState,
   ErrorText,
@@ -132,32 +133,32 @@ export default function DevicesScreen() {
         {canManage ? (
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {d.revokedAt ? (
-              <View style={{ flex: 1 }}>
+              <ButtonSlot>
                 <Button
                   title="Unblock"
                   variant="secondary"
                   busy={busy}
                   onPress={() => confirm('restore')}
                 />
-              </View>
+              </ButtonSlot>
             ) : (
               <>
-                <View style={{ flex: 1 }}>
+                <ButtonSlot>
                   <Button
                     title="Block"
                     variant="secondary"
                     busy={busy}
                     onPress={() => confirm('revoke')}
                   />
-                </View>
-                <View style={{ flex: 1 }}>
+                </ButtonSlot>
+                <ButtonSlot>
                   <Button
                     title="Free it"
                     variant="secondary"
                     busy={busy}
                     onPress={() => confirm('release')}
                   />
-                </View>
+                </ButtonSlot>
               </>
             )}
           </View>

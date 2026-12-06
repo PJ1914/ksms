@@ -3,7 +3,10 @@
  * Illustrations and icons (Fresh Mandi art set). Files are produced by asset-pipeline/build_assets.py;
  * React Native picks the @2x / @3x file for the screen density automatically.
  */
-import type { ImageSourcePropType } from 'react-native';
+import type { ImageProps } from 'expo-image';
+
+/** A picture the app can show (a bundled asset). */
+export type Art = ImageProps['source'];
 
 export const illustrations = {
   appIcon: require('../../assets/illustrations/s01-01-app-icon.png'),
@@ -36,7 +39,7 @@ export const illustrations = {
   roleLocked: require('../../assets/illustrations/s05-04-role-locked.png'),
   cameraPermission: require('../../assets/illustrations/s05-05-camera-permission.png'),
   duesCleared: require('../../assets/illustrations/s05-06-dues-cleared.png'),
-} satisfies Record<string, ImageSourcePropType>;
+} satisfies Record<string, Art>;
 
 export const icons = {
   catAtta: require('../../assets/icons/s06-01-cat-atta.png'),
@@ -93,13 +96,13 @@ export const icons = {
   addCustomer: require('../../assets/icons/s14-04-feat-add-customer.png'),
   addSupplier: require('../../assets/icons/s14-05-feat-add-supplier.png'),
   addProduct: require('../../assets/icons/s14-06-feat-add-product.png'),
-} satisfies Record<string, ImageSourcePropType>;
+} satisfies Record<string, Art>;
 
 export type IllustrationName = keyof typeof illustrations;
 export type IconArtName = keyof typeof icons;
 
 /** Best-guess art for a product category name (falls back to the generic box). */
-export function categoryArt(name: string | null | undefined): ImageSourcePropType {
+export function categoryArt(name: string | null | undefined): Art {
   const n = (name ?? '').toLowerCase();
   const rules: [RegExp, IconArtName][] = [
     [/atta|flour|maida|sooji|besan|wheat/, 'catAtta'],
@@ -132,4 +135,4 @@ export const brand = {
 };
 
 export const appIcon = require('../../assets/brand/icon.png');
-export const loginHero = require('../../assets/brand/login-hero.png');
+export const loginHero = require('../../assets/brand/login-hero.jpg');

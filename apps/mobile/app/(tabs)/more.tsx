@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/auth/AuthProvider';
-import { PharmacyMore } from '@/pharmacy/PharmacyMore';
 import {
   Button,
   Card,
@@ -18,13 +18,13 @@ import { getData } from '@/api/client';
 import { useLoad } from '@/hooks/useLoad';
 import { useStaffPref } from '@/prefs/staff-pref';
 import { useSync } from '@/sync/SyncProvider';
-import { icons, illustrations } from '@/theme/art';
+import { icons, illustrations, type Art } from '@/theme/art';
 import { colors, radius, shadow, tints, type Tint } from '@/theme/colors';
 
 interface Item {
   title: string;
   /** A picture tile; use `icon` where there is no picture yet. */
-  art?: ImageSourcePropType;
+  art?: Art;
   icon?: React.ComponentProps<typeof Ionicons>['name'];
   href: Parameters<typeof router.push>[0];
   badge?: number;
@@ -32,14 +32,13 @@ interface Item {
 }
 
 /** Everything that is not a main tab, as picture tiles grouped by job. Hidden when the role can't use it. */
-/** A medical shop gets the pharmacy More screen. */
+/** A medical shop gets the same screen, with a Pharmacy group of its own on top. */
 export default function MoreRoute() {
-  const { isMedical } = useAuth();
-  return isMedical ? <PharmacyMore /> : <MoreScreen />;
+  return <MoreScreen />;
 }
 
 function MoreScreen() {
-  const { profile, branch, switchBranch, signOut, can } = useAuth();
+  const { profile, branch, switchBranch, signOut, can, isMedical } = useAuth();
   const { stats } = useSync();
   const [busy, setBusy] = useState(false);
   const layout = useLayout();
@@ -63,7 +62,56 @@ function MoreScreen() {
     can('report.purchases') ||
     can('report.inventory');
 
+  const pharmacy: { title: string; tint: Tint; items: Item[] }[] = isMedical
+    ? [
+        {
+          title: 'Pharmacy',
+          tint: 'blue',
+          items: [
+            {
+              title: 'Insights',
+              icon: 'bar-chart-outline',
+              href: '/pharmacy/insights',
+              show: can('pharmacy.register.read'),
+            },
+            {
+              title: 'Add a medicine',
+              icon: 'add-circle-outline',
+              href: '/pharmacy/medicine-new',
+              show: can('pharmacy.manage'),
+            },
+            {
+              title: 'Import medicines',
+              icon: 'cloud-upload-outline',
+              href: '/pharmacy/import',
+              show: can('pharmacy.manage'),
+            },
+            {
+              title: 'Order list',
+              icon: 'cart-outline',
+              href: '/pharmacy/reorder',
+              show: can('stock.read'),
+            },
+            {
+              title: 'Licences',
+              icon: 'shield-checkmark-outline',
+              href: '/pharmacy/licences',
+              show: can('product.read'),
+            },
+            { title: 'Calculator', icon: 'calculator-outline', href: '/calculator', show: true },
+            {
+              title: 'Customers',
+              icon: 'people-outline',
+              href: '/(tabs)/khata',
+              show: can('customer.read'),
+            },
+          ],
+        },
+      ]
+    : [];
+
   const groups: { title: string; tint: Tint; items: Item[] }[] = [
+    ...pharmacy,
     {
       title: 'Buying',
       tint: 'mango',
@@ -91,13 +139,13 @@ function MoreScreen() {
           title: 'Collections',
           art: icons.payReceived,
           href: '/collections',
-          show: can('collection.read'),
+          show: can('collection.read') && !isMedical,
         },
         {
           title: 'Agents',
           art: icons.roleAgent,
           href: '/collection-agents',
-          show: can('collection.read'),
+          show: can('collection.read') && !isMedical,
         },
         { title: 'Reports', art: icons.repSales, href: '/reports', show: anyReport },
       ],
@@ -247,7 +295,7 @@ function MoreScreen() {
       <TabHeader title="More" />
       <Screen>
         <View style={styles.profile}>
-          <Image source={icons.roleOwner} style={styles.profileArt} resizeMode="contain" />
+          <Image source={icons.roleOwner} style={styles.profileArt} contentFit="contain" />
           <View style={{ flex: 1 }}>
             <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.name} numberOfLines={1}>
               {profile?.user.fullName}
@@ -327,7 +375,7 @@ function MoreScreen() {
                         <Image
                           source={i.art}
                           style={{ width: 40, height: 40 }}
-                          resizeMode="contain"
+                          contentFit="contain"
                         />
                       ) : i.icon ? (
                         <Ionicons name={i.icon} size={32} color={colors.text} />
@@ -353,6 +401,7 @@ function MoreScreen() {
             </View>
           );
         })}
+        {isMedical ? <View style={{ height: 80 }} /> : null}
         {isOwner && staffPref.pref === 'no' ? (
           <Pressable
             accessibilityRole="button"

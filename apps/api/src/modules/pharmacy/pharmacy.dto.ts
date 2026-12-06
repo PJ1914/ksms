@@ -37,6 +37,12 @@ export class UpdateLicenceDto {
   @IsOptional() @IsBoolean() isActive?: boolean;
 }
 
+/** Correct the printed MRP of one batch (per pack, as it was received). */
+export class UpdateBatchDto {
+  @Matches(/^\d{1,9}(\.\d{1,2})?$/, { message: 'mrp must be a decimal string like "45.50"' })
+  mrp!: string;
+}
+
 export class PharmacistDto {
   @trim() @IsString() @MinLength(2) @MaxLength(100) name!: string;
   @trim() @IsString() @MinLength(2) @MaxLength(60) registrationNo!: string;

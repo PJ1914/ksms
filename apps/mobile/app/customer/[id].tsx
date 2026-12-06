@@ -23,6 +23,7 @@ import {
   QuickActions,
   Screen,
   SectionTitle,
+  useLayout,
 } from '@/components/ui';
 import { illustrations } from '@/theme/art';
 import { useLoad, usePagedList } from '@/hooks/useLoad';
@@ -39,6 +40,7 @@ export default function CustomerScreen() {
 /** `embedded` is the desktop right-hand pane (no navigation header of its own). */
 export function CustomerDetail({ id, embedded }: { id: string; embedded?: boolean }) {
   const { can } = useAuth();
+  const wide = useLayout().mode !== 'phone';
   const {
     data: c,
     loading,
@@ -226,7 +228,8 @@ export function CustomerDetail({ id, embedded }: { id: string; embedded?: boolea
             />
           </Card>
         ) : limit === null ? (
-          <View style={{ gap: 10 }}>
+          // desktop: the three buttons share one row; on a phone the last two sit side by side
+          <View style={wide ? { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } : { gap: 10 }}>
             <Button
               title="Edit name and mobile"
               icon="create-outline"
@@ -237,7 +240,7 @@ export function CustomerDetail({ id, embedded }: { id: string; embedded?: boolea
               }}
             />
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <View style={{ flex: 1 }}>
+              <View style={wide ? undefined : { flex: 1 }}>
                 <Button
                   title="Credit limit"
                   icon="speedometer-outline"
@@ -245,7 +248,7 @@ export function CustomerDetail({ id, embedded }: { id: string; embedded?: boolea
                   onPress={() => setLimit(c.creditLimit ?? '')}
                 />
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={wide ? undefined : { flex: 1 }}>
                 <Button
                   title={c.isActive ? 'Switch off' : 'Switch on'}
                   icon={c.isActive ? 'pause-circle-outline' : 'play-circle-outline'}

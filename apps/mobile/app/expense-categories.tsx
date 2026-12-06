@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import {
   Badge,
   Button,
+  ButtonSlot,
   Card,
   EmptyState,
   ErrorText,
@@ -102,7 +103,7 @@ export default function ExpenseCategoriesScreen() {
             </View>
             {manage && editing !== c.id ? (
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                <View style={{ flex: 1 }}>
+                <ButtonSlot>
                   <Button
                     title="Rename"
                     variant="secondary"
@@ -111,8 +112,8 @@ export default function ExpenseCategoriesScreen() {
                       setName(c.name);
                     }}
                   />
-                </View>
-                <View style={{ flex: 1 }}>
+                </ButtonSlot>
+                <ButtonSlot>
                   <Button
                     title={c.isActive ? 'Switch off' : 'Switch on'}
                     variant={c.isActive ? 'danger' : 'secondary'}
@@ -121,7 +122,7 @@ export default function ExpenseCategoriesScreen() {
                       run(() => patchData(`/expense-categories/${c.id}`, { isActive: !c.isActive }))
                     }
                   />
-                </View>
+                </ButtonSlot>
               </View>
             ) : null}
             {editing === c.id ? (

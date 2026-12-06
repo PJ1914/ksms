@@ -61,6 +61,7 @@ export default function MedicineScreen() {
   const { can } = useAuth();
   const w = useWide();
   const [editing, setEditing] = useState(false);
+  const [fixing, setFixing] = useState<BatchRow | null>(null);
 
   const product = useLoad(() => getData<ProductDetail>(`/products/${id}`), [id]);
   const drug = useLoad(() => getData<Drug | null>(`/pharmacy/products/${id}/drug`), [id]);
@@ -238,6 +239,18 @@ export default function MedicineScreen() {
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={s.mrp}>{b.mrp ? formatINR(b.mrp) : 'No MRP'}</Text>
                       <Text style={s.sub}>{stockText(b.quantityBase, p.baseUnit.code, units)}</Text>
+                      {b.mrp && can('pharmacy.manage') ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Fix the MRP of batch ${b.batchNumber}`}
+                          hitSlop={8}
+                          onPress={() => setFixing(b)}
+                          style={s.fix}
+                        >
+                          <Ionicons name="create-outline" size={14} color={pc.blue} />
+                          <Text style={s.fixText}>Fix MRP</Text>
+                        </Pressable>
+                      ) : null}
                     </View>
                   </View>
                 </PCard>
@@ -272,6 +285,14 @@ export default function MedicineScreen() {
         </View>
       ) : null}
 
+      <BatchMrpSheet
+        batch={fixing}
+        onClose={() => setFixing(null)}
+        onSaved={() => {
+          setFixing(null);
+          void batches.reload();
+        }}
+      />
       <EditSheet
         visible={editing}
         id={id}
@@ -286,6 +307,63 @@ export default function MedicineScreen() {
         }}
       />
     </PScreen>
+  );
+}
+
+/** Corrects the MRP printed on one batch, when it was typed wrong while receiving stock. */
+function BatchMrpSheet({
+  batch,
+  onClose,
+  onSaved,
+}: {
+  batch: BatchRow | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [mrp, setMrp] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!batch) return;
+    setMrp(batch.mrp ? new Decimal(batch.mrp).toFixed(2) : '');
+    setErr(null);
+  }, [batch]);
+  const ok = /^\d{1,9}(\.\d{1,2})?$/.test(mrp) && new Decimal(mrp).gt(0);
+  return (
+    <Sheet
+      visible={!!batch}
+      title={`MRP of batch ${batch?.batchNumber ?? ''}`}
+      onClose={onClose}
+      footer={
+        <PButton
+          title="Save MRP"
+          busy={busy}
+          disabled={!ok}
+          onPress={async () => {
+            if (!batch) return;
+            setBusy(true);
+            setErr(null);
+            try {
+              await patchData(`/pharmacy/batches/${batch.id}`, { mrp });
+              onSaved();
+            } catch (e) {
+              setErr(friendlyError(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      }
+    >
+      <PError message={err} />
+      <PField
+        label="MRP printed on the pack (₹)"
+        value={mrp}
+        onChangeText={(t) => setMrp(t.replace(/[^0-9.]/g, ''))}
+        keyboardType="decimal-pad"
+        hint="Bills made from now on use the new MRP. Old bills stay as they were."
+      />
+    </Sheet>
   );
 }
 
@@ -306,6 +384,9 @@ function EditSheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const [name, setName] = useState('');
+  const [price, setPrice] = useState('');
+  const [mrp, setMrp] = useState('');
   const [generic, setGeneric] = useState('');
   const [strength, setStrength] = useState('');
   const [maker, setMaker] = useState('');
@@ -325,6 +406,9 @@ function EditSheet({
   // fill the form from the latest data each time the sheet opens
   useEffect(() => {
     if (!visible) return;
+    setName(product?.name ?? '');
+    setPrice(product?.basePrice ?? '');
+    setMrp(product?.mrp ?? '');
     setGeneric(initial?.genericName ?? '');
     setStrength(initial?.strength ?? '');
     setMaker(initial?.manufacturer ?? '');
@@ -376,7 +460,13 @@ function EditSheet({
         <PButton
           title="Save"
           busy={busy}
-          disabled={generic.trim().length < 2 || (canManageProduct && !/^\d{4,8}$/.test(hsn))}
+          disabled={
+            generic.trim().length < 2 ||
+            (canManageProduct &&
+              (name.trim().length < 2 ||
+                !/^\d{4,8}$/.test(hsn) ||
+                [price, mrp].some((v) => v.trim() && !/^\d+(\.\d{1,2})?$/.test(v.trim()))))
+          }
           onPress={() =>
             run(async () => {
               await putData(`/pharmacy/products/${id}/drug`, {
@@ -389,12 +479,34 @@ function EditSheet({
               });
               if (canManageProduct && product) {
                 await patchData(`/products/${id}`, {
+                  name: name.trim(),
+                  mrp: mrp.trim() || null,
                   categoryId,
                   isTaxable: new Decimal(gst).gt(0),
                   gstRatePercent: gst,
                   hsnCode: hsn,
                   ...(minStock.trim() ? { minStockLevel: minStock.trim() } : {}),
                   version: product.version,
+                });
+              }
+              if (
+                canManageProduct &&
+                product &&
+                price.trim() &&
+                price.trim() !== (product.basePrice ?? '')
+              ) {
+                const others = product.prices
+                  .filter(
+                    (x) =>
+                      x.isActive &&
+                      !(x.unitId === product.baseUnit.id && new Decimal(x.quantity).eq(1)),
+                  )
+                  .map((x) => ({ unitId: x.unitId, quantity: x.quantity, price: x.price }));
+                await putData(`/products/${id}/prices`, {
+                  prices: [
+                    { unitId: product.baseUnit.id, quantity: '1', price: price.trim() },
+                    ...others,
+                  ],
                 });
               }
               onSaved();
@@ -404,6 +516,29 @@ function EditSheet({
       }
     >
       <PError message={err} />
+      {canManageProduct && product ? (
+        <>
+          <PField label="Medicine name (brand)" value={name} onChangeText={setName} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <PField
+                label={`Selling price / ${product.baseUnit.code} (₹)`}
+                value={price}
+                onChangeText={(t) => setPrice(t.replace(/[^0-9.]/g, ''))}
+                keyboardType="decimal-pad"
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <PField
+                label={`MRP / ${product.baseUnit.code} (₹)`}
+                value={mrp}
+                onChangeText={(t) => setMrp(t.replace(/[^0-9.]/g, ''))}
+                keyboardType="decimal-pad"
+              />
+            </View>
+          </View>
+        </>
+      ) : null}
       <PField
         label="Salt / generic name"
         value={generic}
@@ -579,5 +714,7 @@ const s = StyleSheet.create({
   mrp: { fontSize: 17, fontWeight: '800', color: pc.teal },
   moveRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 },
   mv: { fontSize: 14, fontWeight: '800' },
+  fix: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
+  fixText: { fontSize: 12.5, fontWeight: '700', color: pc.blue },
   lbl: { fontSize: 13, fontWeight: '700', color: pc.inkSoft, marginBottom: 6 },
 });

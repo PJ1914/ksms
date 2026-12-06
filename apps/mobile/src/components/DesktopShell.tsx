@@ -1,7 +1,8 @@
 import { appIcon } from '@/theme/art';
 import { router, usePathname, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/AuthProvider';
 import { useShortcut } from '@/hooks/useShortcut';
@@ -279,6 +280,7 @@ function TopBar({
         borderBottomWidth: 1,
         borderColor: colors.border,
         paddingHorizontal: 12,
+        zIndex: 20,
       }}
     >
       <View style={{ minHeight: 56, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -307,8 +309,33 @@ function TopBar({
         />
       </View>
       {menu && (
-        <View style={{ alignSelf: 'flex-end', paddingBottom: 8 }}>
-          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={{ color: colors.text }}>
+        <View
+          style={{
+            position: 'absolute',
+            top: 52,
+            right: 12,
+            zIndex: 30,
+            minWidth: 200,
+            padding: 8,
+            gap: 2,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: workspace.radius,
+            boxShadow: '0 8px 24px rgba(21, 36, 27, 0.14)',
+          }}
+        >
+          <Text
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+            numberOfLines={1}
+            style={{
+              color: colors.textMuted,
+              fontSize: workspace.caption,
+              fontWeight: '600',
+              paddingHorizontal: 14,
+              paddingVertical: 6,
+            }}
+          >
             {profile?.user.fullName}
           </Text>
           <WorkspaceButton label="Sign out" icon="log-out-outline" onPress={() => void signOut()} />

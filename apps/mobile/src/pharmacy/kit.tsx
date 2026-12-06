@@ -16,6 +16,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, radius, shadow } from '@/theme/colors';
 import { pc, pr, scheduleTone } from './theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -71,7 +72,7 @@ export function PScreen({
               onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
               style={s.backBtn}
             >
-              <Ionicons name="chevron-back" size={22} color={pc.onTeal} />
+              <Ionicons name="arrow-back" size={24} color={colors.text} />
             </Pressable>
           ) : null}
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -277,30 +278,48 @@ export function PField({
   hint,
   error,
   style,
+  accessory,
   ...input
-}: TextInputProps & { label: string; hint?: string; error?: string | null; style?: ViewStyle }) {
+}: TextInputProps & {
+  label: string;
+  hint?: string;
+  error?: string | null;
+  style?: ViewStyle;
+  /** Something small inside the right edge of the box, such as a ₹ / % switch. */
+  accessory?: ReactNode;
+}) {
   const [focus, setFocus] = useState(false);
   return (
-    <View style={[{ marginBottom: 12 }, style]}>
+    <View style={[{ marginBottom: 16 }, style]}>
       <Text style={s.fieldLabel}>{label}</Text>
-      <TextInput
-        placeholderTextColor={pc.muted}
-        {...input}
-        onFocus={(e) => {
-          setFocus(true);
-          input.onFocus?.(e);
-        }}
-        onBlur={(e) => {
-          setFocus(false);
-          input.onBlur?.(e);
-        }}
-        style={[
-          s.input,
-          focus && { borderColor: pc.teal, backgroundColor: '#fff' },
-          error ? { borderColor: pc.coral } : null,
-          input.multiline && { minHeight: 80, textAlignVertical: 'top' },
-        ]}
-      />
+      <View>
+        <TextInput
+          placeholderTextColor={pc.muted}
+          {...input}
+          onFocus={(e) => {
+            setFocus(true);
+            input.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocus(false);
+            input.onBlur?.(e);
+          }}
+          style={[
+            s.input,
+            focus && { borderColor: pc.teal, backgroundColor: '#fff' },
+            error ? { borderColor: pc.coral } : null,
+            input.multiline && { minHeight: 80, textAlignVertical: 'top' },
+            accessory ? { paddingRight: 96 } : null,
+          ]}
+        />
+        {accessory ? (
+          <View
+            style={{ position: 'absolute', right: 6, top: 0, bottom: 0, justifyContent: 'center' }}
+          >
+            {accessory}
+          </View>
+        ) : null}
+      </View>
       {error ? (
         <Text style={s.fieldError}>{error}</Text>
       ) : hint ? (
@@ -369,9 +388,10 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[s.scrim, w.phone ? null : { justifyContent: 'center' }]} onPress={onClose}>
-        <Pressable
-          onPress={() => undefined}
+      <View style={[s.scrim, w.phone ? null : { justifyContent: 'center' }]}>
+        {/* the dim area closes the sheet; it is a sibling, so it never competes with the scrolling form */}
+        <Pressable accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View
           style={[
             s.sheet,
             w.phone
@@ -389,12 +409,16 @@ export function Sheet({
               <Ionicons name="close" size={24} color={pc.inkSoft} />
             </Pressable>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: '100%' }}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            contentContainerStyle={{ paddingBottom: 12 }}
+          >
             {children}
           </ScrollView>
           {footer ? <View style={{ paddingTop: 10 }}>{footer}</View> : null}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -450,33 +474,31 @@ export const monthYear = (iso: string | null | undefined) =>
   iso ? `${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '-';
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: pc.bg },
+  // the same plain header and page colour as the rest of the app
+  screen: { flex: 1, backgroundColor: colors.background },
   band: {
-    backgroundColor: pc.teal,
+    backgroundColor: colors.background,
     alignItems: 'center',
-    paddingBottom: 18,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    paddingBottom: 8,
   },
   bandInner: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%' },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    width: 40,
+    height: 40,
+    marginLeft: -8,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bandTitle: { color: pc.onTeal, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
-  bandSub: { color: 'rgba(255,255,255,0.78)', fontSize: 13, marginTop: 1 },
-  bodyInner: { width: '100%', paddingTop: 16 },
+  bandTitle: { color: colors.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.2 },
+  bandSub: { color: colors.textMuted, fontSize: 13, marginTop: 1 },
+  bodyInner: { width: '100%', paddingTop: 8 },
   card: {
-    backgroundColor: pc.card,
-    borderRadius: pr.lg,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
     padding: 16,
-    borderWidth: 1,
-    borderColor: pc.line,
     marginBottom: 12,
+    ...shadow.card,
   },
   sectionHead: {
     flexDirection: 'row',
@@ -523,13 +545,14 @@ const s = StyleSheet.create({
   },
   btnSmall: { minHeight: 38, paddingHorizontal: 12, borderRadius: 12 },
   btnText: { fontSize: 15.5, fontWeight: '800' },
-  fieldLabel: { fontSize: 13, fontWeight: '700', color: pc.inkSoft, marginBottom: 6 },
+  // same size as the app's other text boxes, so forms line up everywhere
+  fieldLabel: { fontSize: 13, fontWeight: '700', color: pc.inkSoft, marginBottom: 8 },
   input: {
-    minHeight: 48,
-    borderRadius: pr.md,
+    minHeight: 53,
+    borderRadius: radius.md,
     borderWidth: 1.5,
-    borderColor: pc.line,
-    backgroundColor: '#F6FAFF',
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     paddingHorizontal: 14,
     fontSize: 16,
     color: pc.ink,

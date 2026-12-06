@@ -4,7 +4,6 @@ import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,6 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { illustrations } from '@/theme/art';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { CartProvider } from '@/cart/CartProvider';
@@ -86,11 +86,13 @@ function RootStack() {
         <Image
           source={illustrations.offline}
           style={{ width: 200, height: 200 }}
-          resizeMode="contain"
+          contentFit="contain"
         />
         <Text style={styles.title}>Cannot reach the server</Text>
         <Text style={styles.note}>
-          Check the API is running on the PC and this phone is on the same Wi-Fi.
+          {Platform.OS === 'web'
+            ? 'Check your internet connection and try again.'
+            : 'Check the API is running on the PC and this phone is on the same Wi-Fi.'}
         </Text>
         <Text style={styles.note}>{API_URL}</Text>
         <Pressable style={styles.button} onPress={retry}>

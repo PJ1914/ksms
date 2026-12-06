@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import type { Dashboard, HomeInsights, HomeMood, RecentBill } from '@/api/types';
 import { MAX_FONT_SCALE } from '@/components/ui';
 import { categoryArt, illustrations } from '@/theme/art';
@@ -105,7 +106,7 @@ export function MoodHero({
           accessibilityLabel={MOOD_ALT[mood]}
           accessibilityRole="image"
         >
-          <Image source={MOOD_ART[mood]} style={{ width: 96, height: 96 }} resizeMode="contain" />
+          <Image source={MOOD_ART[mood]} style={{ width: 96, height: 96 }} contentFit="contain" />
         </View>
       </View>
       {stats.length ? (
@@ -428,7 +429,7 @@ export function RecentBills({ bills, today }: { bills: RecentBill[]; today: stri
                     <Image
                       source={categoryArt(`${it.category ?? ''} ${it.name}`)}
                       style={{ width: 26, height: 26 }}
-                      resizeMode="contain"
+                      contentFit="contain"
                     />
                   </View>
                 ))}

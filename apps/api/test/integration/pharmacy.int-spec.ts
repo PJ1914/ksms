@@ -227,6 +227,20 @@ suite('Pharmacy (real database)', () => {
     expect(JSON.stringify(bad.body)).toContain('BATCH_MRP_MISMATCH');
   });
 
+  it('a batch MRP typo can be corrected by the shop, never by another shop', async () => {
+    const [b] = (await api(shop).get(`/pharmacy/products/${medicineId}/batches`).expect(200)).body
+      .data;
+    await api(other).patch(`/pharmacy/batches/${b.id}`, { mrp: '1' }).expect(404);
+    await api(shop).patch(`/pharmacy/batches/${b.id}`, { mrp: 'abc' }).expect(400);
+    await api(shop).patch(`/pharmacy/batches/${b.id}`, { mrp: '0' }).expect(400);
+    await api(shop).patch(`/pharmacy/batches/${b.id}`, { mrp: '48.00' }).expect(200);
+    const [after] = (await api(shop).get(`/pharmacy/products/${medicineId}/batches`).expect(200))
+      .body.data;
+    expect(after.mrp).toBe('48');
+    // put it back so the billing tests below see the MRP they expect
+    await api(shop).patch(`/pharmacy/batches/${b.id}`, { mrp: b.mrp }).expect(200);
+  });
+
   it('bills 3 loose tablets pro-rata (rounded down) and keeps stock exact at both levels', async () => {
     const preview = await api(shop)
       .post('/sales/preview', {

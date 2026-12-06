@@ -4,6 +4,7 @@ import { getPage, query } from '@/api/client';
 import type { DayBookRow } from '@/api/types';
 import {
   Button,
+  ButtonSlot,
   Card,
   EmptyState,
   ErrorText,
@@ -34,21 +35,21 @@ export default function DayBookScreen() {
       <Card>
         <KeyValue label="Day" value={date === today ? `${date} (today)` : date} bold />
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-          <View style={{ flex: 1 }}>
+          <ButtonSlot>
             <Button
               title="Earlier day"
               variant="secondary"
               onPress={() => setDate(addDays(date, -1))}
             />
-          </View>
-          <View style={{ flex: 1 }}>
+          </ButtonSlot>
+          <ButtonSlot>
             <Button
               title="Later day"
               variant="secondary"
               onPress={() => setDate(addDays(date, 1))}
               disabled={date >= today}
             />
-          </View>
+          </ButtonSlot>
         </View>
       </Card>
       <ErrorText message={error} />

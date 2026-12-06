@@ -19,6 +19,7 @@ import {
 import { pc } from '@/pharmacy/theme';
 import type { ExpiryRow } from '@/pharmacy/types';
 import { formatINR } from '@/utils/currency';
+import { ShowMore, useShown } from '@/pharmacy/ShowMore';
 
 const OPTIONS = [
   { months: 0, label: 'Expired' },
@@ -41,6 +42,7 @@ export default function ExpiryScreen() {
     [months],
   );
   const rows = r.data?.rows ?? [];
+  const page = useShown(months);
   return (
     <PScreen
       title="Expiry"
@@ -80,7 +82,7 @@ export default function ExpiryScreen() {
               bold
             />
           </PCard>
-          {rows.map((x) => (
+          {rows.slice(0, page.shown).map((x) => (
             <PCard key={x.batchId}>
               <View style={s.row}>
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -133,13 +135,12 @@ export default function ExpiryScreen() {
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={s.value}>{formatINR(x.value)}</Text>
-                  <Text style={s.sub}>
-                    {new Intl.NumberFormat('en-IN').format(Number(x.quantityBase))} units
-                  </Text>
+                  <Text style={s.sub}>{new Decimal(x.quantityBase).toFixed()} units</Text>
                 </View>
               </View>
             </PCard>
           ))}
+          <ShowMore total={rows.length} shown={page.shown} onPress={page.more} />
         </>
       )}
     </PScreen>

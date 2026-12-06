@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import SalesReport from './sales';
@@ -11,7 +12,7 @@ import DayBookReport from './day-book';
 import PurchasesReport from './purchases';
 import StockReport from './stock';
 import { EmptyState, MAX_FONT_SCALE, Screen, useLayout } from '@/components/ui';
-import { icons, illustrations } from '@/theme/art';
+import { icons, illustrations, type Art } from '@/theme/art';
 import { colors, radius, shadow, tints, type Tint } from '@/theme/colors';
 
 const ITEMS: readonly {
@@ -19,7 +20,7 @@ const ITEMS: readonly {
   title: string;
   note: string;
   to: Parameters<typeof router.push>[0];
-  art: ImageSourcePropType;
+  art: Art;
   tint: Tint;
 }[] = [
   {
@@ -173,7 +174,7 @@ export default function ReportsHub() {
             style={({ pressed }) => [styles.tile, { width: w }, pressed && { opacity: 0.8 }]}
           >
             <View style={[styles.art, { backgroundColor: tints[i.tint].bg }]}>
-              <Image source={i.art} style={{ width: 48, height: 48 }} resizeMode="contain" />
+              <Image source={i.art} style={{ width: 48, height: 48 }} contentFit="contain" />
             </View>
             <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.title}>
               {i.title}

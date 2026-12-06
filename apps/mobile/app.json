@@ -16,6 +16,7 @@
         }
       ],
       "expo-sqlite",
+      "expo-image",
       [
         "expo-splash-screen",
         {

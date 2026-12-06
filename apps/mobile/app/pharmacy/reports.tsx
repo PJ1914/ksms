@@ -1,18 +1,10 @@
+import Decimal from 'decimal.js';
+import { DateField } from '@/components/DatePicker';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { getData } from '@/api/client';
 import { useLoad } from '@/hooks/useLoad';
-import {
-  Chip,
-  KV,
-  monthYear,
-  PCard,
-  PEmpty,
-  PError,
-  PField,
-  PLoading,
-  PScreen,
-} from '@/pharmacy/kit';
+import { Chip, KV, monthYear, PCard, PEmpty, PError, PLoading, PScreen } from '@/pharmacy/kit';
 import { stockText } from '@/pharmacy/stock-text';
 import { pc } from '@/pharmacy/theme';
 import { formatINR } from '@/utils/currency';
@@ -97,19 +89,22 @@ export default function PharmacyReports() {
       </View>
       {ranged ? (
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          <PField
+          <DateField
+            look="pharmacy"
             style={{ flex: 1 }}
             label="From"
             value={from}
-            onChangeText={setFrom}
-            hint="YYYY-MM-DD"
+            onChange={setFrom}
+            max={to || undefined}
           />
-          <PField
+          <DateField
+            look="pharmacy"
             style={{ flex: 1 }}
             label="To"
             value={to}
-            onChangeText={setTo}
-            hint="YYYY-MM-DD"
+            onChange={setTo}
+            min={from || undefined}
+            quick="past"
           />
         </View>
       ) : null}
@@ -129,7 +124,7 @@ export default function PharmacyReports() {
             <KV label="Taxable value" value={formatINR(data!.totals.taxable)} />
             <KV label="CGST" value={formatINR(data!.totals.cgst)} />
             <KV label="SGST" value={formatINR(data!.totals.sgst)} />
-            {Number(data!.totals.igst) > 0 ? (
+            {new Decimal(data!.totals.igst).gt(0) ? (
               <KV label="IGST" value={formatINR(data!.totals.igst)} />
             ) : null}
             <KV label="Total sales" value={formatINR(data!.totals.total)} bold />
@@ -138,7 +133,7 @@ export default function PharmacyReports() {
             <PCard key={i}>
               <View style={s.row}>
                 <View style={s.rate}>
-                  <Text style={s.rateText}>{Number(x.ratePercent)}%</Text>
+                  <Text style={s.rateText}>{new Decimal(x.ratePercent).toFixed()}%</Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.name}>HSN {x.hsn ?? '-'}</Text>
@@ -162,8 +157,10 @@ export default function PharmacyReports() {
             </Text>
             <Text style={s.sub}>
               Bill {x.supplierBillNo ?? x.purchaseNumber} · batch {x.batchNumber ?? '-'} · exp{' '}
-              {monthYear(x.expiry)} · qty {Number(x.quantity)}
-              {Number(x.freeQuantity) > 0 ? ` + ${Number(x.freeQuantity)} free` : ''}
+              {monthYear(x.expiry)} · qty {new Decimal(x.quantity).toFixed()}
+              {new Decimal(x.freeQuantity).gt(0)
+                ? ` + ${new Decimal(x.freeQuantity).toFixed()} free`
+                : ''}
               {x.manufacturer ? ` · ${x.manufacturer}` : ''}
             </Text>
           </PCard>

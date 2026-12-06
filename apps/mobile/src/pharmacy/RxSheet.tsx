@@ -1,3 +1,4 @@
+import { DateField } from '@/components/DatePicker';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { type CartPrescription, prescriptionProblem } from '@ksms/validation';
@@ -122,13 +123,12 @@ export function RxSheet({
         onChangeText={set('patientAddress')}
         multiline
       />
-      <Field
+      <DateField
         label="Prescription date"
         value={rx.prescriptionDate}
-        onChangeText={set('prescriptionDate')}
-        placeholder="YYYY-MM-DD"
-        keyboardType="numbers-and-punctuation"
-        maxLength={10}
+        onChange={set('prescriptionDate')}
+        max={todayInIndia()}
+        quick="past"
       />
       <ErrorText message={problem} />
     </Sheet>

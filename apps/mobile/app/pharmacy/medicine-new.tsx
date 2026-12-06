@@ -1,3 +1,4 @@
+import { MonthField } from '@/components/DatePicker';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -452,33 +453,29 @@ export default function NewMedicineScreen() {
               </Text>
               {hasStock ? (
                 <>
-                  <View style={styles.row}>
-                    <View style={{ flex: 1 }}>
-                      <Field
-                        label="Batch no."
-                        value={batch}
-                        onChangeText={(t) => setBatch(t.toUpperCase())}
-                        autoCapitalize="characters"
-                        placeholder="e.g. B2611"
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Field
-                        label="Expiry (MM/YYYY)"
-                        value={expiry}
-                        onChangeText={setExpiry}
-                        placeholder="07/2027"
-                        keyboardType="numbers-and-punctuation"
-                      />
-                    </View>
-                  </View>
                   <Field
-                    label="Made (MM/YYYY, optional)"
-                    value={mfd}
-                    onChangeText={setMfd}
-                    placeholder="01/2026"
-                    keyboardType="numbers-and-punctuation"
+                    label="Batch no."
+                    value={batch}
+                    onChangeText={(t) => setBatch(t.toUpperCase())}
+                    autoCapitalize="characters"
+                    placeholder="e.g. B2611"
                   />
+                  <View style={styles.row}>
+                    <MonthField
+                      style={{ flex: 1 }}
+                      label="Expiry"
+                      value={expiry}
+                      onChange={setExpiry}
+                    />
+                    <MonthField
+                      style={{ flex: 1 }}
+                      label="Made (optional)"
+                      kind="made"
+                      optional
+                      value={mfd}
+                      onChange={setMfd}
+                    />
+                  </View>
                   <SupplierPicker value={supplierId} onChange={setSupplierId} />
                 </>
               ) : null}

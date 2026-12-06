@@ -1,3 +1,4 @@
+import { DateField } from './DatePicker';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -245,19 +246,17 @@ function FilterSheet({
                   <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
                     {(['from', 'to'] as const).map((end) => (
                       <View key={end} style={{ flex: 1 }}>
-                        <Field
+                        <DateField
                           label={end === 'from' ? 'From' : 'To'}
                           value={custom[s.key]?.[end] ?? ''}
-                          onChangeText={(t) => {
+                          onChange={(t) => {
                             setProblem(null);
                             setCustom((c) => ({
                               ...c,
                               [s.key]: { from: '', to: '', ...c[s.key], [end]: t },
                             }));
                           }}
-                          placeholder="YYYY-MM-DD"
-                          keyboardType="numbers-and-punctuation"
-                          maxLength={10}
+                          quick={end === 'to' ? 'past' : undefined}
                         />
                       </View>
                     ))}

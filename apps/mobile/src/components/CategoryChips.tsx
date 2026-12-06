@@ -1,4 +1,5 @@
-import { Image, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Image } from 'expo-image';
 import { MAX_FONT_SCALE } from '@/components/ui';
 import { categoryArt } from '@/theme/art';
 import { colors } from '@/theme/colors';
@@ -89,7 +90,7 @@ function Chip({
       onPress={onPress}
       style={[styles.chip, selected && styles.chipSelected]}
     >
-      {art ? <Image source={categoryArt(label)} style={styles.art} resizeMode="contain" /> : null}
+      {art ? <Image source={categoryArt(label)} style={styles.art} contentFit="contain" /> : null}
       <Text
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         style={[styles.text, selected && styles.textSelected]}

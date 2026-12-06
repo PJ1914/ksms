@@ -1,3 +1,5 @@
+import { DiscountField } from '@/components/DiscountField';
+import { MonthField } from '@/components/DatePicker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -65,8 +67,8 @@ export default function ReceiveStockScreen() {
   const key = useRef(newKey());
 
   const add = (med: MedicineHit) => {
-    const purchase = [...med.units.filter((u) => u.isPurchaseUnit)].sort(
-      (a, b) => Number(b.factorToBase) - Number(a.factorToBase),
+    const purchase = [...med.units.filter((u) => u.isPurchaseUnit)].sort((a, b) =>
+      new Decimal(b.factorToBase).comparedTo(a.factorToBase),
     )[0];
     if (!purchase) {
       setError(`${med.name} has no unit it can be bought in`);
@@ -123,7 +125,7 @@ export default function ReceiveStockScreen() {
   const set = (uid: string, patch: Partial<Line>) =>
     setLines((x) => x.map((l) => (l.uid === uid ? { ...l, ...patch } : l)));
   const money = (v: string) => /^\d{1,9}(\.\d{1,2})?$/.test(v);
-  const qty = (v: string) => /^\d{1,9}(\.\d{1,3})?$/.test(v) && Number(v) > 0;
+  const qty = (v: string) => /^\d{1,9}(\.\d{1,3})?$/.test(v) && new Decimal(v).gt(0);
 
   const problem = (() => {
     if (!supplier) return 'Choose the supplier';
@@ -184,7 +186,9 @@ export default function ReceiveStockScreen() {
           batchNumber: l.batch.trim(),
           expiryDate: expiryFromTyped(l.expiry)!,
           ...(l.mfd ? { manufacturedOn: `${expiryFromTyped(l.mfd)!.slice(0, 8)}01` } : {}),
-          ...(l.free && Number(l.free) > 0 ? { freeQuantity: l.free } : {}),
+          ...(l.free && /^\d+(\.\d+)?$/.test(l.free) && new Decimal(l.free).gt(0)
+            ? { freeQuantity: l.free }
+            : {}),
           ...(l.discount && new Decimal(l.discount).gt(0) ? { discount: l.discount } : {}),
           ...(l.gst ? { taxRatePercent: l.gst } : {}),
         })),
@@ -316,28 +320,32 @@ export default function ReceiveStockScreen() {
               onChangeText={(t) => set(l.uid, { batch: t.toUpperCase() })}
               autoCapitalize="characters"
             />
-            <PField
+            <MonthField
               style={{ flex: 1 }}
-              label="Expiry (MM/YYYY)"
+              look="pharmacy"
+              label="Expiry"
               value={l.expiry}
-              onChangeText={(t) => set(l.uid, { expiry: t })}
-              placeholder="07/2027"
+              onChange={(t) => set(l.uid, { expiry: t })}
             />
-            <PField
+            <MonthField
               style={{ flex: 1 }}
-              label="Made (MM/YYYY)"
+              look="pharmacy"
+              label="Made"
+              kind="made"
+              optional
               value={l.mfd}
-              onChangeText={(t) => set(l.uid, { mfd: t })}
+              onChange={(t) => set(l.uid, { mfd: t })}
               placeholder="optional"
             />
           </View>
           <View style={w.phone ? undefined : { flexDirection: 'row', gap: 12 }}>
-            <PField
+            <DiscountField
               style={{ flex: 1 }}
-              label="Discount on this line (₹)"
+              look="pharmacy"
+              label="Discount on this line"
               value={l.discount}
-              onChangeText={(t) => set(l.uid, { discount: t.replace(/[^0-9.]/g, '') })}
-              keyboardType="decimal-pad"
+              onChange={(t) => set(l.uid, { discount: t })}
+              base={lineBase(l).gt(0) ? lineBase(l).toFixed(2) : null}
               hint="Total off for the whole line"
             />
             <PField

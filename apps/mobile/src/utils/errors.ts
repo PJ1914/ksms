@@ -40,7 +40,10 @@ export function friendlyError(e: unknown): string {
   }
   // fetch() throws a TypeError when the server cannot be reached at all.
   if (e instanceof TypeError) {
-    return 'Cannot reach the server. Check the API is running on the PC and the phone is on the same Wi-Fi.';
+    // in a browser there is no phone or shop Wi-Fi to check
+    return typeof document !== 'undefined'
+      ? 'Cannot reach the server. Check your internet connection and try again.'
+      : 'Cannot reach the server. Check the API is running on the PC and the phone is on the same Wi-Fi.';
   }
   return 'Something went wrong. Please try again.';
 }

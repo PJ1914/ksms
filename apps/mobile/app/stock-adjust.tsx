@@ -1,3 +1,4 @@
+import { DateField, MonthField } from '@/components/DatePicker';
 import Decimal from 'decimal.js';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -319,13 +320,16 @@ export default function StockAdjustScreen() {
             autoCapitalize="characters"
             placeholder="e.g. B-2611"
           />
-          <Field
-            label={isMedicine ? 'Expiry (MM/YYYY)' : 'Expiry date'}
-            value={expiryDate}
-            onChangeText={setExpiryDate}
-            placeholder={isMedicine ? '07/2027' : 'YYYY-MM-DD, e.g. 2026-12-31'}
-            keyboardType="numbers-and-punctuation"
-          />
+          {isMedicine ? (
+            <MonthField label="Expiry" value={expiryDate} onChange={setExpiryDate} />
+          ) : (
+            <DateField
+              label="Expiry date"
+              value={expiryDate}
+              onChange={setExpiryDate}
+              quick="future"
+            />
+          )}
           {isMedicine ? (
             <>
               <Field
@@ -343,12 +347,12 @@ export default function StockAdjustScreen() {
                     : 'Bills sell at this MRP, less the usual discount.'
                 }
               />
-              <Field
-                label="Made (MM/YYYY, optional)"
+              <MonthField
+                label="Made (optional)"
+                kind="made"
+                optional
                 value={madeOn}
-                onChangeText={setMadeOn}
-                placeholder="01/2026"
-                keyboardType="numbers-and-punctuation"
+                onChange={setMadeOn}
               />
             </>
           ) : null}

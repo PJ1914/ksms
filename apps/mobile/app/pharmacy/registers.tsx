@@ -1,13 +1,16 @@
+import Decimal from 'decimal.js';
+import { DateField } from '@/components/DatePicker';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { getData } from '@/api/client';
 import { useLoad } from '@/hooks/useLoad';
-import { Chip, PButton, PCard, PEmpty, PError, PField, PLoading, PScreen } from '@/pharmacy/kit';
+import { Chip, PButton, PCard, PEmpty, PError, PLoading, PScreen } from '@/pharmacy/kit';
 import { pc } from '@/pharmacy/theme';
 import type { RegisterEntry } from '@/pharmacy/types';
 import { friendlyError } from '@/utils/errors';
 import { todayInIndia } from '@/utils/today';
 import { openServerPdf } from '@/pharmacy/open-pdf';
+import { ShowMore, useShown } from '@/pharmacy/ShowMore';
 
 const REGISTERS = [
   { key: 'RX', label: 'Prescription' },
@@ -25,6 +28,7 @@ export default function RegistersScreen() {
   const [err, setErr] = useState<string | null>(null);
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && from <= to;
 
+  const page = useShown(`${register}|${from}|${to}`);
   const r = useLoad(
     () =>
       valid
@@ -77,14 +81,23 @@ export default function RegistersScreen() {
         ))}
       </View>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <PField
+        <DateField
+          look="pharmacy"
           style={{ flex: 1 }}
           label="From"
           value={from}
-          onChangeText={setFrom}
-          hint="YYYY-MM-DD"
+          onChange={setFrom}
+          max={to || undefined}
         />
-        <PField style={{ flex: 1 }} label="To" value={to} onChangeText={setTo} hint="YYYY-MM-DD" />
+        <DateField
+          look="pharmacy"
+          style={{ flex: 1 }}
+          label="To"
+          value={to}
+          onChange={setTo}
+          min={from || undefined}
+          quick="past"
+        />
       </View>
       <PError
         message={
@@ -100,29 +113,32 @@ export default function RegistersScreen() {
           note="Entries appear when a prescription medicine is billed."
         />
       ) : (
-        entries.map((e) => (
-          <PCard key={`${register}-${e.serial}`} tone={e.kind === 'REVERSAL' ? 'bad' : undefined}>
-            <View style={s.row}>
-              <View style={s.serial}>
-                <Text style={s.serialText}>{e.serial}</Text>
+        <>
+          {entries.slice(0, page.shown).map((e) => (
+            <PCard key={`${register}-${e.serial}`} tone={e.kind === 'REVERSAL' ? 'bad' : undefined}>
+              <View style={s.row}>
+                <View style={s.serial}>
+                  <Text style={s.serialText}>{e.serial}</Text>
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.name} numberOfLines={2}>
+                    {e.productName}
+                    {e.kind === 'REVERSAL' ? '  (returned)' : ''}
+                  </Text>
+                  <Text style={s.sub}>
+                    {e.date} · bill {e.billNumber ?? '-'} · batch {e.batchNumber ?? '-'} · qty{' '}
+                    {new Decimal(e.quantity).abs().toFixed()}
+                  </Text>
+                  <Text style={s.sub} numberOfLines={2}>
+                    Dr. {e.prescriberName ?? '-'} · {e.patientName ?? '-'}
+                    {e.patientAddress ? `, ${e.patientAddress}` : ''}
+                  </Text>
+                </View>
               </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.name} numberOfLines={2}>
-                  {e.productName}
-                  {e.kind === 'REVERSAL' ? '  (returned)' : ''}
-                </Text>
-                <Text style={s.sub}>
-                  {e.date} · bill {e.billNumber ?? '-'} · batch {e.batchNumber ?? '-'} · qty{' '}
-                  {Math.abs(Number(e.quantity))}
-                </Text>
-                <Text style={s.sub} numberOfLines={2}>
-                  Dr. {e.prescriberName ?? '-'} · {e.patientName ?? '-'}
-                  {e.patientAddress ? `, ${e.patientAddress}` : ''}
-                </Text>
-              </View>
-            </View>
-          </PCard>
-        ))
+            </PCard>
+          ))}
+          <ShowMore total={entries.length} shown={page.shown} onPress={page.more} />
+        </>
       )}
     </PScreen>
   );

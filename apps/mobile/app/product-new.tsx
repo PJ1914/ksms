@@ -1,3 +1,4 @@
+import { DateField } from '@/components/DatePicker';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -15,10 +16,11 @@ import {
   Field,
   FormHeader,
   Segmented,
+  useLayout,
 } from '@/components/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { icons } from '@/theme/art';
-import { colors } from '@/theme/colors';
+import { colors, workspace } from '@/theme/colors';
 import { buyingFeedback } from '@/utils/buying';
 import { friendlyError } from '@/utils/errors';
 import { todayInIndia } from '@/utils/today';
@@ -48,6 +50,7 @@ const BARCODE_RE = /^[A-Za-z0-9._-]{3,64}$/;
 
 export default function NewProductScreen() {
   const { can } = useAuth();
+  const wide = useLayout().mode !== 'phone';
   const params = useLocalSearchParams<{ barcode?: string }>();
   const [name, setName] = useState('');
   const [sellBy, setSellBy] = useState<SellBy>('PCS');
@@ -192,7 +195,11 @@ export default function NewProductScreen() {
     <>
       <ScrollView
         style={{ backgroundColor: colors.background }}
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          // desktop: the form lines up under the page title
+          wide && { alignSelf: 'flex-start', paddingHorizontal: workspace.gutter },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         {savedCount > 0 ? (
@@ -308,13 +315,11 @@ export default function NewProductScreen() {
         />
         <Choice label="Expiry date" options={EXPIRY_CHOICES} value={expiry} onChange={setExpiry} />
         {expiry === 'yes' && canAdjustStock && openingQuantity.trim() !== '' ? (
-          <Field
+          <DateField
             label="Expiry date of this stock"
             value={expiryDate}
-            onChangeText={setExpiryDate}
-            placeholder="YYYY-MM-DD, e.g. 2027-03-31"
-            keyboardType="numbers-and-punctuation"
-            maxLength={10}
+            onChange={setExpiryDate}
+            quick="future"
             hint="The oldest stock is sold first. You will be asked for the date each time new stock arrives."
           />
         ) : expiry === 'yes' ? (

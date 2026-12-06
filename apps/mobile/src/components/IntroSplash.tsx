@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import * as SecureStore from '@/auth/secure-store';
 import { MAX_FONT_SCALE } from '@/components/ui';
 import { brand } from '@/theme/art';
 import { colors } from '@/theme/colors';
@@ -22,17 +23,21 @@ const { awning, body, rupee } = brand;
 const ICON_W = 160;
 const ICON_H = Math.round((ICON_W * 474) / 512);
 const MOTION_MS = 2700; // the build-up plus a short pause to take it in; the app keeps loading underneath
+/** After the first launch the same animation plays faster, in about 1.5 s. */
+const REPEAT_SPEED = 1500 / MOTION_MS;
+const SEEN_KEY = 'ksms.introSeen';
 
 /**
  * The opening animation: the shop icon comes alive (the awning lifts and settles, the ₹ pops), then
  * "Yapaaram" and the tagline rise in, and the whole thing fades into the app. It shows once per
- * launch, never adds more than about a second, waits softly if the app is still loading, can be
+ * launch (the full build-up the first time, about 1.5 s after that), waits softly if the app is still loading, can be
  * skipped with a tap, and stays still when the phone's "remove animations" setting is on.
  */
 export function IntroSplash({ ready }: { ready: boolean }) {
   const [gone, setGone] = useState(false);
   const [motionDone, setMotionDone] = useState(false);
   const leaving = useRef(false);
+  const fadeMs = useRef(450);
 
   const awningY = useRef(new Animated.Value(0)).current;
   const rupeeScale = useRef(new Animated.Value(1)).current;
@@ -46,14 +51,19 @@ export function IntroSplash({ ready }: { ready: boolean }) {
     let cancelled = false;
     void (async () => {
       const still = await AccessibilityInfo.isReduceMotionEnabled().catch(() => false);
+      const seen = (await SecureStore.getItemAsync(SEEN_KEY).catch(() => null)) === '1';
+      if (!seen) void SecureStore.setItemAsync(SEEN_KEY, '1').catch(() => undefined);
       if (cancelled) return;
+      const k = seen ? REPEAT_SPEED : 1;
+      const t = (ms: number) => Math.round(ms * k);
+      fadeMs.current = seen ? 300 : 450;
       if (still) {
         // no movement: show the finished picture briefly
         groupY.setValue(-40);
         groupScale.setValue(0.82);
         nameIn.setValue(1);
         tagIn.setValue(1);
-        setTimeout(() => !cancelled && setMotionDone(true), 900);
+        setTimeout(() => !cancelled && setMotionDone(true), 400);
         return;
       }
       const drive = { useNativeDriver: true };
@@ -62,7 +72,7 @@ export function IntroSplash({ ready }: { ready: boolean }) {
         Animated.sequence([
           Animated.timing(awningY, {
             toValue: -18,
-            duration: 380,
+            duration: t(380),
             easing: Easing.out(Easing.quad),
             ...drive,
           }),
@@ -70,10 +80,10 @@ export function IntroSplash({ ready }: { ready: boolean }) {
         ]),
         // the ₹ pops
         Animated.sequence([
-          Animated.delay(650),
+          Animated.delay(t(650)),
           Animated.timing(rupeeScale, {
             toValue: 1.2,
-            duration: 300,
+            duration: t(300),
             easing: Easing.out(Easing.quad),
             ...drive,
           }),
@@ -81,37 +91,37 @@ export function IntroSplash({ ready }: { ready: boolean }) {
         ]),
         // the icon makes room for the name
         Animated.sequence([
-          Animated.delay(1150),
+          Animated.delay(t(1150)),
           Animated.parallel([
             Animated.timing(groupY, {
               toValue: -40,
-              duration: 650,
+              duration: t(650),
               easing: Easing.out(Easing.cubic),
               ...drive,
             }),
             Animated.timing(groupScale, {
               toValue: 0.82,
-              duration: 650,
+              duration: t(650),
               easing: Easing.out(Easing.cubic),
               ...drive,
             }),
           ]),
         ]),
         Animated.sequence([
-          Animated.delay(1400),
+          Animated.delay(t(1400)),
           Animated.timing(nameIn, {
             toValue: 1,
-            duration: 600,
+            duration: t(600),
             easing: Easing.out(Easing.cubic),
             ...drive,
           }),
         ]),
         Animated.sequence([
-          Animated.delay(1850),
-          Animated.timing(tagIn, { toValue: 1, duration: 500, ...drive }),
+          Animated.delay(t(1850)),
+          Animated.timing(tagIn, { toValue: 1, duration: t(500), ...drive }),
         ]),
       ]).start();
-      setTimeout(() => !cancelled && setMotionDone(true), MOTION_MS);
+      setTimeout(() => !cancelled && setMotionDone(true), t(MOTION_MS));
     })();
     return () => {
       cancelled = true;
@@ -123,7 +133,7 @@ export function IntroSplash({ ready }: { ready: boolean }) {
     leaving.current = true;
     Animated.timing(fade, {
       toValue: 0,
-      duration: 450,
+      duration: fadeMs.current,
       easing: Easing.in(Easing.quad),
       useNativeDriver: true,
     }).start(() => setGone(true));
