@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -52,6 +52,7 @@ import { formatINR, isPositive, isZero, stepQuantity } from '@/utils/currency';
 import { haptic } from '@/utils/haptics';
 import { friendlyError } from '@/utils/errors';
 import { trimZeros } from '@/utils/format';
+import { showAlert } from '@/utils/alert';
 
 const METHODS = [
   { key: 'CASH', label: 'Cash' },
@@ -215,7 +216,7 @@ export default function NewBillScreen() {
   }
 
   function confirmClear() {
-    Alert.alert('Clear this bill?', 'All items will be removed.', [
+    showAlert('Clear this bill?', 'All items will be removed.', [
       { text: 'Keep', style: 'cancel' },
       {
         text: 'Clear',

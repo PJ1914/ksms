@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text } from 'react-native';
+import { Text } from 'react-native';
 import Decimal from 'decimal.js';
 import { moneyString } from '@ksms/validation';
 import { getData, getPage } from '@/api/client';
@@ -24,6 +24,7 @@ import { useLoad } from '@/hooks/useLoad';
 import { useSubmit } from '@/hooks/useSubmit';
 import { colors } from '@/theme/colors';
 import { absMoney, formatINR } from '@/utils/currency';
+import { showAlert } from '@/utils/alert';
 
 export default function DailyClosingScreen() {
   const { can } = useAuth();
@@ -70,7 +71,7 @@ export default function DailyClosingScreen() {
       return setError('Enter the counted cash amount (0 or more, like 1250.00).');
     }
     // Closing cannot be undone, so ask first and show what is being locked in.
-    Alert.alert(
+    showAlert(
       `Close ${preview.businessDate}?`,
       `Counted cash ${formatINR(actualCash.trim())} against expected ${formatINR(preview.expectedCash)}. ` +
         'This cannot be undone. Sales made after closing go on the next day.',

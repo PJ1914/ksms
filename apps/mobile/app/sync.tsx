@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { parseHeldCart } from '@ksms/validation';
 import { useSync } from '@/sync/SyncProvider';
 import type { OutboxRow } from '@/sync/types';
@@ -18,6 +18,7 @@ import {
 import { illustrations } from '@/theme/art';
 import { colors } from '@/theme/colors';
 import { formatDateTime } from '@/utils/format';
+import { showAlert } from '@/utils/alert';
 
 /** Sync status, local read-cache summary, and failed/pending outbox queue with Retry and Discard. */
 export default function SyncScreen() {
@@ -54,7 +55,7 @@ export default function SyncScreen() {
   }
 
   function onDiscard(item: OutboxRow) {
-    Alert.alert(
+    showAlert(
       'Discard this held bill?',
       'This removes the failed held bill from this phone. It will not be uploaded to the server.',
       [

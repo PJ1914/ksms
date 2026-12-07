@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Alert, Pressable, Share, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, Share, Text, useWindowDimensions, View } from 'react-native';
 import { colors } from '@/theme/colors';
 import { getData } from '@/api/client';
 import type { BranchDetail, OrganizationSettings, SaleDetail } from '@/api/types';
@@ -14,6 +14,7 @@ import { useLoad } from '@/hooks/useLoad';
 import { useSubmit } from '@/hooks/useSubmit';
 import { formatINR, isMoreThan, isPositive, isZero } from '@/utils/currency';
 import { formatDateTime, trimZeros } from '@/utils/format';
+import { showAlert } from '@/utils/alert';
 
 /** A finished bill and its printable invoice (medicines show batch, expiry, MRP and the prescription). */
 export default function SaleScreen() {
@@ -62,7 +63,7 @@ export default function SaleScreen() {
   async function downloadInvoice() {
     if (!s) return;
     if (!s.invoice) {
-      Alert.alert(
+      showAlert(
         'No PDF for this bill',
         'This bill has no saved invoice, so there is no PDF to download.',
       );
@@ -71,7 +72,7 @@ export default function SaleScreen() {
     try {
       await downloadInvoicePdf(s.invoice.id, s.invoice.invoiceNumber);
     } catch (e) {
-      Alert.alert(
+      showAlert(
         'Could not download',
         e instanceof Error ? e.message : 'Check the internet and try again.',
       );
@@ -87,7 +88,7 @@ export default function SaleScreen() {
       try {
         if (await shareInvoicePdf(s.invoice.id, invNo)) return;
       } catch (e) {
-        Alert.alert(
+        showAlert(
           'Sharing as text',
           `Could not make the PDF (${e instanceof Error ? e.message : 'unknown problem'}). Sharing the bill as text instead.`,
         );

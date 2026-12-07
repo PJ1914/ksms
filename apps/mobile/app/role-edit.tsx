@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { deleteData, getData, patchData, postData } from '@/api/client';
 import type { RoleInfo } from '@/api/types';
@@ -10,6 +10,7 @@ import { useLoad } from '@/hooks/useLoad';
 import { colors } from '@/theme/colors';
 import { friendlyError } from '@/utils/errors';
 import { groupPermissions, permissionLabel } from '@/utils/permissions';
+import { showAlert } from '@/utils/alert';
 
 /** Make a role, or look at / change one: tick what the role may do, in plain words. */
 export default function RoleEditScreen() {
@@ -76,7 +77,7 @@ export default function RoleEditScreen() {
 
   function remove() {
     if (!r) return;
-    Alert.alert(`Delete the role "${r.name}"?`, 'Nobody has this role. This cannot be undone.', [
+    showAlert(`Delete the role "${r.name}"?`, 'Nobody has this role. This cannot be undone.', [
       { text: 'Keep it', style: 'cancel' },
       {
         text: 'Delete',

@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import Decimal from 'decimal.js';
 import { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { deleteData, getData, patchData, postData, putData, newKey } from '@/api/client';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
@@ -30,6 +30,7 @@ import type { BatchRow } from '@/pharmacy/types';
 import { formatINR } from '@/utils/currency';
 import { formatDateTime, words } from '@/utils/format';
 import { friendlyError } from '@/utils/errors';
+import { showAlert } from '@/utils/alert';
 
 interface Drug {
   genericName: string;
@@ -444,7 +445,7 @@ function EditSheet({
       if (globalThis.confirm?.(`${title}\n${msg}`)) go();
       return;
     }
-    Alert.alert(title, msg, [
+    showAlert(title, msg, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Yes', style: 'destructive', onPress: go },
     ]);

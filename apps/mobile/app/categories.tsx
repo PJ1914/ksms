@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { deleteData, getData, patchData, postData } from '@/api/client';
 import {
   Button,
@@ -17,6 +17,7 @@ import { illustrations } from '@/theme/art';
 import { useLoad } from '@/hooks/useLoad';
 import { colors } from '@/theme/colors';
 import { friendlyError } from '@/utils/errors';
+import { showAlert } from '@/utils/alert';
 
 interface CategoryRow {
   id: string;
@@ -97,7 +98,7 @@ export default function CategoriesScreen() {
   }
 
   function confirmDelete(cat: CategoryRow) {
-    Alert.alert('Delete category?', `Remove "${cat.name}"? Only empty categories can be deleted.`, [
+    showAlert('Delete category?', `Remove "${cat.name}"? Only empty categories can be deleted.`, [
       { text: 'Keep', style: 'cancel' },
       {
         text: 'Delete',

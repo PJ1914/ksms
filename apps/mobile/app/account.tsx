@@ -1,10 +1,11 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text } from 'react-native';
+import { Text } from 'react-native';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button, Card, ErrorText, Field, KeyValue, Screen, SectionTitle } from '@/components/ui';
 import { useSubmit } from '@/hooks/useSubmit';
 import { colors } from '@/theme/colors';
+import { showAlert } from '@/utils/alert';
 
 /** My account: who I am, refresh my role and plan, and change my password. */
 export default function AccountScreen() {
@@ -31,7 +32,7 @@ export default function AccountScreen() {
     });
     if (r !== null) {
       // the server signs this person out everywhere after a password change
-      Alert.alert('Password changed', 'Please sign in again with the new password.');
+      showAlert('Password changed', 'Please sign in again with the new password.');
       await signOut();
     }
   }

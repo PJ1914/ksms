@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { getData, patchData } from '@/api/client';
 import type { BranchInfo, Employee, RoleInfo } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
@@ -23,6 +23,7 @@ import { colors } from '@/theme/colors';
 import { friendlyError } from '@/utils/errors';
 import { formatDateTime } from '@/utils/format';
 import { summarizeRole } from '@/utils/permissions';
+import { showAlert } from '@/utils/alert';
 
 /** One person: change their role and branches, switch them off, or unlock their login. */
 export default function StaffDetailScreen() {
@@ -98,7 +99,7 @@ export default function StaffDetailScreen() {
   }
 
   function switchOff() {
-    Alert.alert(
+    showAlert(
       `Switch off ${e.user.fullName}?`,
       'They are signed out at once and cannot sign in until you switch them on again. Their past bills stay as they are.',
       [

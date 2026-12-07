@@ -2,23 +2,66 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { HeroPreview } from './components/HeroPreview';
 import { LegalModal, type LegalDocKey } from './components/LegalModal';
 import { PricingSection } from './components/PricingSection';
-import { FAQS, SERVICES, SHOWCASE_TABS, SITE_CONFIG, TRUST_PILLARS } from './data/content';
+import {
+  FAQS,
+  SERVICES,
+  SHOP_KINDS,
+  SHOWCASE_TABS,
+  SITE_CONFIG,
+  TRUST_PILLARS,
+} from './data/content';
 import { type BillingMonths, buildWhatsAppDemoUrl, validateIndianPhone } from './utils/pricing';
 
 const SHOP_TYPES = [
   'Kirana & General Store',
   'Supermarket / Mini-Mart',
-  'Wholesale / Mandi Counter',
+  'Wholesale / Distributor / Agency',
   'Fertilizer, Seeds & Pesticides Store',
   'Medical / Pharmacy',
   'Other Retail Shop',
 ] as const;
 
 /** Shop types we are still building dedicated features for. */
-const COMING_SOON_TYPES: readonly string[] = [
-  'Fertilizer, Seeds & Pesticides Store',
-  'Medical / Pharmacy',
+const COMING_SOON_TYPES: readonly string[] = ['Fertilizer, Seeds & Pesticides Store'];
+
+/** What a medical shop gets today (all of it is in the app; keep this list honest). */
+const MEDICAL_FEATURES = [
+  {
+    title: 'Medicines by brand or salt',
+    detail:
+      'Search Paracetamol and see every brand. Import your medicine list instead of typing it.',
+  },
+  {
+    title: 'Batch, expiry & MRP on every strip',
+    detail:
+      'Receive supplier bills with batch, expiry, MRP and free quantity. Sell by strip or loose tablet.',
+  },
+  {
+    title: 'Never bill an expired strip',
+    detail:
+      'The earliest-expiring batch is billed first and expired batches are blocked. Return or write off from the Expiry screen.',
+  },
+  {
+    title: 'Prescriptions & drug registers',
+    detail:
+      'Schedule H, H1 and X medicines ask for a prescription; Rx, H1 and X registers fill themselves, with PDF export.',
+  },
+  {
+    title: 'Licence on every bill',
+    detail: 'Your drug licence numbers and registered pharmacist are printed on each GST bill.',
+  },
+  {
+    title: 'Order list & pharmacy reports',
+    detail:
+      'Share a list of medicines running low with your supplier; see sales, GST and purchase reports.',
+  },
 ];
+
+const SHOP_STATUS_LABEL = {
+  ready: 'Ready today',
+  dedicated: 'Dedicated mode',
+  basics: 'Basics ready · more coming',
+} as const;
 
 const LEGAL_HASHES: Record<string, LegalDocKey> = {
   '#privacy': 'privacy',
@@ -118,7 +161,9 @@ export function App() {
           </a>
 
           <nav className="nav-links" aria-label="Primary navigation">
+            <a href="#shops">Who It&apos;s For</a>
             <a href="#services">Services</a>
+            <a href="#medical">Medical Shops</a>
             <a href="#work">How It Works</a>
             <a href="#plans">Plans</a>
             <a href="#faq">FAQ</a>
@@ -150,8 +195,14 @@ export function App() {
 
         {menuOpen ? (
           <div className="mobile-menu">
+            <a href="#shops" onClick={() => setMenuOpen(false)}>
+              Who It&apos;s For
+            </a>
             <a href="#services" onClick={() => setMenuOpen(false)}>
               Services
+            </a>
+            <a href="#medical" onClick={() => setMenuOpen(false)}>
+              Medical Shops
             </a>
             <a href="#work" onClick={() => setMenuOpen(false)}>
               How It Works
@@ -175,7 +226,7 @@ export function App() {
           <div className="container hero-grid">
             <div className="hero-copy">
               <span className="eyebrow">
-                Built for Indian Kirana, Provision &amp; Wholesale Shops
+                Built for Indian Kirana, Medical &amp; Wholesale Shops
               </span>
               <h1>
                 Bill in 3 taps. Track every rupee.{' '}
@@ -184,7 +235,8 @@ export function App() {
               <p className="hero-lead">
                 Yapaaram replaces paper registers and slow billing software with one calm app for
                 fast barcode billing, loose &amp; packed stock, digital khata, GST invoices, and
-                true daily profit—on your Android phone and counter computer.
+                true daily profit—on your Android phone and counter computer. Medical shops get
+                batches, expiry, prescriptions and drug registers too.
               </p>
 
               <div className="hero-ctas">
@@ -256,6 +308,59 @@ export function App() {
           </div>
         </section>
 
+        {/* Who it's for */}
+        <section id="shops" className="section section-shops">
+          <div className="container">
+            <div className="section-head">
+              <span className="eyebrow">Who It&apos;s For</span>
+              <h2>One app for every kind of Indian shop</h2>
+              <p>
+                From a corner kirana to a medicine counter or a wholesale agency, Yapaaram fits the
+                way you already sell. Here is exactly what each shop gets today.
+              </p>
+            </div>
+
+            <div className="shops-grid">
+              {SHOP_KINDS.map((k) => (
+                <article key={k.id} className="shop-card">
+                  <div className="shop-card-top">
+                    <div className={`service-art tint-${k.tint}`}>
+                      <img src={k.art} alt="" loading="lazy" />
+                    </div>
+                    <span className={`shop-status shop-status-${k.status}`}>
+                      {SHOP_STATUS_LABEL[k.status]}
+                    </span>
+                  </div>
+                  <h3>{k.title}</h3>
+                  <ul className="service-list">
+                    {k.points.map((pt) => (
+                      <li key={pt}>
+                        <span className="check-dot" aria-hidden="true">
+                          ✓
+                        </span>
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {k.id === 'medical' ? (
+                    <a href="#medical" className="shop-card-link">
+                      See the medical shop features →
+                    </a>
+                  ) : (
+                    <a
+                      href="#demo"
+                      className="shop-card-link"
+                      onClick={() => setShopType(k.demoType)}
+                    >
+                      Book a demo for this shop →
+                    </a>
+                  )}
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* Services / Features */}
         <section id="services" className="section">
           <div className="container">
@@ -291,6 +396,51 @@ export function App() {
                   </ul>
                 </article>
               ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Medical shops */}
+        <section id="medical" className="section section-alt">
+          <div className="container">
+            <div className="section-head">
+              <span className="eyebrow eyebrow-medical">New · For Medical Shops</span>
+              <h2>Run your medical shop on Yapaaram</h2>
+              <p>
+                Pick &ldquo;Medical&rdquo; when you sign up and the app turns into a pharmacy
+                counter: batches, expiry, MRP, prescriptions and drug registers, with the same fast
+                billing, khata and GST.
+              </p>
+            </div>
+
+            <div className="medical-grid">
+              {MEDICAL_FEATURES.map((f) => (
+                <article key={f.title} className="service-card medical-card">
+                  <span className="medical-tick" aria-hidden="true">
+                    ✓
+                  </span>
+                  <h3>{f.title}</h3>
+                  <p className="service-desc">{f.detail}</p>
+                </article>
+              ))}
+            </div>
+
+            <div className="medical-ctas">
+              <a
+                href={SITE_CONFIG.appUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-accent btn-lg"
+              >
+                Start free trial as a medical shop
+              </a>
+              <a
+                href="#demo"
+                className="btn btn-secondary btn-lg"
+                onClick={() => setShopType('Medical / Pharmacy')}
+              >
+                Book a pharmacy demo
+              </a>
             </div>
           </div>
         </section>
@@ -475,6 +625,11 @@ export function App() {
                     Features made for your trade, such as licence numbers on bills and registers,
                     are coming. Tell us what you need.
                   </p>
+                ) : shopType === 'Medical / Pharmacy' ? (
+                  <p className="field-hint">
+                    Medical shops are fully supported: batches, expiry, MRP, prescriptions and Rx,
+                    H1 &amp; X registers. We&apos;ll help you import your medicine list.
+                  </p>
                 ) : null}
 
                 {formError ? (
@@ -556,14 +711,16 @@ export function App() {
               </div>
             </div>
             <p className="footer-about">
-              Built for real shopkeepers who want fast counter billing, exact stock, and books that
-              always match.
+              Built for kirana, medical and wholesale shopkeepers who want fast counter billing,
+              exact stock, and books that always match.
             </p>
           </div>
 
           <div className="footer-col">
             <h4>Product</h4>
+            <a href="#shops">Who It&apos;s For</a>
             <a href="#services">Services</a>
+            <a href="#medical">Medical Shops</a>
             <a href="#work">How It Works</a>
             <a href="#plans">Plans &amp; Pricing</a>
             <a href="#faq">FAQ</a>
@@ -599,7 +756,7 @@ export function App() {
 
         <div className="container footer-bottom">
           <span>© {new Date().getFullYear()} Yapaaram. All rights reserved.</span>
-          <span>Made for Indian kirana &amp; retail counters</span>
+          <span>Made for Indian kirana, medical &amp; retail counters</span>
         </div>
       </footer>
 

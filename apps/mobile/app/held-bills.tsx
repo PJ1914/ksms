@@ -1,6 +1,6 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, FlatList, Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import { parseHeldCart } from '@ksms/validation';
 import { deleteData } from '@/api/client';
 import type { HeldBill } from '@/api/types';
@@ -20,6 +20,7 @@ import type { LocalHeldBill } from '@/sync/types';
 import { colors } from '@/theme/colors';
 import { friendlyError } from '@/utils/errors';
 import { formatDateTime } from '@/utils/format';
+import { showAlert } from '@/utils/alert';
 
 interface MergedHeldBill {
   key: string;
@@ -101,7 +102,7 @@ export default function HeldBillsScreen() {
       router.replace('/sale/new');
     };
     if (cart.lines.length > 0) {
-      Alert.alert(
+      showAlert(
         'Replace the current bill?',
         'The bill on the counter now will be cleared (hold it first to keep it).',
         [

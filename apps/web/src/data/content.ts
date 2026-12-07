@@ -71,6 +71,100 @@ export const TRUST_PILLARS = [
   },
 ];
 
+export interface ShopKind {
+  id: string;
+  title: string;
+  /** 'ready' = everything listed works in the app today; 'basics' = core features work, dedicated ones are being built. */
+  status: 'ready' | 'dedicated' | 'basics';
+  art: string;
+  tint: ServiceItem['tint'];
+  points: string[];
+  /** Pre-selects this type in the demo form. */
+  demoType: string;
+}
+
+/** Who Yapaaram is for. Keep every point true to what the app does today. */
+export const SHOP_KINDS: ShopKind[] = [
+  {
+    id: 'kirana',
+    title: 'Kirana & General Store',
+    status: 'ready',
+    art: '/assets/shopfront.png',
+    tint: 'green',
+    points: [
+      'Quick-sell tiles for daily staples',
+      'Buy by the bag, sell loose by kg or g',
+      'Khata with part-cash, part-credit bills',
+    ],
+    demoType: 'Kirana & General Store',
+  },
+  {
+    id: 'supermarket',
+    title: 'Supermarket & Mini-Mart',
+    status: 'ready',
+    art: '/assets/basket.png',
+    tint: 'mango',
+    points: [
+      'Barcode billing on phone or counter PC',
+      'Several counters and branches in sync',
+      'Cashiers bill; only owners see profit',
+    ],
+    demoType: 'Supermarket / Mini-Mart',
+  },
+  {
+    id: 'medical',
+    title: 'Medical Shop & Pharmacy',
+    status: 'dedicated',
+    art: '/assets/bill-saved.png',
+    tint: 'blue',
+    points: [
+      'Batch, expiry & MRP; sell by strip or tablet',
+      'Rx, Schedule H1 and X registers with PDF',
+      'Drug licence and pharmacist on every bill',
+    ],
+    demoType: 'Medical / Pharmacy',
+  },
+  {
+    id: 'wholesale',
+    title: 'Wholesale, Distributors & Agencies',
+    status: 'ready',
+    art: '/assets/supplier-truck.png',
+    tint: 'lavender',
+    points: [
+      'Cartons, boxes and bags with unit conversion',
+      'Party credit limits and the buyer’s GSTIN on the bill',
+      'Collection agents recover dues with receipts',
+    ],
+    demoType: 'Wholesale / Distributor / Agency',
+  },
+  {
+    id: 'agri',
+    title: 'Fertilizer, Seeds & Pesticides',
+    status: 'basics',
+    art: '/assets/khata.png',
+    tint: 'tomato',
+    points: [
+      'Billing, GST, batch & expiry stock work today',
+      'Farmer khata until the harvest payment',
+      'Coming: licence numbers on bills and dealer registers',
+    ],
+    demoType: 'Fertilizer, Seeds & Pesticides Store',
+  },
+  {
+    id: 'other',
+    title: 'Any Other Retail Counter',
+    status: 'ready',
+    art: '/assets/reports.png',
+    tint: 'green',
+    points: [
+      'Stationery, hardware, bakery, mobile and more',
+      'Your own categories, units and prices',
+      'Expenses, cashbook and daily closing',
+    ],
+    demoType: 'Other Retail Shop',
+  },
+];
+
 export const SERVICES: ServiceItem[] = [
   {
     id: 'billing',
@@ -184,6 +278,32 @@ export const SHOWCASE_TABS: ShowcaseTab[] = [
     ],
   },
   {
+    id: 'medical',
+    label: 'Medical Shop & Pharmacy',
+    headline: 'Sell by the strip or the tablet, never an expired batch',
+    summary:
+      'Search medicines by brand or salt, bill the earliest-expiring batch automatically, and keep prescription, Schedule H1 and Schedule X registers ready for inspection.',
+    metric: 'FEFO',
+    metricLabel: 'Earliest-expiring batch is billed first',
+    art: '/assets/bill-saved.png',
+    steps: [
+      {
+        title: 'Receive the supplier bill',
+        detail: 'Enter batch, expiry, MRP and free quantity once; stock and cost update together.',
+      },
+      {
+        title: 'Bill by strip or loose tablet',
+        detail:
+          'Expired batches are blocked at the counter, and medicines that need a prescription ask for it.',
+      },
+      {
+        title: 'Registers fill themselves',
+        detail:
+          'Prescription, H1 and X entries are written from the bill. Download the PDF any time.',
+      },
+    ],
+  },
+  {
     id: 'wholesale',
     label: 'Wholesale & Mandi Counter',
     headline: 'Track bags, cartons, supplier dues & field collections',
@@ -253,6 +373,7 @@ export const PLANS: PlanTier[] = [
       'Bills held safely when the network drops',
       'Daily sales, cashbook & profit reports',
       'Low-stock & expiry alerts',
+      'Medical shop mode: batch & MRP, Rx and H1/X registers',
     ],
   },
   {
@@ -296,9 +417,14 @@ export const FAQS: FaqItem[] = [
       'Every new shop gets a 14-day free trial with all features. Pick Basic or Pro when it ends; you can pay monthly or for 3, 6 or 12 months at a discount.',
   },
   {
-    question: 'I run a fertilizer, seed, pesticide or medical shop. Is Yapaaram for me?',
+    question: 'I run a medical shop or pharmacy. Is Yapaaram for me?',
     answer:
-      'Billing, stock with batch and expiry, khata and GST work for any shop today. We are adding features for agri-input and medical shops, such as licence numbers on bills and registers. Tell us what you need in the demo form.',
+      'Yes. Choose "Medical" when you sign up and the app switches to a pharmacy setup: medicines searchable by brand or salt, batch, expiry and MRP on every strip, selling by strip or loose tablet, the earliest-expiring batch billed first, prescriptions on the bill, Prescription, Schedule H1 and Schedule X registers with PDF export, and your drug licence and pharmacist printed on every bill.',
+  },
+  {
+    question: 'I run a fertilizer, seed or pesticide shop. Is Yapaaram for me?',
+    answer:
+      'Billing, stock with batch and expiry, khata and GST work for your shop today. We are adding features made for agri-input shops, such as licence numbers on bills. Tell us what you need in the demo form.',
   },
   {
     question: 'Does Yapaaram work when internet goes down?',

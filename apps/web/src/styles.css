@@ -379,6 +379,12 @@ select {
   flex-direction: column;
   align-items: center;
   gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.hero-visual {
+  min-width: 0;
 }
 
 .preview-toggle {
@@ -681,6 +687,309 @@ select {
 .tone-khata {
   background: var(--warning-soft);
   color: var(--warning);
+}
+
+/* Hero carousel */
+.carousel-tabs {
+  position: relative;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.carousel-tabs .preview-tab {
+  position: relative;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.carousel-progress {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: left center;
+  animation: carousel-fill linear forwards;
+}
+
+@keyframes carousel-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* every slide sits in the same cell, so the hero keeps one height while screens change */
+.carousel-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  touch-action: pan-y;
+}
+
+.carousel-slide {
+  grid-area: 1 / 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(18px) scale(0.98);
+  transition:
+    opacity 0.45s ease,
+    transform 0.45s ease,
+    visibility 0s linear 0.45s;
+}
+
+.carousel-slide.is-active {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.carousel-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 440px;
+}
+
+.carousel-arrow {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+}
+
+.carousel-arrow:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.carousel-caption {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  min-height: 2.9em;
+  display: grid;
+  place-items: center;
+}
+
+/* Medical screens in the carousel: the app's pharmacy blue */
+.phone-frame.is-rx .rx-pill {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.rx-search {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.rx-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.rx-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.rx-line + .rx-line {
+  padding-top: 9px;
+  border-top: 1px dashed var(--border);
+}
+
+.rx-line-info {
+  min-width: 0;
+}
+
+.rx-line-name {
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rx-line-meta {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.rx-line-qty {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--info);
+}
+
+.rx-badge {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.rx-card {
+  background: var(--info-soft);
+  color: var(--info);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+}
+
+.rx-card strong {
+  font-size: 12px;
+}
+
+.rx-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.rx-totals > div {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted);
+}
+
+.rx-totals .rx-grand {
+  color: var(--text);
+  font-size: 14px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.rx-save {
+  background: var(--info);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 14px;
+  border-radius: 12px;
+  padding: 10px;
+  text-align: center;
+}
+
+.rx-licence {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.exp-chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.exp-chip {
+  border-radius: 12px;
+  padding: 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+}
+
+.exp-chip strong {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.is-rx .tone-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.is-rx .tone-warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.is-rx .tone-info {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.exp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.exp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.exp-tag {
+  white-space: nowrap;
+}
+
+.exp-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.exp-actions span {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 7px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  color: var(--info);
+}
+
+.reg-pdf {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel-slide {
+    transform: none;
+    transition: none;
+  }
 }
 
 /* Desktop Mockup */
@@ -1660,10 +1969,14 @@ select {
     min-height: 44px;
   }
 
-  /* three showcase tabs share one row */
+  /* four showcase tabs: two rows of two */
   .showcase-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .medical-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .showcase-tab {
@@ -1842,6 +2155,24 @@ select {
 
   .desktop-grid {
     grid-template-columns: 1fr;
+  }
+
+  /* on a phone the counter screen shows just the bill, so it is no taller than the phone screens */
+  .carousel-slide .desktop-left {
+    display: none;
+  }
+
+  /* four tabs scroll sideways instead of wrapping into a tall block */
+  .carousel-tabs {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .carousel-tabs .preview-tab {
+    flex: 0 0 auto;
+    padding: 8px 14px;
   }
 
   .trust-strip {
@@ -2212,6 +2543,57 @@ select {
   }
 }
 
+/* Medical shops section */
+.eyebrow-medical {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.medical-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.medical-card {
+  gap: 10px;
+}
+
+.medical-card h3 {
+  font-size: 17px;
+}
+
+.medical-tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--info-soft);
+  color: var(--info);
+  font-weight: 800;
+}
+
+.medical-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+@media (max-width: 640px) {
+  .medical-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .medical-ctas .btn {
+    width: 100%;
+  }
+}
+
 .plan-demo-link {
   display: block;
   margin: 10px auto 0;
@@ -2229,4 +2611,141 @@ select {
   font-size: 13px;
   line-height: 1.45;
   color: #5b6b62;
+}
+
+/* Who it's for: shop types */
+.section-shops {
+  padding-bottom: 24px;
+}
+
+.shops-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.shop-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.shop-card:hover {
+  transform: translateY(-3px);
+  border-color: #c7dccd;
+  box-shadow: 0 18px 40px rgba(21, 36, 27, 0.1);
+}
+
+.shop-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.shop-card h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.shop-card .service-list {
+  flex: 1;
+}
+
+.shop-status {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.shop-status-ready {
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+}
+
+.shop-status-dedicated {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.shop-status-basics {
+  background: var(--accent-soft);
+  color: var(--warning);
+}
+
+.shop-card-link {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--primary);
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.shop-card-link:hover,
+.shop-card-link:focus-visible {
+  color: var(--primary-dark);
+  text-decoration: underline;
+}
+
+@media (max-width: 960px) {
+  .shops-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .shops-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-card,
+  .shop-card:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* On phones the slides differ a lot in height: show only the current one at its own height
+   (no empty band under the short ones). Autoplay pauses when the hero is off screen. */
+@media (max-width: 680px) {
+  .carousel-slide:not(.is-active) {
+    display: none;
+  }
+
+  .carousel-slide.is-active {
+    animation: slide-in 0.4s ease;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel-slide.is-active {
+    animation: none;
+  }
 }

@@ -1,4 +1,4 @@
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -32,6 +32,7 @@ import { useSync } from '@/sync/SyncProvider';
 import { colors } from '@/theme/colors';
 import { friendlyError } from '@/utils/errors';
 import { trimZeros } from '@/utils/format';
+import { showAlert } from '@/utils/alert';
 
 const SORTS = {
   name_asc: { label: 'Name A–Z', sort: 'name', order: 'asc' },
@@ -180,7 +181,7 @@ function StockListScreen({ medical }: { medical: boolean }) {
       if (canAdd && !isNetworkFailure(err)) {
         promptMissing(code);
       } else {
-        Alert.alert('Barcode not found', friendlyError(err));
+        showAlert('Barcode not found', friendlyError(err));
       }
     }
   }
@@ -191,10 +192,10 @@ function StockListScreen({ medical }: { medical: boolean }) {
 
   function promptMissing(code: string) {
     if (!canAdd) {
-      Alert.alert('Barcode not found', `No ${noun} matches barcode ${code}.`);
+      showAlert('Barcode not found', `No ${noun} matches barcode ${code}.`);
       return;
     }
-    Alert.alert(
+    showAlert(
       medical ? 'Medicine not found' : 'Product not found',
       `No ${noun} has barcode ${code}. Would you like to add a new ${noun} with this barcode?`,
       [

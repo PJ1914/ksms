@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { getData, postData } from '@/api/client';
 import type { DeviceRow } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
@@ -24,6 +24,7 @@ import { colors } from '@/theme/colors';
 import { friendlyError } from '@/utils/errors';
 import { formatDateTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
+import { showAlert } from '@/utils/alert';
 
 type Action = 'revoke' | 'restore' | 'release';
 
@@ -44,7 +45,7 @@ export default function DevicesScreen() {
   }, []);
 
   function run(d: DeviceRow, action: Action, title: string, body: string, confirm: string) {
-    Alert.alert(title, body, [
+    showAlert(title, body, [
       { text: 'Keep as it is', style: 'cancel' },
       {
         text: confirm,

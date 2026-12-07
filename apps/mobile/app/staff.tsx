@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { getData } from '@/api/client';
 import type { Employee, InvitationRow } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
@@ -23,6 +23,7 @@ import { useStaffPref } from '@/prefs/staff-pref';
 import { illustrations } from '@/theme/art';
 import { friendlyError } from '@/utils/errors';
 import { formatDateTime } from '@/utils/format';
+import { showAlert } from '@/utils/alert';
 
 /** The people who work in the shop, their roles, and the invitations waiting to be used. */
 export default function StaffScreen() {
@@ -45,7 +46,7 @@ export default function StaffScreen() {
   );
 
   function cancelInvite(inv: InvitationRow) {
-    Alert.alert('Cancel this invitation?', `The code sent to ${inv.phone} will stop working.`, [
+    showAlert('Cancel this invitation?', `The code sent to ${inv.phone} will stop working.`, [
       { text: 'Keep it', style: 'cancel' },
       {
         text: 'Cancel invitation',
