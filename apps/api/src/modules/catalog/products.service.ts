@@ -73,6 +73,7 @@ const LIST_INCLUDE = {
   category: { select: { id: true, name: true } },
   barcodes: { take: 1, orderBy: { createdAt: 'asc' }, select: { barcode: true } },
   prices: { where: { quantity: 1, isActive: true }, select: { unitId: true, price: true } },
+  conversions: { where: { isSaleUnit: true }, select: { unitId: true } },
 } satisfies Prisma.ProductInclude;
 type ProductListRow = Prisma.ProductGetPayload<{ include: typeof LIST_INCLUDE }>;
 
@@ -94,6 +95,8 @@ const listItem = (p: ProductListRow) => ({
   gstRatePercent: fx(p.gstRatePercent, 4),
   primaryBarcode: p.barcodes[0]?.barcode ?? null,
   basePrice: fx(p.prices.find((x) => x.unitId === p.baseUnitId)?.price, MONEY_SCALE), // price of 1 base unit
+  /** Sold in a pack (box, bag, crate) as well as the base unit: the bill asks which. */
+  hasSalePacks: p.conversions.some((c) => c.unitId !== p.baseUnitId),
   version: p.version,
   updatedAt: p.updatedAt,
 });

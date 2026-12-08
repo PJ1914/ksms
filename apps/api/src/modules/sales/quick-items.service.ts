@@ -13,6 +13,8 @@ export interface QuickProduct {
   baseUnit: { id: string; code: string };
   /** Price of one base unit, or null when the product has none (it then needs the full picker). */
   basePrice: string | null;
+  /** Also sold in a pack (box, bag, crate): the counter asks which unit instead of adding one base unit. */
+  hasSalePacks: boolean;
 }
 
 export interface LastBillLine {
@@ -36,13 +38,23 @@ export class QuickItemsService {
   async frequent(t: TenantContext): Promise<{ items: QuickProduct[] }> {
     const branchId = branchOf(t);
     const rows = await this.prisma.$queryRaw<
-      { id: string; name: string; unit_id: string; unit_code: string; base_price: string | null }[]
+      {
+        id: string;
+        name: string;
+        unit_id: string;
+        unit_code: string;
+        base_price: string | null;
+        has_sale_packs: boolean;
+      }[]
     >`
       SELECT p.id, p.name, u.id AS unit_id, u.code AS unit_code,
              (SELECT pr.price::text FROM product_unit_prices pr
                WHERE pr.product_id = p.id AND pr.unit_id = p.base_unit_id
                  AND pr.quantity = 1 AND pr.is_active
-               LIMIT 1) AS base_price
+               LIMIT 1) AS base_price,
+             EXISTS (SELECT 1 FROM product_unit_conversions c
+                      WHERE c.product_id = p.id AND c.is_sale_unit
+                        AND c.unit_id <> p.base_unit_id) AS has_sale_packs
       FROM sale_items i
       JOIN sales s ON s.id = i.sale_id
       JOIN products p ON p.id = i.product_id
@@ -62,6 +74,7 @@ export class QuickItemsService {
         name: r.name,
         baseUnit: { id: r.unit_id, code: r.unit_code },
         basePrice: r.base_price,
+        hasSalePacks: r.has_sale_packs,
       })),
     };
   }

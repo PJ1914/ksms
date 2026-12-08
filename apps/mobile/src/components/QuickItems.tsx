@@ -15,6 +15,8 @@ export interface QuickProduct {
   name: string;
   baseUnit: { id: string; code: string };
   basePrice: string | null;
+  /** Also sold in a pack: a tap opens the unit picker instead of adding one base unit. */
+  hasSalePacks?: boolean;
 }
 
 export interface LastBillLine {

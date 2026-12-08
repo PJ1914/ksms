@@ -545,6 +545,25 @@ suite('Catalogue: products, units, prices, barcodes (real database)', () => {
 
   // ---------- conversions & prices ----------
   describe('changing conversions and prices', () => {
+    it('the product list says when a product is also sold in a pack (hasSalePacks)', async () => {
+      const p = (
+        await create(rice({ name: 'Pack flag test', conversions: [], prices: [] })).expect(201)
+      ).body.data;
+      const row = async () =>
+        (
+          await A.get(`/products?q=${encodeURIComponent('Pack flag test')}`).expect(200)
+        ).body.data.find((r: { id: string }) => r.id === p.id);
+      expect((await row()).hasSalePacks).toBe(false);
+      await A.post(`/products/${p.id}/conversions`, {
+        unitId: U.BAG,
+        factorToBase: '25',
+        isSaleUnit: false,
+      }).expect(201);
+      expect((await row()).hasSalePacks).toBe(false); // bought in bags only
+      await A.patch(`/products/${p.id}/conversions/${U.BAG}`, { isSaleUnit: true }).expect(200);
+      expect((await row()).hasSalePacks).toBe(true);
+    });
+
     it('adds, updates and removes conversions with an audit trail; the base unit is protected', async () => {
       const p = (await create(rice({ name: 'Conv test' })).expect(201)).body.data;
       const added = (

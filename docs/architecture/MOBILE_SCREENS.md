@@ -226,5 +226,6 @@ Top to bottom (`app/(tabs)/index.tsx`, parts in `src/components/HomeParts.tsx`, 
   cost from movements for other roles.
 - **Pack sizes** (product page, `product.manage`): add, resize, remove (refused while a price or barcode uses it),
   bought / sold flags, and for a sold pack its selling price and an optional barcode. While typing a price the
-  screen warns if it is below the buying cost of that many base units (only for roles that see cost). Billing still
-  sells in the base unit; choosing a pack on the bill is not built yet.
+  screen warns if it is below the buying cost of that many base units (only for roles that see cost). On the bill, a
+  product that is also sold in a pack (`hasSalePacks` on product list rows and "Sold most often") opens the picker
+  instead of adding one base unit, so the cashier picks loose or the pack; the server prices the pack.

@@ -50,9 +50,9 @@ interface Quote {
   rounded: boolean;
 }
 
-/** Loose goods (weighed or measured) need a quantity; packets and pieces are added one at a time. */
-const LOOSE_UNITS = new Set(['kg', 'g', 'gm', 'l', 'ml', 'ltr', 'litre']);
-export const isLoose = (unitCode: string) => LOOSE_UNITS.has(unitCode.toLowerCase());
+import { goesStraightOnBill, isLoose } from '@/utils/counter';
+
+export { goesStraightOnBill, isLoose };
 
 export default function AddItemScreen() {
   // `productId` opens that product's quantity picker straight away (a loose item tapped on the bill screen)
@@ -126,7 +126,7 @@ export function ProductPicker({
 
   /** Packets go straight on the bill; loose goods and unpriced items open the quantity picker. */
   const pick = (item: QuickProduct) =>
-    item.basePrice && !isLoose(item.baseUnit.code) ? quickAdd(item) : setSelected(item.id);
+    goesStraightOnBill(item) ? quickAdd(item) : setSelected(item.id);
 
   return (
     <View style={embedded ? styles.embedded : pageStyle}>

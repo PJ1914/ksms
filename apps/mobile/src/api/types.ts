@@ -10,6 +10,8 @@ export interface ProductRow {
   category: { id: string; name: string } | null;
   primaryBarcode: string | null;
   basePrice: string | null;
+  /** Also sold in a pack (box, bag, crate): tapping it asks which unit. */
+  hasSalePacks?: boolean;
   trackBatch: boolean;
   trackExpiry: boolean;
 }

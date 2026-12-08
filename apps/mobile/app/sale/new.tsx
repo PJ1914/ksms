@@ -23,7 +23,7 @@ import { useCart } from '@/cart/CartProvider';
 import { RxSheet } from '@/pharmacy/RxSheet';
 import { todayInIndia } from '@/utils/today';
 import Decimal from 'decimal.js';
-import { isLoose, ProductPicker } from './add-item';
+import { goesStraightOnBill, ProductPicker } from './add-item';
 import { DiscountField } from '@/components/DiscountField';
 import { FrequentItems, LastBillCard, type QuickProduct } from '@/components/QuickItems';
 import { useShortcut } from '@/hooks/useShortcut';
@@ -238,7 +238,7 @@ export default function NewBillScreen() {
 
   /** A packet goes straight on the bill; loose goods (and unpriced items) open the quantity picker. */
   function quickPick(item: QuickProduct) {
-    if (item.basePrice && !isLoose(item.baseUnit.code)) {
+    if (goesStraightOnBill(item)) {
       haptic('tap');
       add({
         productId: item.id,
