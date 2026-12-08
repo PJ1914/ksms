@@ -4,10 +4,14 @@ import { FlatList } from 'react-native';
 import { query } from '@/api/client';
 import { useAuth } from '@/auth/AuthProvider';
 import { ListFooter } from '@/components/ListFooter';
-import { Choice, EmptyState, ErrorText, ListRow, Loading, Page, SearchBox } from '@/components/ui';
+import { FilterBar } from '@/components/Filters';
+import { EmptyState, ErrorText, ListRow, Loading, Page, SearchBox } from '@/components/ui';
 import { usePagedList } from '@/hooks/useLoad';
 import { formatINR } from '@/utils/currency';
+import { type FilterSection, type FilterValues, filterDefaults } from '@/utils/filters';
+import { invoiceQuery } from '@/utils/list-queries';
 import { formatDateTime } from '@/utils/format';
+import { todayInIndia } from '@/utils/today';
 
 interface Inv {
   id: string;
@@ -22,20 +26,42 @@ interface Inv {
   taxTotal: string;
 }
 
-const TYPES = [
-  { key: '', label: 'All' },
-  { key: 'GST', label: 'GST invoices' },
-  { key: 'BILL_OF_SUPPLY', label: 'Bill of supply' },
-  { key: 'NORMAL', label: 'Plain bills' },
-] as const;
+/** Date, invoice type and issued/cancelled: the filters the accountant asks for. */
+const SECTIONS: readonly FilterSection[] = [
+  { kind: 'date', key: 'date', title: 'Date' },
+  {
+    kind: 'choice',
+    key: 'type',
+    title: 'Type',
+    default: 'all',
+    options: [
+      { key: 'all', label: 'All' },
+      { key: 'GST', label: 'GST invoices' },
+      { key: 'BILL_OF_SUPPLY', label: 'Bill of supply' },
+      { key: 'NORMAL', label: 'Plain bills' },
+    ],
+  },
+  {
+    kind: 'choice',
+    key: 'status',
+    title: 'Status',
+    default: 'all',
+    options: [
+      { key: 'all', label: 'All' },
+      { key: 'ISSUED', label: 'Issued' },
+      { key: 'CANCELLED', label: 'Cancelled' },
+    ],
+  },
+];
 
 /** Invoice register: find any GST invoice by number, type or status. Tap one to open its bill and PDF. */
 export default function InvoicesScreen() {
   const { can, isMedical } = useAuth();
-  const [type, setType] = useState<(typeof TYPES)[number]['key']>('');
+  const [filters, setFilters] = useState<FilterValues>({});
   const [q, setQ] = useState('');
+  const values = { ...filterDefaults(SECTIONS), ...filters };
   const list = usePagedList<Inv>(
-    can('sale.read') ? `/invoices${query({ type, q: q.trim() })}` : null,
+    can('sale.read') ? `/invoices${query(invoiceQuery(values, q, todayInIndia()))}` : null,
     25,
   );
   return (
@@ -50,7 +76,7 @@ export default function InvoicesScreen() {
         ListHeaderComponent={
           <>
             <SearchBox value={q} onChangeText={setQ} placeholder="Invoice number" />
-            <Choice options={TYPES} value={type} onChange={setType} />
+            <FilterBar sections={SECTIONS} values={values} onChange={setFilters} />
             <ErrorText message={list.error} />
             {list.loading && list.items.length === 0 ? <Loading /> : null}
           </>

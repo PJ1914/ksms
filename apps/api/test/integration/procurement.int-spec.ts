@@ -1065,6 +1065,18 @@ suite('Procurement (real database)', () => {
         await api(shop.token).get(`/supplier-payments?supplierId=${sup.id}`).expect(200)
       ).body;
       expect(list.meta.total).toBe(3);
+      // "paid by" filter: every payment here was cash (the reversal keeps the method)
+      const byMethod = async (m: string) =>
+        (
+          await api(shop.token)
+            .get(`/supplier-payments?supplierId=${sup.id}&method=${m}`)
+            .expect(200)
+        ).body.meta.total;
+      expect(await byMethod('CASH')).toBe(3);
+      expect(await byMethod('UPI')).toBe(0);
+      expect(
+        errCode(await api(shop.token).get('/supplier-payments?method=BARTER').expect(400)),
+      ).toBe('VALIDATION_ERROR');
       await expectBooksAgree();
     });
   });

@@ -176,7 +176,13 @@ export function ProductDetailPane({ id, embedded }: { id: string; embedded?: boo
         </>
       ) : null}
 
-      {can('product.manage') ? <PackSizes product={p} onChanged={() => void reload()} /> : null}
+      {can('product.manage') ? (
+        <PackSizes
+          product={p}
+          onChanged={() => void reload()}
+          unitCost={stock?.averageCost ?? stock?.lastBuyingCost ?? null}
+        />
+      ) : null}
 
       {stock && stock.batches.length > 0 ? (
         <>
@@ -244,6 +250,18 @@ export function ProductDetailPane({ id, embedded }: { id: string; embedded?: boo
               ))}
             </Group>
           )}
+          {stock.recentMovements.length > 0 ? (
+            <Button
+              title="See all movements"
+              variant="secondary"
+              onPress={() =>
+                router.push({
+                  pathname: '/stock-history',
+                  params: { productId: p.id, productName: p.name },
+                })
+              }
+            />
+          ) : null}
         </>
       ) : null}
     </Screen>

@@ -71,6 +71,8 @@ Goods go out through the same inventory engine (type `PURCHASE_RETURN`), and the
 - Leave out `allocations` to settle the **oldest unpaid purchases first**, or choose which purchases to pay. Whatever is not matched stays as an **advance** (the supplier balance goes negative) and is used by later purchases.
 - Writes in one transaction: payment (with a `PV/<year>/<number>` voucher number), allocations, a cashbook line on the branch's cash register (the one created with the branch, "Main Register"), and the ledger line.
 - A mistake is undone by **reversing** the payment: an opposite payment, cashbook line and ledger line. The original is marked reversed. Nothing is deleted or edited. A payment can be reversed only from the branch it was made in (`X-Branch-Id` required).
+- `GET /supplier-payments` lists payments newest first, filtered by `supplierId`, `method` (how it was paid) and `from`/`to` (payment date).
+- In the app: More → Supplier payments. The Sort & filter sheet filters by date, supplier and "paid by". Tapping a payment offers **Reverse** with a required reason; the confirmation says the amount owed goes back up, bills it paid show as unpaid again and the cashbook gets a reversing line. Reversed payments carry a "Reversed" badge and cannot be reversed again (`PAYMENT_ALREADY_REVERSED`).
 
 ## The supplier ledger
 

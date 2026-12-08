@@ -257,6 +257,19 @@ function StockListScreen({ medical }: { medical: boolean }) {
             <Ionicons name="chevron-forward" size={18} color={colors.primary} />
           </Pressable>
         ) : null}
+        {!expiring && can('stock.read') ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/stock-history')}
+            style={({ pressed }) => [styles.orderBtn, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="swap-vertical-outline" size={18} color={colors.primary} />
+            <Text style={styles.orderText}>
+              {can('report.inventory') ? 'Stock history and stock value' : 'Stock history'}
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.primary} />
+          </Pressable>
+        ) : null}
         {expiring ? (
           <ExpiringList medical={medical} />
         ) : (

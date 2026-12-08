@@ -283,6 +283,7 @@ export class ReversePaymentDto {
 
 export class PaymentsQuery extends PageQuery {
   @IsOptional() @IsUUID() supplierId?: string;
+  @IsOptional() @IsIn(PAYMENT_METHODS) method?: PaymentMethodName;
   @IsOptional() @Matches(DATE) from?: string;
   @IsOptional() @Matches(DATE) to?: string;
 }

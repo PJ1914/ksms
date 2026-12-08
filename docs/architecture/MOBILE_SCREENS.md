@@ -151,7 +151,7 @@ animations" setting is on. It plays once per launch (not when switching back to 
   product are joined; products no longer sold are left out. Today's prices apply, because the bill is priced again
   by the server (preview and checkout), never from the old bill.
 
-## Sort & filter (Stock, Khata, Suppliers, Purchases, Expenses, Cashbook, Collections)
+## Sort & filter (Stock, Khata, Suppliers, Purchases, Expenses, Cashbook, Collections, Invoices, Supplier payments, Stock history)
 
 > Stock: category, stock level and product status take several choices at once (a product matching any chosen option is listed); sort also offers first added to last, last added to first, and recently / long ago modified. Khata adds the same two modified sorts.
 
@@ -166,15 +166,18 @@ One pattern on every list, like a shopping or files app (`src/components/Filters
   Nothing changes until **Show results**; **Clear all** resets the filters but keeps the sort.
 - Date choices are India-calendar days, sent as `from`/`to`.
 
-| Screen      | Sort                                     | Filters                                                                               |
-| ----------- | ---------------------------------------- | ------------------------------------------------------------------------------------- |
-| Stock       | Name A–Z / Z–A, least / most stock first | Stock level (low, out of stock, in stock, expiring in 30 days), category, status      |
-| Khata       | Name, owes most / least, new / old       | Balance (owe money, paid ahead, all clear), owes at least ₹, active / switched off    |
-| Suppliers   | Name, I owe most / least, new / old      | I owe money, active / switched off                                                    |
-| Purchases   | (newest first)                           | Status, still to pay, purchase date; plus a search box (purchase or supplier bill no) |
-| Expenses    | (newest first)                           | Date, category, paid by, hide cancelled                                               |
-| Cashbook    | (newest first)                           | Date, type of entry, money by (the totals card follows the filters)                   |
-| Collections | (newest first)                           | Date, status, paid by                                                                 |
+| Screen            | Sort                                     | Filters                                                                                |
+| ----------------- | ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| Stock             | Name A–Z / Z–A, least / most stock first | Stock level (low, out of stock, in stock, expiring in 30 days), category, status       |
+| Khata             | Name, owes most / least, new / old       | Balance (owe money, paid ahead, all clear), owes at least ₹, active / switched off     |
+| Suppliers         | Name, I owe most / least, new / old      | I owe money, active / switched off                                                     |
+| Purchases         | (newest first)                           | Status, still to pay, purchase date; plus a search box (purchase or supplier bill no)  |
+| Expenses          | (newest first)                           | Date, category, paid by, hide cancelled                                                |
+| Cashbook          | (newest first)                           | Date, type of entry, money by (the totals card follows the filters)                    |
+| Collections       | (newest first)                           | Date, status, paid by                                                                  |
+| Invoices          | (newest first)                           | Date, type (GST, bill of supply, plain), status (issued / cancelled); search by number |
+| Supplier payments | (newest first)                           | Date, supplier, paid by                                                                |
+| Stock history     | (newest first)                           | Date, movement type; one product when opened from a product's "See all movements"      |
 
 Stock keeps its category picture chips as a shortcut (the same filter as in the sheet). The Home "Low stock" tile
 opens Stock already filtered to low stock (`?level=low`). Khata's offline list applies the same filters to the
@@ -210,3 +213,18 @@ Top to bottom (`app/(tabs)/index.tsx`, parts in `src/components/HomeParts.tsx`, 
   lines), who it was for, the bill number and time, the total and a Cash / UPI / Khata tag; a tap opens the bill.
 - The tablet and desktop Home keeps its own compact layout; it gains the "Buying price missing" row and the Low stock
   and Expiring links open the filtered Stock list.
+
+## Registers and pack sizes (issues #9, #10, #12, #13)
+
+- **Invoice register** (More → Invoices, `sale.read`): every invoice of the branch, cancelled ones marked. Tap one to
+  open its bill and share the PDF.
+- **Supplier payments** (More, `supplier.read`; Reverse needs `supplier.payment`): see "Supplier payments" in
+  `PROCUREMENT_WORKFLOW.md`.
+- **Stock history** (Stock tab → "Stock history", More, or a product's "See all movements"; `stock.read`): every
+  movement with quantity, who, when and why, paged. The "Stock is worth (at cost)" card is the same
+  `/inventory/valuation` total as the Stock report and only shows for `report.inventory`; the server also strips
+  cost from movements for other roles.
+- **Pack sizes** (product page, `product.manage`): add, resize, remove (refused while a price or barcode uses it),
+  bought / sold flags, and for a sold pack its selling price and an optional barcode. While typing a price the
+  screen warns if it is below the buying cost of that many base units (only for roles that see cost). Billing still
+  sells in the base unit; choosing a pack on the bill is not built yet.

@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { query } from '@/api/client';
+import { getData, query } from '@/api/client';
+import type { SupplierRow } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import {
   Badge,
@@ -14,12 +15,16 @@ import {
   Loading,
   Page,
 } from '@/components/ui';
+import { FilterBar } from '@/components/Filters';
 import { ListFooter } from '@/components/ListFooter';
-import { usePagedList } from '@/hooks/useLoad';
+import { useLoad, usePagedList } from '@/hooks/useLoad';
 import { useSubmit } from '@/hooks/useSubmit';
 import { colors } from '@/theme/colors';
 import { formatINR } from '@/utils/currency';
+import { type FilterSection, type FilterValues, filterDefaults } from '@/utils/filters';
 import { formatDateTime } from '@/utils/format';
+import { supplierPaymentQuery } from '@/utils/list-queries';
+import { todayInIndia } from '@/utils/today';
 import { FlatList } from 'react-native';
 
 interface Row {
@@ -35,11 +40,54 @@ interface Row {
   paidAt: string;
 }
 
+const METHODS = [
+  { key: 'all', label: 'All' },
+  { key: 'CASH', label: 'Cash' },
+  { key: 'UPI', label: 'UPI' },
+  { key: 'CARD', label: 'Card' },
+  { key: 'BANK_TRANSFER', label: 'Bank transfer' },
+  { key: 'OTHER', label: 'Other' },
+] as const;
+
+/** Supplier, date and how it was paid. Suppliers come from the shop. */
+function paymentSections(suppliers: SupplierRow[]): FilterSection[] {
+  return [
+    { kind: 'date', key: 'date', title: 'Date' },
+    ...(suppliers.length
+      ? [
+          {
+            kind: 'choice' as const,
+            key: 'supplier',
+            title: 'Supplier',
+            default: 'all',
+            options: [
+              { key: 'all', label: 'All' },
+              ...suppliers.map((x) => ({ key: x.id, label: x.name })),
+            ],
+          },
+        ]
+      : []),
+    { kind: 'choice', key: 'method', title: 'Paid by', default: 'all', options: METHODS },
+  ];
+}
+
 /** Money paid to suppliers, newest first. A payment made by mistake is reversed with an opposite entry. */
 export default function SupplierPaymentsScreen() {
   const { can } = useAuth();
+  const [filters, setFilters] = useState<FilterValues>({});
+  const suppliers = useLoad(
+    () =>
+      can('supplier.read')
+        ? getData<SupplierRow[]>('/suppliers?pageSize=100&sort=name&order=asc')
+        : Promise.resolve([]),
+    [],
+  );
+  const sections = useMemo(() => paymentSections(suppliers.data ?? []), [suppliers.data]);
+  const values = { ...filterDefaults(sections), ...filters };
   const list = usePagedList<Row>(
-    can('supplier.read') ? `/supplier-payments${query({})}` : null,
+    can('supplier.read')
+      ? `/supplier-payments${query(supplierPaymentQuery(values, todayInIndia()))}`
+      : null,
     25,
   );
   const [open, setOpen] = useState<string | null>(null);
@@ -59,6 +107,7 @@ export default function SupplierPaymentsScreen() {
   return (
     <Page>
       <Stack.Screen options={{ title: 'Supplier payments' }} />
+      <FilterBar sections={sections} values={values} onChange={setFilters} />
       <ErrorText message={list.error} />
       {list.loading && list.items.length === 0 ? (
         <Loading />
@@ -108,8 +157,11 @@ export default function SupplierPaymentsScreen() {
                 {open === p.id ? (
                   <Card>
                     <Text style={{ color: colors.textMuted, marginBottom: 8 }}>
-                      Paid by mistake? This adds an opposite entry and puts the amount back on what
-                      you owe. Nothing is deleted.
+                      Paid by mistake? Reversing {formatINR(p.amount)} to{' '}
+                      {p.supplier?.name ?? 'this supplier'} adds an opposite entry: what you owe
+                      them goes back up by this amount, any bills it paid show as unpaid again, and
+                      the cashbook gets a reversing line. Nothing is deleted, and it cannot be
+                      reversed twice.
                     </Text>
                     <Field
                       label="Why? (at least 5 letters)"

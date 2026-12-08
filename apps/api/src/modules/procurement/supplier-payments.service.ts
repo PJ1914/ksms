@@ -275,6 +275,7 @@ export class SupplierPaymentsService {
       organizationId: t.organizationId,
       purpose: 'SUPPLIER_PAYMENT',
       ...(q.supplierId ? { supplierId: q.supplierId } : {}),
+      ...(q.method ? { method: q.method } : {}),
       ...(q.from || q.to ? { paidAt: timestampRange(q.from, q.to) } : {}),
     };
     const [rows, total] = await Promise.all([

@@ -1,12 +1,20 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { deleteData, getData, patchData, postData } from '@/api/client';
+import { deleteData, getData, patchData, postData, putData } from '@/api/client';
 import type { ProductDetail } from '@/api/types';
 import { Badge, Button, Card, Choice, ErrorText, Field, SectionTitle } from '@/components/ui';
 import { useLoad } from '@/hooks/useLoad';
 import { colors } from '@/theme/colors';
 import { friendlyError } from '@/utils/errors';
 import { trimZeros } from '@/utils/format';
+import {
+  isValidFactor,
+  isValidPrice,
+  packPrice,
+  packPriceWarning,
+  withPackPrice,
+} from '@/utils/pack-price';
+import { formatINR } from '@/utils/currency';
 
 interface Unit {
   id: string;
@@ -23,9 +31,12 @@ interface Unit {
 export function PackSizes({
   product,
   onChanged,
+  unitCost,
 }: {
   product: ProductDetail;
   onChanged: () => void;
+  /** Buying cost of one base unit; only passed for roles that may see cost. */
+  unitCost?: string | null;
 }) {
   const units = useLoad(() => getData<Unit[]>('/units'), []);
   const [unitId, setUnitId] = useState('');
@@ -36,6 +47,9 @@ export function PackSizes({
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [editFactor, setEditFactor] = useState('');
+  const [pricing, setPricing] = useState<string | null>(null);
+  const [price, setPrice] = useState('');
+  const [barcode, setBarcode] = useState('');
 
   const have = new Set(product.conversions.map((c) => c.unitId));
   const choices = (units.data ?? []).filter(
@@ -56,7 +70,21 @@ export function PackSizes({
       setBusy(false);
     }
   }
-  const okFactor = /^\d{1,9}(\.\d{1,6})?$/.test(factor) && Number(factor) > 0;
+  const okFactor = isValidFactor(factor);
+  const okBarcode = barcode.trim() === '' || /^[A-Za-z0-9._-]{3,64}$/.test(barcode.trim());
+
+  /** Sets the pack's price (the price list is replaced as a whole) and, if typed, adds its barcode. */
+  async function savePrice(unitId: string) {
+    await putData(`/products/${product.id}/prices`, {
+      prices: withPackPrice(product.prices, unitId, price.trim()),
+    });
+    if (barcode.trim()) {
+      await postData(`/products/${product.id}/barcodes`, { barcode: barcode.trim(), unitId });
+    }
+    setPricing(null);
+    setPrice('');
+    setBarcode('');
+  }
 
   return (
     <>
@@ -88,6 +116,43 @@ export function PackSizes({
                 {c.isSaleUnit ? <Badge text="sold" tone="good" /> : null}
               </View>
             </View>
+            {c.isSaleUnit ? (
+              <Text style={{ color: colors.textMuted, marginTop: 4 }}>
+                {packPrice(product.prices, c.unitId)
+                  ? `Sells at ${formatINR(packPrice(product.prices, c.unitId) as string)} a ${c.unitCode}`
+                  : `No price for a ${c.unitCode} yet`}
+              </Text>
+            ) : null}
+            {pricing === c.unitId ? (
+              <View style={{ marginTop: 8 }}>
+                <Field
+                  label={`Selling price of one ${c.unitCode}`}
+                  value={price}
+                  onChangeText={(t) => setPrice(t.replace(/[^0-9.]/g, ''))}
+                  keyboardType="decimal-pad"
+                />
+                {packPriceWarning(price, c.factorToBase, unitCost) ? (
+                  <Text style={{ color: colors.warning, marginBottom: 8 }}>
+                    {packPriceWarning(price, c.factorToBase, unitCost)}
+                  </Text>
+                ) : null}
+                <Field
+                  label="Barcode on this pack (optional)"
+                  value={barcode}
+                  onChangeText={setBarcode}
+                  autoCapitalize="none"
+                />
+                <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                  <Button
+                    title="Save price"
+                    busy={busy}
+                    disabled={!isValidPrice(price.trim()) || !okBarcode}
+                    onPress={() => run(() => savePrice(c.unitId))}
+                  />
+                  <Button title="Cancel" variant="secondary" onPress={() => setPricing(null)} />
+                </View>
+              </View>
+            ) : null}
             {editing === c.unitId ? (
               <View style={{ marginTop: 8 }}>
                 <Field
@@ -99,7 +164,7 @@ export function PackSizes({
                 <Button
                   title="Save"
                   busy={busy}
-                  disabled={!/^\d{1,9}(\.\d{1,6})?$/.test(editFactor) || Number(editFactor) <= 0}
+                  disabled={!isValidFactor(editFactor)}
                   onPress={() =>
                     run(() =>
                       patchData(`/products/${product.id}/conversions/${c.unitId}`, {
@@ -111,6 +176,18 @@ export function PackSizes({
               </View>
             ) : (
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                {c.isSaleUnit && pricing !== c.unitId ? (
+                  <Button
+                    title={packPrice(product.prices, c.unitId) ? 'Change price' : 'Set price'}
+                    variant="secondary"
+                    onPress={() => {
+                      setPricing(c.unitId);
+                      setPrice(packPrice(product.prices, c.unitId) ?? '');
+                      setBarcode('');
+                      setError(null);
+                    }}
+                  />
+                ) : null}
                 <Button
                   title="Change size"
                   variant="secondary"
