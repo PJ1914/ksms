@@ -14,6 +14,7 @@ import { icons } from '@/theme/art';
 import { colors } from '@/theme/colors';
 import { buyingFeedback } from '@/utils/buying';
 import { formatINR } from '@/utils/currency';
+import { describeScan, hasPackDetails, parseLabelCode, scanProblem } from '@/utils/label-scan';
 import { friendlyError } from '@/utils/errors';
 
 const FORMS = [
@@ -91,6 +92,7 @@ export default function NewMedicineScreen() {
   const [categoryId, setCategoryId] = useState<string>('');
 
   const [scanning, setScanning] = useState(false);
+  const [scanNote, setScanNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedCount, setSavedCount] = useState(0);
@@ -252,6 +254,7 @@ export default function NewMedicineScreen() {
         setLoose('');
         setBatch('');
         setExpiry('');
+        setScanNote(null);
         setMfd('');
         setSupplierId('');
         setBusy(false);
@@ -354,6 +357,12 @@ export default function NewMedicineScreen() {
             <Ionicons name="barcode-outline" size={24} color={colors.onPrimary} />
           </Pressable>
         </View>
+        {scanNote ? (
+          <Text style={styles.note}>
+            Read from the pack code: {scanNote}.{' '}
+            {hasStock ? 'Please check it.' : 'Enter the stock on the shelf to see these fields.'}
+          </Text>
+        ) : null}
         {barcodeOwner ? (
           <Pressable
             accessibilityRole="link"
@@ -556,9 +565,17 @@ export default function NewMedicineScreen() {
       <BarcodeScannerModal
         visible={scanning}
         title="Scan medicine barcode"
-        hint="Point the camera at the barcode on the strip or box."
+        hint="Point the camera at the barcode or QR code on the strip or box."
         onScanned={(code) => {
-          setBarcode(code);
+          const l = parseLabelCode(code);
+          if (l.barcode) setBarcode(l.barcode);
+          // a pack code that carries batch / dates fills those fields too; the user still checks them
+          if (l.batch) setBatch(l.batch);
+          if (l.expiry) setExpiry(l.expiry);
+          if (l.made) setMfd(l.made);
+          if (l.mrp) setMrp(l.mrp);
+          setScanNote(hasPackDetails(l) ? describeScan(l) : null);
+          setError(scanProblem(l));
           setScanning(false);
         }}
         onClose={() => setScanning(false)}

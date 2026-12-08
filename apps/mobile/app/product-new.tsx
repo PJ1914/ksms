@@ -23,6 +23,7 @@ import { icons } from '@/theme/art';
 import { colors, workspace } from '@/theme/colors';
 import { buyingFeedback } from '@/utils/buying';
 import { friendlyError } from '@/utils/errors';
+import { describeScan, hasPackDetails, parseLabelCode, scanProblem } from '@/utils/label-scan';
 import { todayInIndia } from '@/utils/today';
 import {
   SELL_BY,
@@ -63,6 +64,7 @@ export default function NewProductScreen() {
   const [openingCost, setOpeningCost] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const [scanning, setScanning] = useState(false);
+  const [scanNote, setScanNote] = useState<string | null>(null);
   const [gstRate, setGstRate] = useState<string>('NONE');
   const [hsnCode, setHsnCode] = useState('');
   const [minStockLevel, setMinStockLevel] = useState('');
@@ -187,6 +189,7 @@ export default function NewProductScreen() {
     setMinStockLevel('');
     setExpiry('no');
     setExpiryDate('');
+    setScanNote(null);
     setBarcodeOwner(null);
     setBusy(false);
   }
@@ -262,6 +265,9 @@ export default function NewProductScreen() {
             <Ionicons name="barcode-outline" size={24} color={colors.text} />
           </Pressable>
         </View>
+        {scanNote ? (
+          <Text style={styles.note}>Read from the pack code: {scanNote}. Please check it.</Text>
+        ) : null}
         {barcodeOwner ? (
           <Pressable
             accessibilityRole="link"
@@ -385,9 +391,18 @@ export default function NewProductScreen() {
       <BarcodeScannerModal
         visible={scanning}
         title="Scan product barcode"
-        hint="Point the camera at the packet barcode to fill it in."
+        hint="Point the camera at the packet barcode or QR code to fill it in."
         onScanned={(code) => {
-          setBarcode(code);
+          const l = parseLabelCode(code);
+          if (l.barcode) setBarcode(l.barcode);
+          // a pack code with an expiry date turns expiry tracking on and fills the date
+          if (l.expiryIso) {
+            setExpiry('yes');
+            setExpiryDate(l.expiryIso);
+          }
+          if (l.mrp) setMrp(l.mrp);
+          setScanNote(hasPackDetails(l) ? describeScan(l) : null);
+          setError(scanProblem(l));
           setScanning(false);
         }}
         onClose={() => setScanning(false)}

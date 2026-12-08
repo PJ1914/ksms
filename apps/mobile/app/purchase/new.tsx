@@ -25,6 +25,8 @@ import {
   SearchBox,
   SectionTitle,
 } from '@/components/ui';
+import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
+import { hasPackDetails, parseLabelCode } from '@/utils/label-scan';
 import { illustrations } from '@/theme/art';
 import { usePagedList } from '@/hooks/useLoad';
 import { useSubmit } from '@/hooks/useSubmit';
@@ -49,6 +51,8 @@ export default function NewPurchaseScreen() {
   const [receiveNow, setReceiveNow] = useState(true);
   const [lines, setLines] = useState<PurchaseLineForm[]>([]);
   const [meta, setMeta] = useState<Record<string, LineMeta>>({});
+  /** The line whose pack is being scanned for batch and expiry. */
+  const [scanKey, setScanKey] = useState<string | null>(null);
 
   const form: PurchaseForm = {
     supplierId,
@@ -171,6 +175,14 @@ export default function NewPurchaseScreen() {
               }
             />
             {m?.tracked ? (
+              <Button
+                title="Scan the pack for batch and expiry"
+                variant="secondary"
+                icon="scan"
+                onPress={() => setScanKey(l.key)}
+              />
+            ) : null}
+            {m?.tracked ? (
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <View style={{ flex: 1 }}>
                   <Field
@@ -198,6 +210,25 @@ export default function NewPurchaseScreen() {
           setLines((prev) => [...prev, line]);
           setMeta((prev) => ({ ...prev, [line.key]: m }));
         }}
+      />
+
+      <BarcodeScannerModal
+        visible={scanKey !== null}
+        title="Scan the pack"
+        hint="Point the camera at the QR code or barcode on the pack."
+        onScanned={(code) => {
+          const l = parseLabelCode(code);
+          if (scanKey && hasPackDetails(l)) {
+            patch(scanKey, {
+              ...(l.batch ? { batchNumber: l.batch } : {}),
+              ...(l.expiryIso ? { expiryDate: l.expiryIso } : {}),
+            });
+          } else {
+            setError('That code has no batch or expiry on it. Type them from the pack.');
+          }
+          setScanKey(null);
+        }}
+        onClose={() => setScanKey(null)}
       />
 
       <SectionTitle>Bill details</SectionTitle>

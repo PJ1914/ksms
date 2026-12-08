@@ -5,7 +5,18 @@ import { Button } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { haptic } from '@/utils/haptics';
 
-const BARCODE_TYPES = ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'qr'] as const;
+// datamatrix / itf14 carry the GS1 batch and expiry printed on medicine packs and cartons
+const BARCODE_TYPES = [
+  'ean13',
+  'ean8',
+  'upc_a',
+  'upc_e',
+  'code128',
+  'code39',
+  'qr',
+  'datamatrix',
+  'itf14',
+] as const;
 
 /**
  * Reusable single-scan camera modal (expo-camera) for attaching a barcode to a product

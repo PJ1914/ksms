@@ -23,6 +23,8 @@ import { pc } from '@/pharmacy/theme';
 import type { MedicineHit } from '@/pharmacy/types';
 import { formatINR } from '@/utils/currency';
 import { friendlyError } from '@/utils/errors';
+import { describeScan, hasPackDetails, parseLabelCode, scanProblem } from '@/utils/label-scan';
+import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
 
 interface Line {
   uid: string;
@@ -65,8 +67,77 @@ export default function ReceiveStockScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const key = useRef(newKey());
+  /** Which scan is open: 'add' a medicine by its pack, or the uid of the line to fill. */
+  const [scanFor, setScanFor] = useState<string | null>(null);
+  const [scanNote, setScanNote] = useState<string | null>(null);
 
-  const add = (med: MedicineHit) => {
+  /** Find the product a scanned pack code belongs to, trying each way the number may be stored. */
+  const productForCode = async (codes: string[]): Promise<{ id: string; name: string } | null> => {
+    for (const c of codes) {
+      try {
+        const r = await getData<{ product: { id: string; name: string } }>(
+          `/products/by-barcode/${encodeURIComponent(c)}`,
+        );
+        return r.product;
+      } catch {
+        // not under this spelling of the number; try the next
+      }
+    }
+    return null;
+  };
+
+  /** A scanned pack: add its medicine, or (for a line already on the form) fill that line. */
+  const onPackScanned = async (code: string) => {
+    const target = scanFor;
+    setScanFor(null);
+    const l = parseLabelCode(code);
+    setError(null);
+    const fill: Partial<Line> = {
+      ...(l.batch ? { batch: l.batch } : {}),
+      ...(l.expiry ? { expiry: l.expiry } : {}),
+      ...(l.made ? { mfd: l.made } : {}),
+      ...(l.mrp ? { mrp: l.mrp } : {}),
+    };
+    try {
+      const product = l.barcodes.length > 0 ? await productForCode(l.barcodes) : null;
+      if (target && target !== 'add') {
+        const line = lines.find((x) => x.uid === target);
+        if (product && line && product.id !== line.med.id) {
+          setError(`That pack is ${product.name}, not ${line.med.name}. Nothing was filled.`);
+          return;
+        }
+        if (!hasPackDetails(l)) {
+          setError('That code has no batch or expiry on it. Type them from the pack.');
+          return;
+        }
+        set(target, fill);
+        setScanNote(`${describeScan(l)} for ${line?.med.name ?? 'this line'}`);
+        return;
+      }
+      if (!product) {
+        setError(
+          l.barcode
+            ? 'No medicine has that barcode yet. Add the medicine first, or search for it by name.'
+            : (scanProblem(l) ?? 'That code does not name a medicine. Search for it by name.'),
+        );
+        return;
+      }
+      const hits = await getData<MedicineHit[]>(
+        `/pharmacy/search${query({ q: product.name, limit: 5 })}`,
+      );
+      const med = hits.find((x) => x.id === product.id);
+      if (!med) {
+        setError(`${product.name} is not a medicine you can receive stock for.`);
+        return;
+      }
+      add(med, fill);
+      setScanNote(hasPackDetails(l) ? `${describeScan(l)} for ${med.name}` : null);
+    } catch (e) {
+      setError(friendlyError(e));
+    }
+  };
+
+  const add = (med: MedicineHit, prefill: Partial<Line> = {}) => {
     const purchase = [...med.units.filter((u) => u.isPurchaseUnit)].sort((a, b) =>
       new Decimal(b.factorToBase).comparedTo(a.factorToBase),
     )[0];
@@ -90,6 +161,7 @@ export default function ReceiveStockScreen() {
         mfd: '',
         discount: '',
         gst: med.gstRatePercent ? new Decimal(med.gstRatePercent).toFixed() : '',
+        ...prefill,
       },
     ]);
     setSearch('');
@@ -245,6 +317,15 @@ export default function ReceiveStockScreen() {
         onChangeText={setSearch}
         placeholder="Add a medicine by brand or salt"
       />
+      <PButton
+        title="Scan a pack to add it"
+        icon="scan"
+        variant="soft"
+        onPress={() => setScanFor('add')}
+      />
+      {scanNote ? (
+        <Text style={s.sub}>Read from the pack code: {scanNote}. Please check it.</Text>
+      ) : null}
       {hits.map((h) => (
         <PCard key={h.id} onPress={() => add(h)}>
           <Text style={s.name}>{h.name}</Text>
@@ -312,6 +393,18 @@ export default function ReceiveStockScreen() {
               hint="As printed on the pack"
             />
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Scan the pack of ${l.med.name} to fill batch and expiry`}
+            onPress={() => setScanFor(l.uid)}
+            hitSlop={6}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}
+          >
+            <Ionicons name="scan" size={18} color={pc.teal} />
+            <Text style={[s.sub, { color: pc.teal, fontWeight: '700' }]}>
+              Scan pack for batch and expiry
+            </Text>
+          </Pressable>
           <View style={w.phone ? undefined : { flexDirection: 'row', gap: 12 }}>
             <PField
               style={{ flex: 1 }}
@@ -375,6 +468,13 @@ export default function ReceiveStockScreen() {
           </Text>
         </PCard>
       ) : null}
+      <BarcodeScannerModal
+        visible={scanFor !== null}
+        title={scanFor === 'add' ? 'Scan a medicine pack' : 'Scan the pack'}
+        hint="Point the camera at the QR code or barcode on the strip or box."
+        onScanned={(code) => void onPackScanned(code)}
+        onClose={() => setScanFor(null)}
+      />
       <SupplierSheet
         visible={supplierOpen}
         onClose={() => setSupplierOpen(false)}
