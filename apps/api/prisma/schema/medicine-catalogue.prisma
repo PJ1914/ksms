@@ -1,0 +1,77 @@
+// ===== Shared medicine catalogue (ADR-002, docs/architecture/MEDICINE_CATALOGUE.md) =====
+// Reference data shared by every shop. No organization_id, no prices, batches or expiry.
+// Read-only for the app (DB trigger); filled only by `pnpm --filter @ksms/api catalogue:import`.
+// Search uses raw SQL over expression trigram indexes defined in migration 20261209000000_medicine_catalogue.
+
+model MedicineCatalogueCompany {
+  id        Int                 @id @default(autoincrement())
+  name      String              @unique
+  medicines MedicineCatalogue[]
+
+  @@map("medicine_catalogue_companies")
+}
+
+model MedicineCataloguePack {
+  id        Int                 @id @default(autoincrement())
+  label     String              @unique
+  container String
+  quantity  Decimal?            @db.Decimal(12, 3)
+  unit      String
+  medicines MedicineCatalogue[]
+
+  @@map("medicine_catalogue_packs")
+}
+
+model MedicineCatalogueSubstance {
+  id           Int                                     @id @default(autoincrement())
+  name         String                                  @unique
+  compositions MedicineCatalogueCompositionSubstance[]
+
+  @@map("medicine_catalogue_substances")
+}
+
+model MedicineCatalogueComposition {
+  id         Int                                     @id @default(autoincrement())
+  text       String                                  @unique
+  incomplete Boolean                                 @default(false)
+  substances MedicineCatalogueCompositionSubstance[]
+  medicines  MedicineCatalogue[]
+
+  @@map("medicine_catalogue_compositions")
+}
+
+model MedicineCatalogueCompositionSubstance {
+  compositionId Int                          @map("composition_id")
+  composition   MedicineCatalogueComposition @relation(fields: [compositionId], references: [id], onDelete: Cascade)
+  position      Int                          @db.SmallInt
+  substanceId   Int                          @map("substance_id")
+  substance     MedicineCatalogueSubstance   @relation(fields: [substanceId], references: [id], onDelete: Restrict)
+  strength      String?
+
+  @@id([compositionId, position])
+  @@index([substanceId])
+  @@map("medicine_catalogue_composition_substances")
+}
+
+model MedicineCatalogue {
+  id            Int                           @id @default(autoincrement())
+  source        String
+  sourceId      String                        @map("source_id")
+  name          String
+  companyId     Int?                          @map("company_id")
+  company       MedicineCatalogueCompany?     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  compositionId Int?                          @map("composition_id")
+  composition   MedicineCatalogueComposition? @relation(fields: [compositionId], references: [id], onDelete: Restrict)
+  packId        Int?                          @map("pack_id")
+  pack          MedicineCataloguePack?        @relation(fields: [packId], references: [id], onDelete: Restrict)
+  form          String // TABLET | CAPSULE | SYRUP | INJECTION | OINTMENT | OTHER
+  dosageForm    String?                       @map("dosage_form")
+  packQuantity  Int?                          @map("pack_quantity")
+  topical       Boolean                       @default(false)
+  discontinued  Boolean                       @default(false)
+  importedAt    DateTime                      @default(now()) @map("imported_at") @db.Timestamptz(3)
+
+  @@unique([source, sourceId])
+  @@index([compositionId])
+  @@map("medicine_catalogue")
+}

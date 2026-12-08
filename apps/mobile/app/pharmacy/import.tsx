@@ -91,6 +91,14 @@ export default function ImportMedicinesScreen() {
         </>
       ) : (
         <>
+          <PCard onPress={() => router.replace('/pharmacy/catalogue-add' as never)} tone="good">
+            <Text style={{ color: pc.tealDark, fontWeight: '800' }}>
+              No list to paste? Pick from the medicine list
+            </Text>
+            <Text style={{ color: pc.inkSoft, fontSize: 13, marginTop: 2 }}>
+              Search by brand or salt and add many at once, with company, salt and pack filled in.
+            </Text>
+          </PCard>
           <PCard>
             <Text style={{ color: pc.inkSoft, fontSize: 13.5, lineHeight: 20 }}>
               Columns: Brand, Salt, Strength, Form, Pack, Manufacturer, Schedule, GST, HSN. A header

@@ -27,6 +27,8 @@ const ALLOWED: Record<string, string[]> = {
   procurement: ['audit', 'organization', 'catalog', 'inventory', 'finance'],
   // Medical shops: licences, medicine details, batch-MRP pricing, prescriptions and registers. Sales calls it.
   pharmacy: ['audit', 'catalog'],
+  // Shared, read-only medicine catalogue (ADR-002): reference data with no organization_id. Imports nothing.
+  'medicine-catalogue': [],
   sales: ['audit', 'organization', 'catalog', 'inventory', 'customers', 'finance', 'pharmacy'],
   reporting: [],
   sync: [],

@@ -15,6 +15,7 @@ import { DatabaseModule } from './database/database.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
+import { MedicineCatalogueModule } from './modules/medicine-catalogue/medicine-catalogue.module';
 import { PharmacyModule } from './modules/pharmacy/pharmacy.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ProcurementModule } from './modules/procurement/procurement.module';
@@ -120,6 +121,7 @@ function platformLoginEmail(req: { body?: unknown }): string | null {
     CollectionsModule,
     SalesModule,
     PharmacyModule,
+    MedicineCatalogueModule,
     ReportingModule,
     SyncModule,
     NotificationsModule,

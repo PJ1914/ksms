@@ -7,6 +7,12 @@ One application. Medical behaviour switches on **per shop** (`organizations.sett
 sign-up or by the platform admin), **per product** (`products.price_source = 'BATCH_MRP'`) and **per branch** (a drug
 licence exists). Kirana shops are untouched: every new column is nullable or defaulted and kirana bills run the old path.
 
+## Shared medicine catalogue
+
+Picking a medicine from the shared list (brand, salt, strength, company, form, pack; never prices) is described in
+`MEDICINE_CATALOGUE.md` and ADR-002. A pick is copied into the shop through `POST /pharmacy/medicines` or
+`/pharmacy/medicines/import`; schedules are suggestions the shop must confirm.
+
 ## Platform assignment (admin panel)
 
 `POST /admin/v1/shops/:orgId/business-type` (ADMIN only, reason required, audited) moves a shop between KIRANA,
