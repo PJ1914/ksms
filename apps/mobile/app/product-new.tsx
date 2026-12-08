@@ -23,7 +23,7 @@ import { icons } from '@/theme/art';
 import { colors, workspace } from '@/theme/colors';
 import { buyingFeedback } from '@/utils/buying';
 import { friendlyError } from '@/utils/errors';
-import { describeScan, hasPackDetails, parseLabelCode, scanProblem } from '@/utils/label-scan';
+import { type LabelScan, parseLabelCode, scanProblem, scanSummary } from '@/utils/label-scan';
 import { todayInIndia } from '@/utils/today';
 import {
   SELL_BY,
@@ -86,6 +86,20 @@ export default function NewProductScreen() {
       .then((r) => setUnits(r.data))
       .catch((e) => setError(friendlyError(e)));
   }, []);
+
+  /** Fill the form from a scanned code or a label photo; nothing is saved, the user checks it. */
+  function fillFromScan(l: LabelScan) {
+    if (l.barcode) setBarcode(l.barcode);
+    // an expiry date on the pack turns expiry tracking on and fills the date
+    if (l.expiryIso) {
+      setExpiry('yes');
+      setExpiryDate(l.expiryIso);
+    }
+    if (l.mrp) setMrp(l.mrp);
+    setScanNote(scanSummary(l));
+    setError(scanProblem(l));
+    setScanning(false);
+  }
 
   // Warn as soon as a barcode is already on another product, instead of only after Save.
   useEffect(() => {
@@ -265,9 +279,7 @@ export default function NewProductScreen() {
             <Ionicons name="barcode-outline" size={24} color={colors.text} />
           </Pressable>
         </View>
-        {scanNote ? (
-          <Text style={styles.note}>Read from the pack code: {scanNote}. Please check it.</Text>
-        ) : null}
+        {scanNote ? <Text style={styles.note}>{scanNote}</Text> : null}
         {barcodeOwner ? (
           <Pressable
             accessibilityRole="link"
@@ -392,19 +404,8 @@ export default function NewProductScreen() {
         visible={scanning}
         title="Scan product barcode"
         hint="Point the camera at the packet barcode or QR code to fill it in."
-        onScanned={(code) => {
-          const l = parseLabelCode(code);
-          if (l.barcode) setBarcode(l.barcode);
-          // a pack code with an expiry date turns expiry tracking on and fills the date
-          if (l.expiryIso) {
-            setExpiry('yes');
-            setExpiryDate(l.expiryIso);
-          }
-          if (l.mrp) setMrp(l.mrp);
-          setScanNote(hasPackDetails(l) ? describeScan(l) : null);
-          setError(scanProblem(l));
-          setScanning(false);
-        }}
+        onScanned={(code) => fillFromScan(parseLabelCode(code))}
+        onLabelRead={fillFromScan}
         onClose={() => setScanning(false)}
       />
     </>

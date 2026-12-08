@@ -26,7 +26,7 @@ import {
   SectionTitle,
 } from '@/components/ui';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
-import { hasPackDetails, parseLabelCode } from '@/utils/label-scan';
+import { type LabelScan, hasPackDetails, parseLabelCode, scanProblem } from '@/utils/label-scan';
 import { illustrations } from '@/theme/art';
 import { usePagedList } from '@/hooks/useLoad';
 import { useSubmit } from '@/hooks/useSubmit';
@@ -63,6 +63,22 @@ export default function NewPurchaseScreen() {
   };
   const patch = (key: string, p: Partial<PurchaseLineForm>) =>
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...p } : l)));
+
+  /** Fill the scanned line's batch and expiry from a pack code or a label photo. */
+  function fillLine(l: LabelScan) {
+    if (scanKey && hasPackDetails(l)) {
+      patch(scanKey, {
+        ...(l.batch ? { batchNumber: l.batch } : {}),
+        ...(l.expiryIso ? { expiryDate: l.expiryIso } : {}),
+      });
+      setError(null);
+    } else {
+      setError(
+        scanProblem(l) ?? 'That code has no batch or expiry on it. Type them from the pack.',
+      );
+    }
+    setScanKey(null);
+  }
 
   async function save() {
     const problem = validatePurchaseForm(form);
@@ -216,18 +232,8 @@ export default function NewPurchaseScreen() {
         visible={scanKey !== null}
         title="Scan the pack"
         hint="Point the camera at the QR code or barcode on the pack."
-        onScanned={(code) => {
-          const l = parseLabelCode(code);
-          if (scanKey && hasPackDetails(l)) {
-            patch(scanKey, {
-              ...(l.batch ? { batchNumber: l.batch } : {}),
-              ...(l.expiryIso ? { expiryDate: l.expiryIso } : {}),
-            });
-          } else {
-            setError('That code has no batch or expiry on it. Type them from the pack.');
-          }
-          setScanKey(null);
-        }}
+        onScanned={(code) => fillLine(parseLabelCode(code))}
+        onLabelRead={fillLine}
         onClose={() => setScanKey(null)}
       />
 

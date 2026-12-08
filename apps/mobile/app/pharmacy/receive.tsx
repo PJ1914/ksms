@@ -23,7 +23,13 @@ import { pc } from '@/pharmacy/theme';
 import type { MedicineHit } from '@/pharmacy/types';
 import { formatINR } from '@/utils/currency';
 import { friendlyError } from '@/utils/errors';
-import { describeScan, hasPackDetails, parseLabelCode, scanProblem } from '@/utils/label-scan';
+import {
+  type LabelScan,
+  hasPackDetails,
+  parseLabelCode,
+  scanProblem,
+  scanSummary,
+} from '@/utils/label-scan';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
 
 interface Line {
@@ -87,10 +93,9 @@ export default function ReceiveStockScreen() {
   };
 
   /** A scanned pack: add its medicine, or (for a line already on the form) fill that line. */
-  const onPackScanned = async (code: string) => {
+  const onPackScanned = async (l: LabelScan) => {
     const target = scanFor;
     setScanFor(null);
-    const l = parseLabelCode(code);
     setError(null);
     const fill: Partial<Line> = {
       ...(l.batch ? { batch: l.batch } : {}),
@@ -111,7 +116,7 @@ export default function ReceiveStockScreen() {
           return;
         }
         set(target, fill);
-        setScanNote(`${describeScan(l)} for ${line?.med.name ?? 'this line'}`);
+        setScanNote(`${line?.med.name ?? 'This line'}: ${scanSummary(l) ?? ''}`);
         return;
       }
       if (!product) {
@@ -131,7 +136,7 @@ export default function ReceiveStockScreen() {
         return;
       }
       add(med, fill);
-      setScanNote(hasPackDetails(l) ? `${describeScan(l)} for ${med.name}` : null);
+      setScanNote(hasPackDetails(l) ? `${med.name}: ${scanSummary(l) ?? ''}` : null);
     } catch (e) {
       setError(friendlyError(e));
     }
@@ -323,9 +328,7 @@ export default function ReceiveStockScreen() {
         variant="soft"
         onPress={() => setScanFor('add')}
       />
-      {scanNote ? (
-        <Text style={s.sub}>Read from the pack code: {scanNote}. Please check it.</Text>
-      ) : null}
+      {scanNote ? <Text style={s.sub}>{scanNote}</Text> : null}
       {hits.map((h) => (
         <PCard key={h.id} onPress={() => add(h)}>
           <Text style={s.name}>{h.name}</Text>
@@ -472,7 +475,9 @@ export default function ReceiveStockScreen() {
         visible={scanFor !== null}
         title={scanFor === 'add' ? 'Scan a medicine pack' : 'Scan the pack'}
         hint="Point the camera at the QR code or barcode on the strip or box."
-        onScanned={(code) => void onPackScanned(code)}
+        onScanned={(code) => void onPackScanned(parseLabelCode(code))}
+        // a label photo has no product code, so it can fill a line but not choose the medicine
+        onLabelRead={scanFor !== 'add' ? (l) => void onPackScanned(l) : undefined}
         onClose={() => setScanFor(null)}
       />
       <SupplierSheet

@@ -15,7 +15,13 @@ import type { ProductDetail, StockDetail } from '@/api/types';
 import { expiryFromTyped, stockText } from '@/pharmacy/stock-text';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
 import { SupplierPicker } from '@/components/SupplierPicker';
-import { describeScan, hasPackDetails, parseLabelCode } from '@/utils/label-scan';
+import {
+  type LabelScan,
+  hasPackDetails,
+  parseLabelCode,
+  scanProblem,
+  scanSummary,
+} from '@/utils/label-scan';
 import { Button, Choice, ErrorText, Field, FormHeader, Loading, Screen } from '@/components/ui';
 import { icons } from '@/theme/art';
 import { colors } from '@/theme/colors';
@@ -150,6 +156,24 @@ export default function StockAdjustScreen() {
   const feedback = buyingFeedback(costText, sellingPrice, `each ${priceCode}`);
 
   // medicines type dates as MM/YYYY (the last day of the month is the expiry)
+  /** Fill batch / dates / MRP from a scanned code or a label photo; the user checks them. */
+  function fillFromScan(l: LabelScan) {
+    if (hasPackDetails(l)) {
+      if (l.batch) setBatchNumber(l.batch);
+      const exp = isMedicine ? l.expiry : l.expiryIso;
+      if (exp) setExpiryDate(exp);
+      if (isMedicine && l.made) setMadeOn(l.made);
+      if (isMedicine && l.mrp) setMrp(l.mrp);
+      setScanNote(scanSummary(l));
+    } else {
+      setScanNote(null);
+      setError(
+        scanProblem(l) ?? 'That code has no batch or expiry on it. Type them from the pack.',
+      );
+    }
+    setScanning(false);
+  }
+
   const typedExpiry = isMedicine ? (expiryFromTyped(expiryDate) ?? '') : expiryDate;
   const madeIso = madeOn ? expiryFromTyped(madeOn) : null;
 
@@ -325,7 +349,7 @@ export default function StockAdjustScreen() {
           />
           {scanNote ? (
             <Text style={{ color: colors.textMuted, fontSize: 13, marginBottom: 10 }}>
-              Read from the pack code: {scanNote}. Please check it.
+              {scanNote}
             </Text>
           ) : null}
           <Field
@@ -401,21 +425,8 @@ export default function StockAdjustScreen() {
         visible={scanning}
         title="Scan the pack"
         hint="Point the camera at the QR code or barcode on the pack."
-        onScanned={(code) => {
-          const l = parseLabelCode(code);
-          if (hasPackDetails(l)) {
-            if (l.batch) setBatchNumber(l.batch);
-            const exp = isMedicine ? l.expiry : l.expiryIso;
-            if (exp) setExpiryDate(exp);
-            if (isMedicine && l.made) setMadeOn(l.made);
-            if (isMedicine && l.mrp) setMrp(l.mrp);
-            setScanNote(describeScan(l));
-          } else {
-            setScanNote(null);
-            setError('That code has no batch or expiry on it. Type them from the pack.');
-          }
-          setScanning(false);
-        }}
+        onScanned={(code) => fillFromScan(parseLabelCode(code))}
+        onLabelRead={fillFromScan}
         onClose={() => setScanning(false)}
       />
     </Screen>

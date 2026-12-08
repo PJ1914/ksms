@@ -14,7 +14,7 @@ import { icons } from '@/theme/art';
 import { colors } from '@/theme/colors';
 import { buyingFeedback } from '@/utils/buying';
 import { formatINR } from '@/utils/currency';
-import { describeScan, hasPackDetails, parseLabelCode, scanProblem } from '@/utils/label-scan';
+import { type LabelScan, parseLabelCode, scanProblem, scanSummary } from '@/utils/label-scan';
 import { friendlyError } from '@/utils/errors';
 
 const FORMS = [
@@ -133,6 +133,20 @@ export default function NewMedicineScreen() {
   const packN = counted ? Number(pack || '0') : 1;
   const looseWord = form === 'CAPSULE' ? 'capsule' : 'tablet';
   const packWord = counted ? 'strip' : form === 'SYRUP' ? 'bottle' : 'piece';
+
+  /** Fill the form from a scanned code or a label photo; nothing is saved, the user checks it. */
+  function fillFromScan(l: LabelScan) {
+    if (l.barcode) setBarcode(l.barcode);
+    if (l.batch) setBatch(l.batch);
+    if (l.expiry) setExpiry(l.expiry);
+    if (l.made) setMfd(l.made);
+    if (l.mrp) setMrp(l.mrp);
+    // "MRP ... PER 15 TABS": the MRP is for a strip of that many
+    if (l.packSize && counted) setPack(l.packSize);
+    setScanNote(scanSummary(l));
+    setError(scanProblem(l));
+    setScanning(false);
+  }
 
   // what one strip and one loose tablet sell for: the selling price if typed, else the MRP
   const mrpOk = money(mrp);
@@ -359,8 +373,8 @@ export default function NewMedicineScreen() {
         </View>
         {scanNote ? (
           <Text style={styles.note}>
-            Read from the pack code: {scanNote}.{' '}
-            {hasStock ? 'Please check it.' : 'Enter the stock on the shelf to see these fields.'}
+            {scanNote}
+            {hasStock ? '' : ' Enter the stock on the shelf to see the batch and dates.'}
           </Text>
         ) : null}
         {barcodeOwner ? (
@@ -566,18 +580,8 @@ export default function NewMedicineScreen() {
         visible={scanning}
         title="Scan medicine barcode"
         hint="Point the camera at the barcode or QR code on the strip or box."
-        onScanned={(code) => {
-          const l = parseLabelCode(code);
-          if (l.barcode) setBarcode(l.barcode);
-          // a pack code that carries batch / dates fills those fields too; the user still checks them
-          if (l.batch) setBatch(l.batch);
-          if (l.expiry) setExpiry(l.expiry);
-          if (l.made) setMfd(l.made);
-          if (l.mrp) setMrp(l.mrp);
-          setScanNote(hasPackDetails(l) ? describeScan(l) : null);
-          setError(scanProblem(l));
-          setScanning(false);
-        }}
+        onScanned={(code) => fillFromScan(parseLabelCode(code))}
+        onLabelRead={fillFromScan}
         onClose={() => setScanning(false)}
       />
     </>
