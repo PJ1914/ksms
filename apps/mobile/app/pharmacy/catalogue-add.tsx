@@ -12,7 +12,7 @@ import {
   subtitle,
   toImportRow,
 } from '@/pharmacy/catalogue';
-import { useCatalogueSearch } from '@/pharmacy/CatalogueSuggest';
+import { clearCatalogueCache, useCatalogueSearch } from '@/pharmacy/CatalogueSuggest';
 import {
   Chip,
   PButton,
@@ -95,6 +95,7 @@ export default function CatalogueAddScreen() {
       const rows = picked.map((p) => toImportRow(p.m, p.schedule!));
       const r = await postData<Result>('/pharmacy/medicines/import', { rows }, key.current);
       key.current = newKey();
+      clearCatalogueCache();
       setResult(r);
       setPicked([]);
       setQ('');

@@ -10,7 +10,7 @@ import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
 import { SupplierPicker } from '@/components/SupplierPicker';
 import { Button, Card, Choice, CONTENT_MAX, ErrorText, Field, FormHeader } from '@/components/ui';
 import { type CatalogueMedicine, saltLine, scheduleAdvice } from '@/pharmacy/catalogue';
-import { CatalogueSuggest } from '@/pharmacy/CatalogueSuggest';
+import { CatalogueSuggest, clearCatalogueCache } from '@/pharmacy/CatalogueSuggest';
 import { expiryFromTyped } from '@/pharmacy/stock-text';
 import { icons } from '@/theme/art';
 import { colors } from '@/theme/colors';
@@ -264,6 +264,7 @@ export default function NewMedicineScreen() {
         const detail = await getData<{ conversions: { unitId: string; unitCode: string }[] }>(
           `/products/${r.id}`,
         );
+        clearCatalogueCache();
         created.current = { id: r.id, name: r.name, units: detail.conversions };
       }
       const made = created.current;

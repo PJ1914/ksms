@@ -48,6 +48,9 @@ interface Row {
 /** Trigram indexes need 3 characters; shorter input would scan the whole table. */
 const MIN_KEY = 3;
 const STATUS_TTL_MS = 10 * 60_000;
+/** Matching ids are the same for every shop (reference data), so they are remembered briefly. */
+const IDS_TTL_MS = 5 * 60_000;
+const IDS_MAX = 500;
 
 /**
  * Shared, read-only medicine catalogue (ADR-002). Rows carry no organization_id: they are reference data.
@@ -56,6 +59,8 @@ const STATUS_TTL_MS = 10 * 60_000;
 @Injectable()
 export class MedicineCatalogueService {
   private statusCache: { at: number; medicines: number } | null = null;
+  /** query -> matching ids only. Never holds shop data: inShop is worked out per shop after the lookup. */
+  private readonly idsCache = new Map<string, { at: number; ids: number[] }>();
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -78,6 +83,21 @@ export class MedicineCatalogueService {
     const key = searchKey(q);
     if (key.length < MIN_KEY) return [];
     const take = Math.min(Math.max(limit, 1), 50);
+    const cacheKey = `${q.trim().toLowerCase()}|${take}`;
+    const hit = this.idsCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < IDS_TTL_MS) return this.load(t, hit.ids);
+    const ids = await this.findIds(q, key, take);
+    if (ids.length > 0 && this.idsCache.size >= IDS_MAX) {
+      const oldest = this.idsCache.keys().next().value;
+      if (oldest !== undefined) this.idsCache.delete(oldest);
+    }
+    // nothing found is not remembered: the list may be loaded a moment later
+    if (ids.length > 0) this.idsCache.set(cacheKey, { at: Date.now(), ids });
+    return this.load(t, ids);
+  }
+
+  /** The three ranked passes; no tenant data. */
+  private async findIds(q: string, key: string, take: number): Promise<number[]> {
     const ids: number[] = [];
     const add = (rows: { id: number }[]) => {
       for (const r of rows) if (!ids.includes(r.id)) ids.push(r.id);
@@ -118,7 +138,7 @@ export class MedicineCatalogueService {
           LIMIT ${take - ids.length}`,
       );
     }
-    return this.load(t, ids);
+    return ids;
   }
 
   async get(t: TenantContext, id: number): Promise<CatalogueMedicine> {
