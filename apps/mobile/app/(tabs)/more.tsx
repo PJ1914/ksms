@@ -81,6 +81,12 @@ function MoreScreen() {
               show: can('pharmacy.manage'),
             },
             {
+              title: 'Add from medicine list',
+              icon: 'list-outline',
+              href: '/pharmacy/catalogue-add',
+              show: can('pharmacy.manage'),
+            },
+            {
               title: 'Import medicines',
               icon: 'cloud-upload-outline',
               href: '/pharmacy/import',

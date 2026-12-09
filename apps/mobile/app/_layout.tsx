@@ -237,6 +237,7 @@ function RootStack() {
               options={{ ...SCREEN_OPTIONS, title: 'Add medicine', presentation: 'modal' }}
             />
             <Stack.Screen name="pharmacy/import" options={{ headerShown: false }} />
+            <Stack.Screen name="pharmacy/catalogue-add" options={{ headerShown: false }} />
             <Stack.Screen name="pharmacy/stock-count" options={{ headerShown: false }} />
             <Stack.Screen name="pharmacy/reorder" options={{ headerShown: false }} />
             <Stack.Screen name="pharmacy/medicine/[id]" options={{ headerShown: false }} />

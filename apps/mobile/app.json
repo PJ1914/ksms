@@ -12,7 +12,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Yapaaram uses the camera only to scan product barcodes."
+          "cameraPermission": "Yapaaram uses the camera only to scan barcodes and QR codes on products."
         }
       ],
       "expo-sqlite",

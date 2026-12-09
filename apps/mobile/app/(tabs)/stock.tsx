@@ -33,6 +33,7 @@ import { colors } from '@/theme/colors';
 import { friendlyError } from '@/utils/errors';
 import { trimZeros } from '@/utils/format';
 import { showAlert } from '@/utils/alert';
+import { parseLabelCode, scanProblem } from '@/utils/label-scan';
 
 const SORTS = {
   name_asc: { label: 'Name A–Z', sort: 'name', order: 'asc' },
@@ -153,8 +154,15 @@ function StockListScreen({ medical }: { medical: boolean }) {
   const expiring = values.expiry === 'soon';
   const categoryIds = multiKeys(values.category);
 
-  async function onBarcodeScanned(code: string) {
+  async function onBarcodeScanned(raw: string) {
     setScanning(false);
+    // a pack QR / DataMatrix carries the product code inside it; a web-link QR carries none
+    const scanned = parseLabelCode(raw);
+    if (!scanned.barcode) {
+      showAlert('Not a product barcode', scanProblem(scanned) ?? 'Try the barcode on the box.');
+      return;
+    }
+    const code = scanned.barcode;
     try {
       let product: ProductDetail | null = null;
       try {

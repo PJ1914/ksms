@@ -9,11 +9,14 @@ import { useAuth } from '@/auth/AuthProvider';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
 import { SupplierPicker } from '@/components/SupplierPicker';
 import { Button, Card, Choice, CONTENT_MAX, ErrorText, Field, FormHeader } from '@/components/ui';
+import { type CatalogueMedicine, saltLine, scheduleAdvice } from '@/pharmacy/catalogue';
+import { CatalogueSuggest, clearCatalogueCache } from '@/pharmacy/CatalogueSuggest';
 import { expiryFromTyped } from '@/pharmacy/stock-text';
 import { icons } from '@/theme/art';
 import { colors } from '@/theme/colors';
 import { buyingFeedback } from '@/utils/buying';
 import { formatINR } from '@/utils/currency';
+import { type LabelScan, parseLabelCode, scanProblem, scanSummary } from '@/utils/label-scan';
 import { friendlyError } from '@/utils/errors';
 
 const FORMS = [
@@ -69,6 +72,9 @@ export default function NewMedicineScreen() {
   const [form, setForm] = useState<Form>('TABLET');
   const [pack, setPack] = useState('10');
   const [schedule, setSchedule] = useState<Schedule>('NONE');
+  // a medicine picked from the shared list; its schedule must be confirmed, never silently "none"
+  const [picked, setPicked] = useState<CatalogueMedicine | null>(null);
+  const [scheduleConfirmed, setScheduleConfirmed] = useState(true);
   const [barcode, setBarcode] = useState(params.barcode ?? '');
   const [barcodeOwner, setBarcodeOwner] = useState<{ id: string; name: string } | null>(null);
   // prices, all per strip (or per piece for syrups and the like)
@@ -91,6 +97,7 @@ export default function NewMedicineScreen() {
   const [categoryId, setCategoryId] = useState<string>('');
 
   const [scanning, setScanning] = useState(false);
+  const [scanNote, setScanNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedCount, setSavedCount] = useState(0);
@@ -127,10 +134,49 @@ export default function NewMedicineScreen() {
     };
   }, [barcode]);
 
+  // typing a different name after a pick: keep what was filled, but stop treating it as the picked medicine
+  useEffect(() => {
+    if (picked && name.trim() !== picked.name.slice(0, 150)) setPicked(null);
+  }, [name, picked]);
+
+  /** Fill the form from the shared medicine list. Prices, batch and expiry stay with the shop. */
+  function applyPick(m: CatalogueMedicine) {
+    setPicked(m);
+    setName(m.name.slice(0, 150));
+    setGenericName(m.genericName ?? '');
+    setStrength(m.strength ?? '');
+    setManufacturer(m.company ?? '');
+    setForm(m.form);
+    if ((m.form === 'TABLET' || m.form === 'CAPSULE') && m.packQuantity) {
+      setPack(String(m.packQuantity));
+    }
+    if (m.scheduleSuggestion) {
+      setSchedule(m.scheduleSuggestion.schedule);
+      setScheduleConfirmed(true);
+    } else {
+      setScheduleConfirmed(false);
+    }
+    setError(null);
+  }
+
   const counted = form === 'TABLET' || form === 'CAPSULE';
   const packN = counted ? Number(pack || '0') : 1;
   const looseWord = form === 'CAPSULE' ? 'capsule' : 'tablet';
   const packWord = counted ? 'strip' : form === 'SYRUP' ? 'bottle' : 'piece';
+
+  /** Fill the form from a scanned code or a label photo; nothing is saved, the user checks it. */
+  function fillFromScan(l: LabelScan) {
+    if (l.barcode) setBarcode(l.barcode);
+    if (l.batch) setBatch(l.batch);
+    if (l.expiry) setExpiry(l.expiry);
+    if (l.made) setMfd(l.made);
+    if (l.mrp) setMrp(l.mrp);
+    // "MRP ... PER 15 TABS": the MRP is for a strip of that many
+    if (l.packSize && counted) setPack(l.packSize);
+    setScanNote(scanSummary(l));
+    setError(scanProblem(l));
+    setScanning(false);
+  }
 
   // what one strip and one loose tablet sell for: the selling price if typed, else the MRP
   const mrpOk = money(mrp);
@@ -160,6 +206,8 @@ export default function NewMedicineScreen() {
   function problem(): string | null {
     if (name.trim().length < 2) return 'Enter the brand name.';
     if (genericName.trim().length < 2) return 'Enter the salt (generic name), like Paracetamol.';
+    if (!scheduleConfirmed)
+      return 'Choose the schedule printed on the pack (OTC / none if it has no Rx mark).';
     if (counted && !(packN >= 1 && packN <= 1000))
       return `Enter how many ${looseWord}s are in one strip.`;
     if (mrp.trim() && !mrpOk) return 'Enter the MRP like 45 or 45.50.';
@@ -199,6 +247,12 @@ export default function NewMedicineScreen() {
             hsnCode: hsn,
             ...(strength.trim() ? { strength: strength.trim() } : {}),
             ...(manufacturer.trim() ? { manufacturer: manufacturer.trim() } : {}),
+            ...(picked?.dosageForm && picked.form === form
+              ? { dosageForm: picked.dosageForm.slice(0, 60) }
+              : {}),
+            ...(picked?.packLabel && picked.form === form
+              ? { packSize: picked.packLabel.slice(0, 60) }
+              : {}),
             ...(counted ? { packQuantity: packN } : {}),
             ...(discount && discount.gt(0) ? { defaultDiscountPercent: discount.toFixed() } : {}),
             ...(barcode.trim() ? { barcode: barcode.trim() } : {}),
@@ -210,6 +264,7 @@ export default function NewMedicineScreen() {
         const detail = await getData<{ conversions: { unitId: string; unitCode: string }[] }>(
           `/products/${r.id}`,
         );
+        clearCatalogueCache();
         created.current = { id: r.id, name: r.name, units: detail.conversions };
       }
       const made = created.current;
@@ -242,6 +297,8 @@ export default function NewMedicineScreen() {
       stockKey.current = null;
       if (another) {
         setSavedCount((n) => n + 1);
+        setPicked(null);
+        setScheduleConfirmed(true);
         setName('');
         setStrength('');
         setBarcode('');
@@ -252,6 +309,7 @@ export default function NewMedicineScreen() {
         setLoose('');
         setBatch('');
         setExpiry('');
+        setScanNote(null);
         setMfd('');
         setSupplierId('');
         setBusy(false);
@@ -293,7 +351,34 @@ export default function NewMedicineScreen() {
           placeholder="e.g. Dolo 650"
           autoCapitalize="words"
           autoFocus
+          hint={picked ? undefined : 'Type 3 letters to pick from the medicine list.'}
         />
+        <CatalogueSuggest query={name} hidden={!!picked} onPick={applyPick} />
+        {picked ? (
+          <View style={styles.picked}>
+            <Ionicons name="list-circle" size={20} color={colors.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pickedText}>
+                Filled from the medicine list{picked.company ? ` (${picked.company})` : ''}. Check
+                it against the strip.
+              </Text>
+              {picked.compositionIncomplete ? (
+                <Text style={styles.pickedWarn}>
+                  The list may be missing a salt for {saltLine(picked) || 'this medicine'}. Check
+                  the salts printed on the strip.
+                </Text>
+              ) : null}
+              {picked.inShop ? (
+                <Text style={styles.pickedWarn}>
+                  A medicine with this name is already in your shop.
+                </Text>
+              ) : null}
+              {picked.discontinued ? (
+                <Text style={styles.pickedWarn}>Marked discontinued by the company.</Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
         <Field
           label="Salt / generic name"
           value={genericName}
@@ -354,6 +439,12 @@ export default function NewMedicineScreen() {
             <Ionicons name="barcode-outline" size={24} color={colors.onPrimary} />
           </Pressable>
         </View>
+        {scanNote ? (
+          <Text style={styles.note}>
+            {scanNote}
+            {hasStock ? '' : ' Enter the stock on the shelf to see the batch and dates.'}
+          </Text>
+        ) : null}
         {barcodeOwner ? (
           <Pressable
             accessibilityRole="link"
@@ -483,15 +574,30 @@ export default function NewMedicineScreen() {
           </>
         ) : null}
 
-        <Choice label="Schedule" options={SCHEDULES} value={schedule} onChange={setSchedule} />
+        {picked ? (
+          <Text style={[styles.note, !scheduleConfirmed && { color: colors.warning }]}>
+            {scheduleAdvice(picked)}
+          </Text>
+        ) : null}
+        <Choice
+          label={scheduleConfirmed ? 'Schedule' : 'Schedule (choose one)'}
+          options={SCHEDULES}
+          value={scheduleConfirmed ? schedule : ('' as Schedule)}
+          onChange={(s) => {
+            setSchedule(s);
+            setScheduleConfirmed(true);
+          }}
+        />
         <Text style={[styles.note, { marginTop: -6 }]}>
-          {schedule === 'H1'
-            ? 'Needs a prescription and goes in the H1 register.'
-            : schedule === 'X'
-              ? 'Needs a prescription and goes in the X register. Switch Schedule X on in Licences & settings first.'
-              : schedule === 'H' || schedule === 'C'
-                ? 'Needs a prescription; written to the prescription register.'
-                : 'No prescription needed.'}
+          {!scheduleConfirmed
+            ? 'Not chosen yet.'
+            : schedule === 'H1'
+              ? 'Needs a prescription and goes in the H1 register.'
+              : schedule === 'X'
+                ? 'Needs a prescription and goes in the X register. Switch Schedule X on in Licences & settings first.'
+                : schedule === 'H' || schedule === 'C'
+                  ? 'Needs a prescription; written to the prescription register.'
+                  : 'No prescription needed.'}
         </Text>
 
         <Pressable
@@ -556,11 +662,9 @@ export default function NewMedicineScreen() {
       <BarcodeScannerModal
         visible={scanning}
         title="Scan medicine barcode"
-        hint="Point the camera at the barcode on the strip or box."
-        onScanned={(code) => {
-          setBarcode(code);
-          setScanning(false);
-        }}
+        hint="Point the camera at the barcode or QR code on the strip or box."
+        onScanned={(code) => fillFromScan(parseLabelCode(code))}
+        onLabelRead={fillFromScan}
         onClose={() => setScanning(false)}
       />
     </>
@@ -623,4 +727,15 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   savedText: { flex: 1, color: colors.success, fontWeight: '700' },
+  picked: {
+    flexDirection: 'row',
+    gap: 8,
+    backgroundColor: colors.primarySoft,
+    borderRadius: 12,
+    padding: 10,
+    marginTop: -6,
+    marginBottom: 14,
+  },
+  pickedText: { color: colors.text, fontSize: 13 },
+  pickedWarn: { color: colors.warning, fontSize: 13, fontWeight: '700', marginTop: 4 },
 });
