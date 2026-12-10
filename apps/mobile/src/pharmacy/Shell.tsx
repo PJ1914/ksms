@@ -181,10 +181,26 @@ const TAB_HREF: Record<string, Href> = {
   more: '/(tabs)/more',
 };
 
+/**
+ * Empty space a tab's list needs at its end. The medical bar floats over the page (with the New bill button
+ * sticking up out of it), so without this the last rows sit under the bar and can't be reached. The kirana tab
+ * bar takes its own space, so a little breathing room is enough there.
+ */
+export function useBottomBarSpace(): number {
+  const { isMedical } = useAuth();
+  const insets = useSafeAreaInsets();
+  const w = useWide();
+  // the bar is only drawn below 768 px (see PharmacyBottomBar)
+  return isMedical && w.width < 768 ? 112 + Math.max(insets.bottom, 10) : 24;
+}
+
 export function PharmacyBottomBar({ state }: BarProps) {
   const insets = useSafeAreaInsets();
   const { can } = useAuth();
+  const w = useWide();
   const current = state.routes[state.index]?.name;
+  // a computer has the side rail with every place in it; the floating bar would only cover the page
+  if (w.width >= 768) return null;
   const tab = (name: string, label: string, icon: IconName, active: IconName) => {
     const on = current === name;
     return (

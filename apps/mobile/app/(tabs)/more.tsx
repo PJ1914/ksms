@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { useBottomBarSpace } from '@/pharmacy/Shell';
 import { useAuth } from '@/auth/AuthProvider';
 import {
   Button,
@@ -39,6 +40,7 @@ export default function MoreRoute() {
 
 function MoreScreen() {
   const { profile, branch, switchBranch, signOut, can, isMedical } = useAuth();
+  const endSpace = useBottomBarSpace();
   const { stats } = useSync();
   const [busy, setBusy] = useState(false);
   const layout = useLayout();
@@ -407,7 +409,6 @@ function MoreScreen() {
             </View>
           );
         })}
-        {isMedical ? <View style={{ height: 80 }} /> : null}
         {isOwner && staffPref.pref === 'no' ? (
           <Pressable
             accessibilityRole="button"
@@ -419,6 +420,8 @@ function MoreScreen() {
             </Text>
           </Pressable>
         ) : null}
+        {/* room for the medical floating bar (the page already leaves 40) */}
+        {isMedical ? <View style={{ height: Math.max(endSpace - 40, 0) }} /> : null}
       </Screen>
     </View>
   );

@@ -127,6 +127,15 @@ export function categoryArt(name: string | null | undefined): Art {
   return icons.catOther;
 }
 
+/**
+ * Picture for a product in a list: from its own name ("Aashirvaad Atta"), else from its category
+ * ("Parle-G" in "Biscuits"), else the generic box.
+ */
+export function productArt(name: string, category?: string | null): Art {
+  const byName = categoryArt(name);
+  return byName === icons.catOther && category ? categoryArt(category) : byName;
+}
+
 /** Yapaaram icon in layers, for the opening animation (made by assets/brand/make-intro-layers.py). */
 export const brand = {
   awning: require('../../assets/brand/intro-awning.png'),

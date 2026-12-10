@@ -652,11 +652,14 @@ export function ListRow({
   icon,
   art,
   tint,
+  lines = 2,
 }: {
   title: string;
   subtitle?: string;
   right?: React.ReactNode;
   rightSub?: string;
+  /** Most lines for the title and for the subtitle. Long lists use 1 so every row is the same height. */
+  lines?: number;
   onPress?: () => void;
   /** Extra buttons beside the row. They sit outside the row's own button (a button cannot contain a button). */
   actions?: React.ReactNode;
@@ -671,11 +674,11 @@ export function ListRow({
     <>
       {lead ? <View style={{ marginRight: 12 }}>{lead}</View> : null}
       <View style={{ flex: 1 }}>
-        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.listTitle} numberOfLines={2}>
+        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.listTitle} numberOfLines={lines}>
           {title}
         </Text>
         {subtitle ? (
-          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.listSub} numberOfLines={2}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.listSub} numberOfLines={lines}>
             {subtitle}
           </Text>
         ) : null}

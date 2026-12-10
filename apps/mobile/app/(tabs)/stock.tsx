@@ -4,6 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
 import { stockText } from '@/pharmacy/stock-text';
+import { MedicineTile } from '@/pharmacy/medicine-art';
+import { useBottomBarSpace } from '@/pharmacy/Shell';
 import { getData, query } from '@/api/client';
 import type { ExpiringRow, ProductDetail, StockRow } from '@/api/types';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
@@ -24,7 +26,7 @@ import {
   TabHeader,
   Page,
 } from '@/components/ui';
-import { categoryArt, illustrations } from '@/theme/art';
+import { illustrations, productArt } from '@/theme/art';
 import { useLoad, usePagedList } from '@/hooks/useLoad';
 import { isNetworkFailure } from '@/sync/backoff';
 import { getCachedProductByBarcode, listCachedCategories } from '@/sync/cache-store';
@@ -311,6 +313,7 @@ function StockList({
   medical: boolean;
 }) {
   const { can } = useAuth();
+  const endSpace = useBottomBarSpace();
   const open = useOpenDetail(medical ? '/pharmacy/medicine/[id]' : '/product/[id]');
   const noun = medical ? 'medicine' : 'product';
   const canAdjust = can('stock.adjust');
@@ -335,7 +338,7 @@ function StockList({
       <FlatList
         data={list.items}
         keyExtractor={(p) => p.productId}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ paddingBottom: endSpace }}
         refreshing={list.refreshing}
         onRefresh={() => void list.reload(true)}
         onEndReachedThreshold={0.5}
@@ -397,11 +400,17 @@ function StockList({
           <ListRow
             leading={
               medical ? (
-                <IconTile icon="medkit-outline" tint="blue" size={48} />
+                <MedicineTile
+                  name={item.name}
+                  dosageForm={item.dosageForm}
+                  baseUnitCode={item.baseUnitCode}
+                />
               ) : (
-                <IconTile art={categoryArt(item.name)} tint="mango" size={48} />
+                <IconTile art={productArt(item.name, item.categoryName)} tint="mango" size={48} />
               )
             }
+            // one line each, so a long name or salt does not make its row taller than the rest
+            lines={1}
             title={item.name}
             subtitle={medical ? (item.genericName ?? item.sku) : item.sku}
             right={
@@ -464,6 +473,7 @@ function StockList({
 
 function ExpiringList({ medical }: { medical: boolean }) {
   const open = useOpenDetail(medical ? '/pharmacy/medicine/[id]' : '/product/[id]');
+  const endSpace = useBottomBarSpace();
   const days = medical ? 90 : 30;
   const { data, loading, error, refreshing, reload } = useLoad(
     () => getData<ExpiringRow[]>(`/inventory/expiring?withinDays=${days}`),
@@ -490,10 +500,17 @@ function ExpiringList({ medical }: { medical: boolean }) {
             note="Everything on your shelves is fresh."
           />
         }
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ paddingBottom: endSpace }}
         renderItem={({ item }) => (
           <ListRow
-            leading={<IconTile art={categoryArt(item.product.name)} tint="tomato" size={48} />}
+            leading={
+              medical ? (
+                <MedicineTile name={item.product.name} baseUnitCode={item.product.baseUnitCode} />
+              ) : (
+                <IconTile art={productArt(item.product.name)} tint="tomato" size={48} />
+              )
+            }
+            lines={1}
             title={item.product.name}
             subtitle={`Batch ${item.batchNumber} · expires ${item.expiryDate}`}
             right={

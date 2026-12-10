@@ -62,6 +62,10 @@ export interface StockRow {
   sellingPrice?: string | null;
   /** A medicine's salt (null for other products). */
   genericName?: string | null;
+  /** A medicine's form (Tablet, Syrup…), for its picture in the list. */
+  dosageForm?: string | null;
+  /** The product's category name, for its picture in the list. */
+  categoryName?: string | null;
   /** The biggest pack it is counted in, e.g. a STRIP of 10 TAB. */
   pack?: { code: string; factorToBase: string } | null;
 }

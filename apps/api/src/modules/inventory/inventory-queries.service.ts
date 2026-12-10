@@ -147,6 +147,8 @@ export class InventoryQueriesService {
           average: string;
           selling: string | null;
           generic: string | null;
+          dosage_form: string | null;
+          category: string | null;
           pack_code: string | null;
           pack_factor: string | null;
         }[]
@@ -158,9 +160,13 @@ export class InventoryQueriesService {
                (SELECT pp.price::text FROM product_unit_prices pp
                  WHERE pp.product_id = p.id AND pp.unit_id = p.base_unit_id AND pp.quantity = 1 AND pp.is_active
                  LIMIT 1) AS selling,
-               (SELECT dd.generic_name FROM product_drug_details dd WHERE dd.product_id = p.id) AS generic,
+               dg.generic_name AS generic, dg.dosage_form,
+               (SELECT pc.name FROM product_categories pc
+                 WHERE pc.id = p.category_id AND pc.organization_id = p.organization_id) AS category,
                pk.pack_code, pk.pack_factor
         ${from}
+        LEFT JOIN product_drug_details dg
+          ON dg.product_id = p.id AND dg.organization_id = p.organization_id
         LEFT JOIN LATERAL (
           SELECT pu.code AS pack_code, c.factor_to_base::text AS pack_factor
             FROM product_unit_conversions c JOIN units_of_measurement pu ON pu.id = c.unit_id
@@ -196,6 +202,10 @@ export class InventoryQueriesService {
         sellingPrice: r.selling === null ? null : d(r.selling).toFixed(2),
         /** A medicine's salt (null for other products). */
         genericName: r.generic,
+        /** A medicine's form (Tablet, Syrup…), for its picture in the list. */
+        dosageForm: r.dosage_form,
+        /** The category name, for the product's picture in the list. */
+        categoryName: r.category,
         /** The biggest pack the product is counted in (e.g. a STRIP of 10 TAB), to show "3 STRIP + 4 TAB". */
         pack: r.pack_code ? { code: r.pack_code, factorToBase: d(r.pack_factor!).toFixed() } : null,
         ...(includeCost
