@@ -21,6 +21,19 @@ describe('api client', () => {
     expect(init.headers['idempotency-key']).toBe('key-1');
   });
 
+  it('sends a form upload as-is, leaving the multipart content type to fetch', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ data: 1 }) });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const client = createApiClient({ baseUrl: 'http://x', getAccessToken: async () => 'tok' });
+    const form = new FormData();
+    form.append('photo', 'bytes');
+    await client.postForm('/label-read', form);
+    const init = fetchMock.mock.calls[0][1];
+    expect(init.body).toBe(form);
+    expect(init.headers['content-type']).toBeUndefined();
+    expect(init.headers.authorization).toBe('Bearer tok');
+  });
+
   it('reports when a request starts and ends (slow-server notice, FIXES F20)', async () => {
     global.fetch = jest
       .fn()

@@ -51,6 +51,16 @@ const envSchema = z
       .optional()
       .transform((v) => (v === undefined ? undefined : v === 'true')),
 
+    // ---- Label reader fallback (docs/architecture/LABEL_READER.md). Optional: without the key the
+    // route answers 503 and the app keeps only what the phone read on its own.
+    GEMINI_API_KEY: z.string().min(20).optional(),
+    GEMINI_MODEL: z
+      .string()
+      .regex(/^[a-z0-9.-]+$/, 'GEMINI_MODEL must be a model name like gemini-3.5-flash-lite')
+      .default('gemini-3.5-flash-lite'),
+    // Label photos read per minute per IP (each one is a paid call).
+    LABEL_READ_THROTTLE_LIMIT: z.coerce.number().int().min(1).default(20),
+
     // ---- Platform control plane (ADR-001). Optional everywhere: without BOTH keys the admin panel API
     // (/admin/v1) is switched off and answers 503, and the shop API runs normally. A missing admin key
     // must never take the live shop API down.

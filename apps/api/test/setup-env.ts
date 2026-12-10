@@ -16,3 +16,5 @@ process.env.PLATFORM_MFA_KEY = Buffer.alloc(32, 7).toString('base64');
 process.env.PLATFORM_AUTH_THROTTLE_LIMIT = '1000';
 delete process.env.PLATFORM_ADMIN_IP_ALLOWLIST;
 delete process.env.PLATFORM_ADMIN_ORIGINS;
+// Label reader fallback is off in tests unless a test turns it on; never a real key.
+delete process.env.GEMINI_API_KEY;

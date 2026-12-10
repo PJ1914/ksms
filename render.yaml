@@ -21,6 +21,9 @@ services:
         sync: false
       - key: PLATFORM_ADMIN_ORIGINS
         sync: false
+      # Label reader fallback (docs/architecture/LABEL_READER.md): set in the Render dashboard. Without it the app reads labels on the phone only.
+      - key: GEMINI_API_KEY
+        sync: false
 
   # The main website (already live as ksms-app): the marketing landing page at / and the shop app (web version) at /app.
   # Built by scripts/build-site.mjs into ./site. Set in the Render dashboard:

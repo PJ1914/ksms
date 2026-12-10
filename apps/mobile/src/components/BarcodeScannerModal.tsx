@@ -4,7 +4,12 @@ import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { haptic } from '@/utils/haptics';
-import type { LabelScan } from '@/utils/label-scan';
+import {
+  afterCodeScan,
+  combineCodeAndLabel,
+  type LabelScan,
+  parseLabelCode,
+} from '@/utils/label-scan';
 import { canReadLabels, readLabelPhoto } from '@/utils/read-label';
 
 // datamatrix / itf14 carry the GS1 batch and expiry printed on medicine packs and cartons
@@ -26,6 +31,9 @@ const BARCODE_TYPES = [
  *
  * With `onLabelRead` it can also take a photo of the printed batch / expiry / MRP block and read
  * it on the phone; the screen pre-fills its fields from that and the user checks them.
+ *
+ * With `needsPackDetails`, a barcode without batch and expiry does not close the camera: it is kept
+ * while the user shows the printed side, and `onLabelRead` gets both together.
  */
 export function BarcodeScannerModal({
   visible,
@@ -33,6 +41,8 @@ export function BarcodeScannerModal({
   hint = 'Point the camera at the product barcode.',
   onScanned,
   onLabelRead,
+  needsPackDetails = false,
+  labelAfterCodeOnly = false,
   onClose,
 }: {
   visible: boolean;
@@ -41,6 +51,10 @@ export function BarcodeScannerModal({
   onScanned: (code: string) => void;
   /** Offer "Read the printed label" and hand back what was read from the photo. */
   onLabelRead?: (label: LabelScan) => void;
+  /** The screen wants batch and expiry, not just the product number. */
+  needsPackDetails?: boolean;
+  /** A label alone cannot name the product, so offer it only once a barcode has been scanned. */
+  labelAfterCodeOnly?: boolean;
   onClose: () => void;
 }) {
   const [permission, requestPermission] = useCameraPermissions();
@@ -48,27 +62,50 @@ export function BarcodeScannerModal({
   const camera = useRef<CameraView>(null);
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
+  // small print needs light; cheap phones are dim and grainy indoors
+  const [torch, setTorch] = useState(false);
+  // a scanned barcode waiting for the printed batch and expiry
+  const [held, setHeld] = useState<{ raw: string; code: LabelScan } | null>(null);
+  const [linkSeen, setLinkSeen] = useState(false);
+  const photoBusy = useRef(false);
 
   useEffect(() => {
     if (visible) {
       locked.current = false;
       setReadError(null);
       setReading(false);
+      setTorch(false);
+      setHeld(null);
+      setLinkSeen(false);
     }
   }, [visible]);
 
   function handleScan(raw: string) {
     const code = raw.trim();
-    if (!code || locked.current) return;
+    if (!code || locked.current || photoBusy.current) return;
+    if (needsPackDetails && onLabelRead && canReadLabels) {
+      const parsed = parseLabelCode(code);
+      const next = afterCodeScan(parsed);
+      if (next === 'ignore') {
+        setLinkSeen(true);
+        return;
+      }
+      if (next === 'label') {
+        locked.current = true;
+        haptic('success');
+        setHeld({ raw: code, code: parsed });
+        return;
+      }
+    }
     locked.current = true;
     haptic('success');
     onScanned(code);
   }
 
   async function readLabel() {
-    if (!onLabelRead || !camera.current || locked.current) return;
+    if (!onLabelRead || !camera.current || photoBusy.current) return;
     // no barcode may fire while the photo is being read
-    locked.current = true;
+    photoBusy.current = true;
     setReading(true);
     setReadError(null);
     try {
@@ -76,12 +113,13 @@ export function BarcodeScannerModal({
       const label = photo ? await readLabelPhoto(photo.uri) : null;
       if (label) {
         haptic('success');
-        onLabelRead(label);
+        locked.current = true;
+        onLabelRead(held ? combineCodeAndLabel(held.code, label) : label);
         return;
       }
       haptic('error');
       setReadError(
-        'Could not read the batch, expiry or MRP. Hold the phone closer, with the printed text upright and in good light, then try again.',
+        'Could not read the batch, expiry or MRP. Fill the screen with the printed text, keep it sharp and turn the torch on, then try again.',
       );
     } catch {
       haptic('error');
@@ -89,12 +127,19 @@ export function BarcodeScannerModal({
         'This phone could not read the label. Update the app, or type the details from the pack.',
       );
     } finally {
-      locked.current = false;
+      photoBusy.current = false;
       setReading(false);
     }
   }
 
-  const offerPhoto = !!onLabelRead && canReadLabels;
+  const offerPhoto = !!onLabelRead && canReadLabels && (!labelAfterCodeOnly || !!held);
+  const message = held
+    ? `Got the barcode${held.code.barcode ? ` ${held.code.barcode}` : ''}. It does not carry the batch and expiry. Turn the pack to where they are printed and tap Read the label.`
+    : linkSeen
+      ? 'That QR code is only a web link. Point at the barcode instead.'
+      : offerPhoto
+        ? `${hint} No code? Point at the printed batch, expiry and MRP and tap Read the label.`
+        : hint;
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -119,15 +164,12 @@ export function BarcodeScannerModal({
               ref={camera}
               style={{ flex: 1 }}
               facing="back"
+              enableTorch={torch}
               barcodeScannerSettings={{ barcodeTypes: [...BARCODE_TYPES] }}
               onBarcodeScanned={({ data }) => handleScan(data)}
             />
             <View style={styles.footer}>
-              <Text style={styles.hint}>
-                {offerPhoto
-                  ? `${hint} No code? Point at the printed batch, expiry and MRP and tap Read the label.`
-                  : hint}
-              </Text>
+              <Text style={[styles.hint, held ? styles.hintStrong : null]}>{message}</Text>
               {readError ? <Text style={styles.error}>{readError}</Text> : null}
               {offerPhoto ? (
                 <Button
@@ -137,6 +179,20 @@ export function BarcodeScannerModal({
                   onPress={() => void readLabel()}
                 />
               ) : null}
+              {held ? (
+                <Button
+                  title="Use the barcode only"
+                  variant="secondary"
+                  disabled={reading}
+                  onPress={() => onScanned(held.raw)}
+                />
+              ) : null}
+              <Button
+                title={torch ? 'Torch off' : 'Torch on'}
+                icon="flashlight"
+                variant="secondary"
+                onPress={() => setTorch((t) => !t)}
+              />
               <Button title="Cancel" variant="secondary" onPress={onClose} />
             </View>
           </>
@@ -171,5 +227,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
   },
   hint: { fontSize: 14, color: colors.textMuted, textAlign: 'center', marginBottom: 10 },
+  hintStrong: { color: colors.text, fontWeight: '700' },
   error: { fontSize: 14, color: colors.danger, textAlign: 'center', marginBottom: 10 },
 });

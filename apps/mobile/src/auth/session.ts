@@ -86,6 +86,18 @@ export function postForBranch<T>(
   return client.post<T>(path, body, idempotencyKey);
 }
 
+/** Sends an authenticated multipart upload (a label photo); allows longer than a normal request. */
+export function postForm<T>(path: string, form: FormData): Promise<T> {
+  const client = createApiClient({
+    baseUrl: API_URL,
+    getAccessToken: () => validAccessToken(),
+    getBranchId: () => branchId,
+    timeoutMs: 30_000,
+    onRequest: trackRequest,
+  });
+  return client.postForm<T>(path, form);
+}
+
 /** Which branch the app works in (sent as X-Branch-Id). Must be one of the user's branches. */
 export function setActiveBranch(id: string | null): void {
   branchId = id;
