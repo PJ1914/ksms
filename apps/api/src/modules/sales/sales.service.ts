@@ -23,7 +23,11 @@ import { AuditService } from '../audit/audit.service';
 import { ProductsService, requireForSale } from '../catalog/products.service';
 import { CustomerLedgerService } from '../customers/customer-ledger.service';
 import { CashbookService } from '../finance/cashbook.service';
-import { InventoryService, type StockContext } from '../inventory/inventory.service';
+import {
+  InventoryService,
+  type StockContext,
+  type StockResult,
+} from '../inventory/inventory.service';
 import { needsPrescription } from '../pharmacy/domain/mrp';
 import { PharmacySaleService } from '../pharmacy/pharmacy-sale.service';
 import { PharmacyService } from '../pharmacy/pharmacy.service';
@@ -45,6 +49,12 @@ export interface Permissions {
 }
 /** Longest a checkout may take before it is rolled back (nothing is saved on a timeout). */
 const CHECKOUT_TIMEOUT_MS = 60_000;
+/** What a bill line for a dish made to order records: no stock moved, no cost yet. */
+const NO_STOCK_MOVED: StockResult = {
+  movements: [],
+  quantityOnHand: '0.000',
+  averageCost: '0.0000',
+};
 
 export const may = (p: Permissions, key: string) => p.isOwner || p.keys.has(key);
 
@@ -182,17 +192,24 @@ export class SalesService {
           branchId,
           actorId: t.userId,
         };
-        const stock = await this.inventory.issueMany(
+        // Dishes made to order (food counters) have no stock of their own: only the other lines go to the
+        // stock engine. Their bill lines carry cost 0 until their recipe is costed.
+        const stockIdx = lines.flatMap((l, i) => (l.price.isMenuItem ? [] : [i]));
+        const issued = await this.inventory.issueMany(
           tx,
           stockCtx,
-          lines.map((l, i) => ({
-            productId: l.item.productId,
+          stockIdx.map((i) => ({
+            productId: lines[i]!.item.productId,
             type: 'SALE' as const,
-            baseQuantity: l.price.baseQuantity,
-            ...(l.item.batchId ? { batchId: l.item.batchId } : {}),
+            baseQuantity: lines[i]!.price.baseQuantity,
+            ...(lines[i]!.item.batchId ? { batchId: lines[i]!.item.batchId } : {}),
             reference: { type: 'SALE', id: saleId, lineId: itemIds[i]! },
           })),
         );
+        const stock: StockResult[] = lines.map(() => NO_STOCK_MOVED);
+        stockIdx.forEach((lineIndex, k) => {
+          stock[lineIndex] = issued[k]!;
+        });
         // what was actually in the customer's hand: the first batch the stock engine drew from
         const usedBatchIds = [
           ...new Set(
@@ -553,6 +570,7 @@ export class SalesService {
     // stock: total wanted per product against what is on the shelf (an early warning, not a guarantee)
     const wanted = new Map<string, Decimal>();
     for (const l of lines) {
+      if (l.price.isMenuItem) continue; // made to order: nothing on a shelf to run short of
       wanted.set(
         l.price.productId,
         (wanted.get(l.price.productId) ?? new Decimal(0)).plus(l.price.baseQuantity),

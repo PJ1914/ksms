@@ -70,6 +70,15 @@ export const PERMISSIONS = {
   // agri shops (fertilizer, seeds and pesticides)
   'agri.manage': 'Manage agri licences, product details, kits and the PoS stock check',
   'agri.register.read': 'View and print agri registers, the stock board and reports',
+  // food counters (menu, table orders and the kitchen screen)
+  'menu.availability': 'Mark menu items sold out or available again',
+  'order.read': 'See table orders',
+  'order.accept': 'Accept a pay-at-counter order and send it to the kitchen',
+  'order.cancel': 'Cancel a table order',
+  'order.collect': 'Take payment for a table order and create its bill',
+  'kot.read': 'See the kitchen order list',
+  'kot.update': 'Mark kitchen orders as preparing or ready',
+  'table.manage': 'Add tables, print table QR codes and make new ones',
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -195,3 +204,39 @@ export const MEDICAL_STARTER_CATEGORIES = [
   'Surgicals',
   'Devices',
 ] as const;
+
+/**
+ * Extra role created for food counters: takes and accepts orders, bills, and marks items sold out.
+ * No price changes, no discounts and no reports.
+ */
+export const FOOD_COUNTER_ROLE = {
+  name: 'Counter (food)',
+  description: 'Accepts table orders, collects payment, bills, and marks menu items sold out',
+  permissions: [
+    'product.read',
+    'stock.read',
+    'sale.create',
+    'sale.read',
+    'customer.read',
+    'customer.manage',
+    'menu.availability',
+    'order.read',
+    'order.accept',
+    'order.cancel',
+    'order.collect',
+  ] as PermissionKey[],
+};
+
+/** Extra role for the kitchen phone: sees what to cook and marks it preparing or ready. Nothing else. */
+export const FOOD_KITCHEN_ROLE = {
+  name: 'Kitchen (KOT)',
+  description: 'Sees kitchen orders and marks them preparing or ready; no prices, bills or reports',
+  permissions: ['kot.read', 'kot.update'] as PermissionKey[],
+};
+
+/** Starter menu groups for a food counter. */
+export const FOOD_STARTER_CATEGORIES = ['Puri', 'Chaat', 'Pav', 'Extras'] as const;
+
+/** What a product is: stock that is bought and counted, or a dish made to order (never stock-counted). */
+export const PRODUCT_KINDS = ['STOCK', 'MENU_ITEM'] as const;
+export type ProductKind = (typeof PRODUCT_KINDS)[number];

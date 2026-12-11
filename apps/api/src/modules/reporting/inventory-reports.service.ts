@@ -30,7 +30,8 @@ export class InventoryReportsService {
                count(*) FILTER (WHERE p.min_stock_level > 0 AND COALESCE(b.quantity_on_hand, 0) <= p.min_stock_level)::int AS low
         FROM products p
         LEFT JOIN inventory_balances b ON b.product_id = p.id AND b.branch_id = ${branchId}::uuid
-        WHERE p.organization_id = ${t.organizationId}::uuid AND p.deleted_at IS NULL AND p.status <> 'DISCONTINUED'`,
+        WHERE p.organization_id = ${t.organizationId}::uuid AND p.deleted_at IS NULL AND p.status <> 'DISCONTINUED'
+          AND p.kind = 'STOCK'`,
       // The value counts every product with stock (even switched-off ones), exactly like GET /inventory/valuation.
       this.prisma.$queryRaw<{ value: string; in_stock: number }[]>`
         SELECT COALESCE(round(sum(GREATEST(quantity_on_hand, 0) * average_cost), 2), 0)::text AS value,
@@ -120,7 +121,7 @@ export class InventoryReportsService {
         LEFT JOIN sold sd ON sd.product_id = p.id
         LEFT JOIN inventory_balances b ON b.product_id = p.id AND b.branch_id = ${branchId}::uuid
         WHERE p.organization_id = ${t.organizationId}::uuid AND p.deleted_at IS NULL
-          AND p.status <> 'DISCONTINUED'
+          AND p.status <> 'DISCONTINUED' AND p.kind = 'STOCK'
       ) p ${having} ${order}
       LIMIT ${limit}`;
     return {

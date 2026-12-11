@@ -14,6 +14,10 @@ export interface ProductRow {
   hasSalePacks?: boolean;
   trackBatch: boolean;
   trackExpiry: boolean;
+  /** A dish (MENU_ITEM) is made to order and has no stock. */
+  kind?: 'STOCK' | 'MENU_ITEM';
+  isVeg?: boolean | null;
+  isAvailable?: boolean;
 }
 
 export interface ProductDetail extends ProductRow {

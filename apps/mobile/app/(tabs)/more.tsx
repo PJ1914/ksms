@@ -39,7 +39,7 @@ export default function MoreRoute() {
 }
 
 function MoreScreen() {
-  const { profile, branch, switchBranch, signOut, can, isMedical, isAgri } = useAuth();
+  const { profile, branch, switchBranch, signOut, can, isMedical, isAgri, isFood } = useAuth();
   const endSpace = useBottomBarSpace();
   const { stats } = useSync();
   const [busy, setBusy] = useState(false);
@@ -207,9 +207,33 @@ function MoreScreen() {
       ]
     : [];
 
+  const food: { title: string; tint: Tint; items: Item[] }[] = isFood
+    ? [
+        {
+          title: 'Food counter',
+          tint: 'mango',
+          items: [
+            {
+              title: 'Menu',
+              icon: 'restaurant-outline',
+              href: '/menu' as Item['href'],
+              show: can('product.read'),
+            },
+            {
+              title: 'Add a dish',
+              icon: 'add-circle-outline',
+              href: '/menu-item-new' as Item['href'],
+              show: can('product.create'),
+            },
+          ],
+        },
+      ]
+    : [];
+
   const groups: { title: string; tint: Tint; items: Item[] }[] = [
     ...pharmacy,
     ...agri,
+    ...food,
     {
       title: 'Buying',
       tint: 'mango',

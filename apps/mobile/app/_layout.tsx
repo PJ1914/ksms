@@ -244,6 +244,8 @@ function RootStack() {
               options={{ ...SCREEN_OPTIONS, title: 'Import products' }}
             />
             <Stack.Screen name="agri/kits" options={{ ...SCREEN_OPTIONS, title: 'Crop kits' }} />
+            <Stack.Screen name="menu" options={{ ...SCREEN_OPTIONS, title: 'Menu' }} />
+            <Stack.Screen name="menu-item-new" options={{ ...SCREEN_OPTIONS, title: 'New dish' }} />
             <Stack.Screen name="agri/dues" options={{ ...SCREEN_OPTIONS, title: 'Village dues' }} />
             <Stack.Screen
               name="agri/registers"

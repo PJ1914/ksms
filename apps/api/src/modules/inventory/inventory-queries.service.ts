@@ -69,6 +69,8 @@ export class InventoryQueriesService {
     const conditions: Prisma.Sql[] = [
       Prisma.sql`p.organization_id = ${t.organizationId}::uuid`,
       Prisma.sql`p.deleted_at IS NULL`,
+      // dishes made to order have no stock to list (they have their own menu list)
+      Prisma.sql`p.kind = 'STOCK'`,
     ];
     if (q.q)
       // name, SKU, a medicine's salt, or an exact barcode

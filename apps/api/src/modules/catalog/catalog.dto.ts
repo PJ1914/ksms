@@ -65,6 +65,10 @@ export class CreateProductDto {
   @IsOptional() @IsUUID() categoryId?: string;
   /** When true and categoryId is omitted, infers and creates/links a matching category from the product name. */
   @IsOptional() @IsBoolean() autoCategorize?: boolean;
+  /** STOCK (default) is bought and counted. MENU_ITEM is a dish made to order and is never stock-counted. */
+  @IsOptional() @IsIn(['STOCK', 'MENU_ITEM']) kind?: 'STOCK' | 'MENU_ITEM';
+  /** Menu items: true = veg, false = non-veg. */
+  @IsOptional() @IsBoolean() isVeg?: boolean;
   @IsOptional() @Matches(MONEY, msg('mrp')) mrp?: string;
   @IsOptional() @Matches(QTY, msg('minStockLevel')) minStockLevel?: string;
   @IsOptional() @Matches(QTY, msg('minSaleIncrement')) minSaleIncrement?: string;
@@ -101,6 +105,7 @@ export class UpdateProductDto {
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID() categoryId?: string | null;
   @IsOptional() @IsIn(['ACTIVE', 'INACTIVE', 'DISCONTINUED']) status?:
     'ACTIVE' | 'INACTIVE' | 'DISCONTINUED';
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsBoolean() isVeg?: boolean | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @Matches(MONEY, msg('mrp')) mrp?: string | null;
   @IsOptional() @Matches(QTY, msg('minStockLevel')) minStockLevel?: string;
   @IsOptional()
@@ -125,7 +130,13 @@ export class UpdateProductDto {
   @IsOptional() @IsInt() @Min(1) version?: number;
 }
 
+/** Sold out or available again (menu items only). */
+export class SetAvailabilityDto {
+  @IsBoolean() isAvailable!: boolean;
+}
+
 export class ListProductsQuery extends KeysetQuery {
+  @IsOptional() @IsIn(['STOCK', 'MENU_ITEM']) kind?: 'STOCK' | 'MENU_ITEM';
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
   /** Matches name, SKU or the start of a barcode. */

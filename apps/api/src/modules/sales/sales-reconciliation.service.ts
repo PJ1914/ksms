@@ -82,6 +82,7 @@ export class SalesReconciliationService {
         FROM sale_items i
         LEFT JOIN stock_movements m ON m.reference_type = 'SALE' AND m.reference_line_id = i.id AND m.type = 'SALE'
         WHERE i.organization_id = ${org}::uuid
+          AND NOT EXISTS (SELECT 1 FROM products pr WHERE pr.id = i.product_id AND pr.kind = 'MENU_ITEM')
         GROUP BY i.id HAVING i.base_quantity <> COALESCE(-sum(m.quantity), 0) LIMIT 50`,
       // 8. Saleable returns went back into stock; other dispositions did not.
       db.$queryRaw<object[]>`
@@ -90,18 +91,21 @@ export class SalesReconciliationService {
                COALESCE((SELECT sum(m.quantity) FROM stock_movements m WHERE m.reference_type = 'SALE_RETURN' AND m.reference_line_id = i.id AND m.type = 'SALE_RETURN'), 0)::text AS "stockBack"
         FROM sale_items i
         WHERE i.organization_id = ${org}::uuid
+          AND NOT EXISTS (SELECT 1 FROM products pr WHERE pr.id = i.product_id AND pr.kind = 'MENU_ITEM')
           AND COALESCE((SELECT sum(ri.base_quantity) FROM sale_return_items ri WHERE ri.sale_item_id = i.id AND ri.disposition = 'SALEABLE'), 0)
               <> COALESCE((SELECT sum(m.quantity) FROM stock_movements m WHERE m.reference_type = 'SALE_RETURN' AND m.reference_line_id = i.id AND m.type = 'SALE_RETURN'), 0)
         LIMIT 50`,
       // 9. A cancelled bill put all its stock back; a live bill put none back.
       db.$queryRaw<object[]>`
         SELECT s.id AS "saleId", s.status::text AS status,
-               COALESCE((SELECT sum(base_quantity) FROM sale_items WHERE sale_id = s.id), 0)::text AS sold,
+               COALESCE((SELECT sum(base_quantity) FROM sale_items WHERE sale_id = s.id
+                         AND NOT EXISTS (SELECT 1 FROM products pr WHERE pr.id = sale_items.product_id AND pr.kind = 'MENU_ITEM')), 0)::text AS sold,
                COALESCE((SELECT sum(quantity) FROM stock_movements WHERE reference_type = 'SALE_CANCELLATION' AND reference_id = s.id), 0)::text AS "putBack"
         FROM sales s
         WHERE s.organization_id = ${org}::uuid
           AND COALESCE((SELECT sum(quantity) FROM stock_movements WHERE reference_type = 'SALE_CANCELLATION' AND reference_id = s.id), 0)
-              <> CASE WHEN s.status = 'CANCELLED' THEN COALESCE((SELECT sum(base_quantity) FROM sale_items WHERE sale_id = s.id), 0) ELSE 0 END
+              <> CASE WHEN s.status = 'CANCELLED' THEN COALESCE((SELECT sum(base_quantity) FROM sale_items WHERE sale_id = s.id
+                         AND NOT EXISTS (SELECT 1 FROM products pr WHERE pr.id = sale_items.product_id AND pr.kind = 'MENU_ITEM')), 0) ELSE 0 END
         LIMIT 50`,
       // 10. Every sale payment and refund has exactly its cashbook line (money in positive, money out negative).
       db.$queryRaw<object[]>`
