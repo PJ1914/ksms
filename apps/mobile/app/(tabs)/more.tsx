@@ -118,47 +118,6 @@ function MoreScreen() {
       ]
     : [];
 
-  const food: { title: string; tint: Tint; items: Item[] }[] = isFood
-    ? [
-        {
-          title: 'Food counter',
-          tint: 'green',
-          items: [
-            {
-              title: 'Orders',
-              icon: 'receipt-outline',
-              href: '/food/orders' as Item['href'],
-              show: can('order.read'),
-            },
-            {
-              title: 'Kitchen',
-              icon: 'flame-outline',
-              href: '/food/kitchen' as Item['href'],
-              show: can('kot.read'),
-            },
-            {
-              title: 'Tables and QR codes',
-              icon: 'qr-code-outline',
-              href: '/food/tables' as Item['href'],
-              show: can('table.manage'),
-            },
-            {
-              title: 'Menu and sold out',
-              icon: 'restaurant-outline',
-              href: '/food/menu' as Item['href'],
-              show: can('product.read'),
-            },
-            {
-              title: 'Add menu item',
-              icon: 'add-circle-outline',
-              href: '/food/item-new' as Item['href'],
-              show: can('product.manage'),
-            },
-          ],
-        },
-      ]
-    : [];
-
   const agri: { title: string; tint: Tint; items: Item[] }[] = isAgri
     ? [
         {
@@ -242,6 +201,47 @@ function MoreScreen() {
               icon: 'settings-outline',
               href: '/agri/settings' as Item['href'],
               show: can('product.read'),
+            },
+          ],
+        },
+      ]
+    : [];
+
+  const food: { title: string; tint: Tint; items: Item[] }[] = isFood
+    ? [
+        {
+          title: 'Food counter',
+          tint: 'mango',
+          items: [
+            {
+              title: 'Orders',
+              icon: 'receipt-outline',
+              href: '/food/orders' as Item['href'],
+              show: can('order.read'),
+            },
+            {
+              title: 'Kitchen',
+              icon: 'flame-outline',
+              href: '/food/kitchen' as Item['href'],
+              show: can('kot.read'),
+            },
+            {
+              title: 'Tables and QR codes',
+              icon: 'qr-code-outline',
+              href: '/food/tables' as Item['href'],
+              show: can('table.manage'),
+            },
+            {
+              title: 'Menu',
+              icon: 'restaurant-outline',
+              href: '/menu' as Item['href'],
+              show: can('product.read'),
+            },
+            {
+              title: 'Add a dish',
+              icon: 'add-circle-outline',
+              href: '/menu-item-new' as Item['href'],
+              show: can('product.create'),
             },
           ],
         },

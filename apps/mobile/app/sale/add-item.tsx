@@ -463,6 +463,25 @@ function Results({
             found && item.basePrice && !loose && found.unitId === item.baseUnit.id
               ? found
               : undefined;
+          // a dish marked sold out on the Menu screen cannot go on a bill (the server refuses it too)
+          const soldOut = item.isAvailable === false;
+          if (soldOut)
+            return embedded ? (
+              <ProductCard
+                item={item}
+                loose={false}
+                soldOut
+                onAdd={() => undefined}
+                onMinus={() => undefined}
+              />
+            ) : (
+              <ListRow
+                leading={<IconTile art={categoryArt(item.name)} tint="mango" size={48} />}
+                title={item.name}
+                subtitle="Sold out"
+                right={<Badge text="Sold out" tone="bad" />}
+              />
+            );
           if (embedded)
             return (
               <ProductCard
@@ -527,16 +546,19 @@ function ProductCard({
   stepLine,
   onAdd,
   onMinus,
+  soldOut = false,
 }: {
   item: ProductRow;
   loose: boolean;
+  /** A dish marked sold out: shown, but it cannot be added. */
+  soldOut?: boolean;
   onBill?: string;
   /** The bill line to step with − / +; when absent the tile shows the big Add button. */
   stepLine?: CartLine;
   onAdd: () => void;
   onMinus: () => void;
 }) {
-  const priced = !!item.basePrice;
+  const priced = !!item.basePrice && !soldOut;
   return (
     <View style={styles.card}>
       <View style={styles.cardTop}>
@@ -547,7 +569,11 @@ function ProductCard({
         {item.name}
       </Text>
       <Text style={styles.cardPrice}>
-        {priced ? `${formatINR(item.basePrice!)} / ${item.baseUnit.code}` : 'No price set'}
+        {soldOut
+          ? 'Sold out'
+          : priced
+            ? `${formatINR(item.basePrice!)} / ${item.baseUnit.code}`
+            : 'No price set'}
       </Text>
       <View style={styles.cardActions}>
         {stepLine ? (

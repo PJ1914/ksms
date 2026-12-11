@@ -4,8 +4,8 @@ import {
   DEFAULT_BUSINESS_TYPE,
   AGRI_COUNTER_ROLE,
   AGRI_STARTER_CATEGORIES,
-  FOOD_ROLES,
-  FOOD_STARTER_CATEGORIES,
+  FOOD_COUNTER_ROLE,
+  FOOD_KITCHEN_ROLE,
   MEDICAL_STARTER_CATEGORIES,
   PERMISSIONS,
   PHARMACIST_ROLE,
@@ -139,7 +139,8 @@ export class AuthService {
       }
 
       if (dto.businessType === 'FOOD') {
-        for (const preset of FOOD_ROLES) {
+        // a counter role and a kitchen role, and the menu groups from the board
+        for (const preset of [FOOD_COUNTER_ROLE, FOOD_KITCHEN_ROLE]) {
           const role = await tx.role.create({
             data: {
               organizationId: org.id,
@@ -156,13 +157,7 @@ export class AuthService {
             })),
           });
         }
-        await tx.productCategory.createMany({
-          data: FOOD_STARTER_CATEGORIES.map((name, i) => ({
-            organizationId: org.id,
-            name,
-            sortOrder: i,
-          })),
-        });
+        // no menu groups: a chaat stall, a cafe and a restaurant each name their own (or start from a template)
       }
 
       await tx.expenseCategory.createMany({

@@ -2,12 +2,11 @@ import { Injectable } from '@nestjs/common';
 import {
   AGRI_COUNTER_ROLE,
   AGRI_STARTER_CATEGORIES,
-  FOOD_ROLES,
-  FOOD_STARTER_CATEGORIES,
+  FOOD_COUNTER_ROLE,
+  FOOD_KITCHEN_ROLE,
   MEDICAL_STARTER_CATEGORIES,
   PHARMACIST_ROLE,
   type BusinessType,
-  type PermissionKey,
   type PlatformRoleName,
 } from '@ksms/constants';
 import { SessionCache } from '../../../common/auth/session-cache';
@@ -541,8 +540,9 @@ export class ShopsService {
   }
 
   /**
-   * ADMIN only. Moves a shop to another platform (KIRANA, GENERAL_STORE, MEDICAL, OTHER). Switching to MEDICAL also
-   * adds the Pharmacist role and the starter medicine categories when the shop does not have them yet.
+   * ADMIN only. Moves a shop to another platform (KIRANA, GENERAL_STORE, MEDICAL, AGRI, FOOD, OTHER). Switching to MEDICAL also
+   * adds the Pharmacist role and the starter medicine categories when the shop does not have them yet; AGRI does the same
+   * for its role and groups; FOOD adds its counter and kitchen roles (each food shop names its own menu groups).
    * Nothing the shop already has is removed, so switching back never loses data.
    */
   async setBusinessType(
@@ -611,28 +611,21 @@ export class ShopsService {
     }
   }
 
-  /** Adds the Counter and Kitchen roles and the starter menu groups. Nothing is removed on a switch back. */
+  /** Adds the counter and kitchen roles the shop does not have yet. Menu groups are the shop's own. */
   private async ensureFoodSetup(tx: Db, orgId: string) {
-    for (const role of FOOD_ROLES) await this.ensureRole(tx, orgId, role);
-    const have = await tx.productCategory.findMany({
-      where: { organizationId: orgId, parentId: null, deletedAt: null },
-      select: { name: true },
-    });
-    const names = new Set(have.map((c) => c.name));
-    const missing = FOOD_STARTER_CATEGORIES.filter((n) => !names.has(n));
-    if (missing.length) {
-      await tx.productCategory.createMany({
-        data: missing.map((name, i) => ({ organizationId: orgId, name, sortOrder: 300 + i })),
-        skipDuplicates: true,
-      });
-    }
+    await this.ensureRole(tx, orgId, FOOD_COUNTER_ROLE);
+    await this.ensureRole(tx, orgId, FOOD_KITCHEN_ROLE);
   }
 
   /** Adds a platform's extra role when the shop does not have it yet. */
   private async ensureRole(
     tx: Db,
     orgId: string,
-    preset: { name: string; description: string; permissions: readonly PermissionKey[] },
+    preset: {
+      name: string;
+      description: string;
+      permissions: readonly string[];
+    },
   ) {
     const perms = await tx.permission.findMany({ select: { id: true, key: true } });
     const id = new Map(perms.map((p) => [p.key, p.id]));

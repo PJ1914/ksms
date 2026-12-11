@@ -6,6 +6,12 @@ enum ProductType {
   COUNT
 }
 
+// A dish made to order (food counters) is never stock-counted; everything else is stock.
+enum ProductKind {
+  STOCK
+  MENU_ITEM
+}
+
 enum ProductStatus {
   ACTIVE
   INACTIVE
@@ -61,6 +67,9 @@ model Product {
   baseUnitId      String            @map("base_unit_id") @db.Uuid
   baseUnit        UnitOfMeasurement @relation(fields: [baseUnitId], references: [id])
   status          ProductStatus     @default(ACTIVE)
+  kind            ProductKind       @default(STOCK)
+  isVeg           Boolean?          @map("is_veg") // menu items: true = veg, false = non-veg, null = not said
+  isAvailable     Boolean           @default(true) @map("is_available") // menu items: false = sold out right now
   mrp             Decimal?          @db.Decimal(14, 2)
   minStockLevel   Decimal           @default(0) @map("min_stock_level") @db.Decimal(14, 3) // in base unit
   allowFractional Boolean           @default(false) @map("allow_fractional") // COUNT products only

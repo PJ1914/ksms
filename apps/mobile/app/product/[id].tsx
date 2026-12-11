@@ -38,9 +38,14 @@ export function ProductDetailPane({ id, embedded }: { id: string; embedded?: boo
   const { data, loading, error, refreshing, reload } = useLoad(async () => {
     const [product, stock] = await Promise.all([
       getData<ProductDetail>(`/products/${id}`),
-      can('stock.read') ? getData<StockDetail>(`/inventory/balances/${id}`) : Promise.resolve(null),
+      can('stock.read')
+        ? getData<StockDetail>(`/inventory/balances/${id}`).catch((e: unknown) => e)
+        : Promise.resolve(null),
     ]);
-    return { product, stock };
+    // a dish made to order (food counter) has no stock: show only its prices
+    if (product.kind === 'MENU_ITEM') return { product, stock: null };
+    if (stock instanceof Error) throw stock;
+    return { product, stock: stock as StockDetail | null };
   }, [id]);
 
   if (loading) return <Loading />;

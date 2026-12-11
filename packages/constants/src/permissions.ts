@@ -70,14 +70,15 @@ export const PERMISSIONS = {
   // agri shops (fertilizer, seeds and pesticides)
   'agri.manage': 'Manage agri licences, product details, kits and the PoS stock check',
   'agri.register.read': 'View and print agri registers, the stock board and reports',
-  // food counters (menu, orders, kitchen)
-  'order.read': 'See orders',
-  'order.accept': 'Accept a pay-at-counter order (sends it to the kitchen)',
-  'order.cancel': 'Cancel an order',
-  'order.collect': 'Take payment for an order and create its bill',
-  'kot.read': 'See the kitchen list',
-  'kot.update': 'Mark an order Preparing or Ready',
-  'table.manage': 'Add tables, print QR codes, make a new QR',
+  // food counters (menu, table orders and the kitchen screen)
+  'menu.availability': 'Mark menu items sold out or available again',
+  'order.read': 'See table orders',
+  'order.accept': 'Accept a pay-at-counter order and send it to the kitchen',
+  'order.cancel': 'Cancel a table order',
+  'order.collect': 'Take payment for a table order and create its bill',
+  'kot.read': 'See the kitchen order list',
+  'kot.update': 'Mark kitchen orders as preparing or ready',
+  'table.manage': 'Add tables, print table QR codes and make new ones',
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -204,82 +205,38 @@ export const MEDICAL_STARTER_CATEGORIES = [
   'Devices',
 ] as const;
 
-/** Extra roles created for food counters. */
+/**
+ * Extra role created for food counters: takes and accepts orders, bills, and marks items sold out.
+ * No price changes, no discounts and no reports.
+ */
 export const FOOD_COUNTER_ROLE = {
   name: 'Counter (food)',
-  description: 'Takes and bills orders at the counter; cannot change prices or see reports',
+  description: 'Accepts table orders, collects payment, bills, and marks menu items sold out',
   permissions: [
     'product.read',
-    'order.read',
-    'order.accept',
-    'order.cancel',
-    'order.collect',
-    'table.manage',
+    'stock.read',
     'sale.create',
     'sale.read',
     'customer.read',
     'customer.manage',
+    'menu.availability',
+    'order.read',
+    'order.accept',
+    'order.cancel',
+    'order.collect',
   ] as PermissionKey[],
 };
 
-/** Kitchen screen only: sees the kitchen list and marks orders Preparing or Ready. */
+/** Extra role for the kitchen phone: sees what to cook and marks it preparing or ready. Nothing else. */
 export const FOOD_KITCHEN_ROLE = {
   name: 'Kitchen (KOT)',
-  description: 'Sees the kitchen list and marks orders Preparing or Ready; nothing else',
+  description: 'Sees kitchen orders and marks them preparing or ready; no prices, bills or reports',
   permissions: ['kot.read', 'kot.update'] as PermissionKey[],
 };
 
-export const FOOD_ROLES = [FOOD_COUNTER_ROLE, FOOD_KITCHEN_ROLE] as const;
-
-/** Starter menu groups for a food counter. */
-export const FOOD_STARTER_CATEGORIES = ['Puri', 'Chaat', 'Pav', 'Extras'] as const;
-
-/** A product is counted stock (default) or a menu item that is made to order and never stock-counted. */
+/** What a product is: stock that is bought and counted, or a dish made to order (never stock-counted). */
 export const PRODUCT_KINDS = ['STOCK', 'MENU_ITEM'] as const;
 export type ProductKind = (typeof PRODUCT_KINDS)[number];
-
-/** The starter menu the owner only checks. `options` replace `price` when an item has plate / single prices. */
-export interface StarterMenuItem {
-  group: (typeof FOOD_STARTER_CATEGORIES)[number];
-  name: string;
-  price?: string;
-  options?: { unit: 'PLATE' | 'SINGLE'; price: string }[];
-}
-
-export const FOOD_STARTER_MENU: readonly StarterMenuItem[] = [
-  { group: 'Puri', name: 'Pani Puri (7 pcs)', price: '20' },
-  { group: 'Puri', name: 'Dahi Puri', price: '40' },
-  { group: 'Puri', name: 'Masala Puri', price: '40' },
-  { group: 'Puri', name: 'Sev Puri', price: '40' },
-  { group: 'Puri', name: 'Sweet Puri', price: '40' },
-  { group: 'Puri', name: 'Bhel Puri', price: '40' },
-  { group: 'Puri', name: 'Spl. Dahi Bhel Puri', price: '50' },
-  { group: 'Chaat', name: 'Aalu Chaat', price: '40' },
-  { group: 'Chaat', name: 'Cutlet Chaat', price: '40' },
-  { group: 'Chaat', name: 'Samosa Chaat', price: '40' },
-  { group: 'Chaat', name: 'Dahi Papad', price: '40' },
-  { group: 'Chaat', name: 'Papdi Chaat', price: '40' },
-  { group: 'Chaat', name: 'Delhi Tikki', price: '60' },
-  { group: 'Chaat', name: 'Spl. Butter Chaat', price: '70' },
-  // price to confirm with the owner: 1/2 Chaat costs more than a full chaat on his board
-  { group: 'Chaat', name: '1/2 Chaat', price: '70' },
-  {
-    group: 'Pav',
-    name: 'Wada Pav',
-    options: [
-      { unit: 'PLATE', price: '60' },
-      { unit: 'SINGLE', price: '35' },
-    ],
-  },
-  { group: 'Pav', name: 'Pav Bhaji', price: '60' },
-  { group: 'Pav', name: 'Butter Pav Bhaji', price: '70' },
-  { group: 'Pav', name: 'Masala Pav Bhaji', price: '80' },
-  { group: 'Pav', name: 'Cheese Pav Bhaji', price: '80' },
-  { group: 'Pav', name: 'Paneer Pav Bhaji', price: '80' },
-  { group: 'Extras', name: 'Extra Pav (2 pcs)', price: '30' },
-  { group: 'Extras', name: 'Extra Bhaji', price: '30' },
-  { group: 'Extras', name: 'Pani Puri (Take Away)', price: '40' },
-];
 
 /**
  * Suggested recipes for the starter menu: ROUGH guesses of the raw stock one serving uses, so the owner has

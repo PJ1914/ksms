@@ -151,7 +151,7 @@ export class HomeInsightsService {
       FROM products p
       LEFT JOIN inventory_balances b ON b.product_id = p.id AND b.branch_id = ${branchId}::uuid
       WHERE p.organization_id = ${t.organizationId}::uuid AND p.deleted_at IS NULL
-        AND COALESCE(b.average_cost, 0) = 0`;
+        AND p.kind = 'STOCK' AND COALESCE(b.average_cost, 0) = 0`;
     return rows[0]?.n ?? 0;
   }
 

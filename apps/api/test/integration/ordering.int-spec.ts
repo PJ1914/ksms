@@ -84,6 +84,31 @@ suite('Food ordering (real database)', () => {
       .expect(201);
     return { token: res.body.data.accessToken, branchId: shop.branchId };
   };
+  /** A dish: one price on the base unit (PCS), and optionally a plate price (a plate holds 2 pieces). */
+  const dish = async (shop: Shop, name: string, price: string, plate?: string): Promise<string> => {
+    const u = Object.fromEntries(
+      ((await api(shop).get('/units').expect(200)).body.data as { id: string; code: string }[]).map(
+        (x) => [x.code, x.id],
+      ),
+    );
+    const res = await api(shop)
+      .post('/products', {
+        name,
+        type: 'COUNT',
+        baseUnitId: u.PCS,
+        kind: 'MENU_ITEM',
+        isVeg: true,
+        ...(plate
+          ? { conversions: [{ unitId: u.PLATE, factorToBase: '2', isSaleUnit: true }] }
+          : {}),
+        prices: [
+          { unitId: u.PCS, quantity: '1', price },
+          ...(plate ? [{ unitId: u.PLATE, quantity: '1', price: plate }] : []),
+        ],
+      })
+      .expect(201);
+    return res.body.data.id as string;
+  };
   const tokenOf = (link: string) => link.split('/m/')[1]!;
   const pub = {
     menu: (t: string) => ctx.http().get(`/api/v1/public/menu/${t}`),
@@ -105,23 +130,12 @@ suite('Food ordering (real database)', () => {
   let pcsId: string;
   let bhajiOfB: string;
 
-  const menuIds = async (shop: Shop) => {
-    const m = (await api(shop).get('/food/menu').expect(200)).body.data as {
-      id: string;
-      name: string;
-    }[];
-    return (n: string) => m.find((x) => x.name === n)!.id;
-  };
-
   it('sets up two food shops with a table each, a counter user and a kitchen user', async () => {
     A = await register();
     B = await register();
-    await api(A).post('/food/menu/import-starter').expect(201);
-    await api(B).post('/food/menu/import-starter').expect(201);
-    const a = await menuIds(A);
-    bhajiId = a('Pav Bhaji');
-    sevId = a('Sev Puri');
-    bhajiOfB = (await menuIds(B))('Pav Bhaji');
+    bhajiId = await dish(A, 'Pav Bhaji', '60.00');
+    sevId = await dish(A, 'Sev Puri', '40.00');
+    bhajiOfB = await dish(B, 'Pav Bhaji', '60.00');
     const units = (await api(A).get('/units').expect(200)).body.data as {
       id: string;
       code: string;
@@ -197,7 +211,7 @@ suite('Food ordering (real database)', () => {
   it('refuses sold-out dishes and dishes of another shop', async () => {
     await ctx
       .http()
-      .patch(`/api/v1/food/menu/${sevId}/availability`)
+      .patch(`/api/v1/products/${sevId}/availability`)
       .set('Authorization', `Bearer ${A.token}`)
       .set('x-branch-id', A.branchId)
       .send({ isAvailable: false })

@@ -75,10 +75,31 @@ suite('Food recipes (real database)', () => {
     (await api(shop).get(`/inventory/balances/${productId}`).expect(200)).body.data
       .quantityOnHand as string;
 
-  const menuId = async (shop: Shop, name: string) =>
-    (
-      (await api(shop).get('/food/menu').expect(200)).body.data as { id: string; name: string }[]
-    ).find((m) => m.name === name)!.id;
+  /** A dish: one price on the base unit (PCS), and optionally a plate price (a plate holds 2 pieces). */
+  const dish = async (shop: Shop, name: string, price: string, plate?: string): Promise<string> => {
+    const u = Object.fromEntries(
+      ((await api(shop).get('/units').expect(200)).body.data as { id: string; code: string }[]).map(
+        (x) => [x.code, x.id],
+      ),
+    );
+    const res = await api(shop)
+      .post('/products', {
+        name,
+        type: 'COUNT',
+        baseUnitId: u.PCS,
+        kind: 'MENU_ITEM',
+        isVeg: true,
+        ...(plate
+          ? { conversions: [{ unitId: u.PLATE, factorToBase: '2', isSaleUnit: true }] }
+          : {}),
+        prices: [
+          { unitId: u.PCS, quantity: '1', price },
+          ...(plate ? [{ unitId: u.PLATE, quantity: '1', price: plate }] : []),
+        ],
+      })
+      .expect(201);
+    return res.body.data.id as string;
+  };
 
   it('sets up raw stock: 100 pav and 5 kg potato (kept in grams)', async () => {
     A = await register();
@@ -88,12 +109,10 @@ suite('Food recipes (real database)', () => {
         (u) => [u.code, u.id],
       ),
     );
-    await api(A).post('/food/menu/import-starter').expect(201);
-    await api(B).post('/food/menu/import-starter').expect(201);
-    bhaji = await menuId(A, 'Pav Bhaji');
-    wada = await menuId(A, 'Wada Pav');
-    sevPuri = await menuId(A, 'Sev Puri');
-    bhajiOfB = await menuId(B, 'Pav Bhaji');
+    bhaji = await dish(A, 'Pav Bhaji', '60.00');
+    wada = await dish(A, 'Wada Pav', '35.00', '60.00');
+    sevPuri = await dish(A, 'Sev Puri', '40.00');
+    bhajiOfB = await dish(B, 'Pav Bhaji', '60.00');
 
     pav = (
       await api(A).post('/products', { name: 'Pav', type: 'COUNT', baseUnitId: U.PCS }).expect(201)
@@ -181,13 +200,13 @@ suite('Food recipes (real database)', () => {
       unitId: string;
       label: string;
     }[];
-    expect(plate.map((o) => o.label).sort()).toEqual(['Plate', 'Single']);
+    expect(plate.map((o) => o.label).sort()).toEqual(['Plate', 'Regular']);
     const unit = (l: string) => plate.find((o) => o.label === l)!.unitId;
     await api(A)
       .put(`/food/menu/${wada}/recipe`, {
         options: [
           { unitId: unit('Plate'), lines: [{ rawProductId: pav, unitId: U.PCS, quantity: '2' }] },
-          { unitId: unit('Single'), lines: [{ rawProductId: pav, unitId: U.PCS, quantity: '1' }] },
+          { unitId: unit('Regular'), lines: [{ rawProductId: pav, unitId: U.PCS, quantity: '1' }] },
         ],
       })
       .expect(200);
@@ -196,7 +215,7 @@ suite('Food recipes (real database)', () => {
       .post('/sales', {
         items: [
           { productId: wada, unitId: unit('Plate'), quantity: '1' },
-          { productId: wada, unitId: unit('Single'), quantity: '1' },
+          { productId: wada, unitId: unit('Regular'), quantity: '1' },
         ],
         payments: [{ method: 'CASH', amount: '95.00' }],
       })

@@ -50,6 +50,12 @@ export interface Permissions {
 }
 /** Longest a checkout may take before it is rolled back (nothing is saved on a timeout). */
 const CHECKOUT_TIMEOUT_MS = 60_000;
+/** What a bill line for a dish made to order records: no stock moved, no cost yet. */
+const NO_STOCK_MOVED: StockResult = {
+  movements: [],
+  quantityOnHand: '0.000',
+  averageCost: '0.0000',
+};
 
 export const may = (p: Permissions, key: string) => p.isOwner || p.keys.has(key);
 
@@ -188,23 +194,9 @@ export class SalesService {
           branchId,
           actorId: t.userId,
         };
-        // Food counters: a menu item is made to order. It is never checked against or taken from stock
-        // (Food F5 will deduct its raw stock here). Every other line goes through the stock engine as before.
-        const menuIds = new Set(
-          (
-            await tx.product.findMany({
-              where: {
-                id: { in: lines.map((l) => l.item.productId) },
-                organizationId: t.organizationId,
-                kind: 'MENU_ITEM',
-              },
-              select: { id: true },
-            })
-          ).map((p) => p.id),
-        );
-        const stockLineIdx = lines
-          .map((_, i) => i)
-          .filter((i) => !menuIds.has(lines[i]!.item.productId));
+        // Dishes made to order (food counters) have no stock of their own: only the other lines go to the
+        // stock engine. Their bill lines carry cost 0 until their recipe is costed.
+        const stockIdx = lines.flatMap((l, i) => (l.price.isMenuItem ? [] : [i]));
         // Food F5: the raw stock each menu line uses (its recipe). One stock call for the whole bill, so every
         // row is locked in one product order. Raw stock may go below zero here and nowhere else: a forgotten
         // purchase entry must never stop the kitchen. Movements use their own reference type, SALE_RECIPE.
@@ -212,7 +204,7 @@ export class SalesService {
           tx,
           t.organizationId,
           lines.flatMap((l, i) =>
-            menuIds.has(l.item.productId)
+            l.price.isMenuItem
               ? [
                   {
                     key: itemIds[i]!,
@@ -225,7 +217,7 @@ export class SalesService {
           ),
         );
         const allIssued = await this.inventory.issueMany(tx, stockCtx, [
-          ...stockLineIdx.map((i) => ({
+          ...stockIdx.map((i) => ({
             productId: lines[i]!.item.productId,
             type: 'SALE' as const,
             baseQuantity: lines[i]!.price.baseQuantity,
@@ -240,8 +232,8 @@ export class SalesService {
             reference: { type: 'SALE_RECIPE', id: saleId, lineId: r.key },
           })),
         ]);
-        const issued = allIssued.slice(0, stockLineIdx.length);
-        const rawIssued = allIssued.slice(stockLineIdx.length);
+        const issued = allIssued.slice(0, stockIdx.length);
+        const rawIssued = allIssued.slice(stockIdx.length);
         const rawShort = [
           ...new Map(
             recipeOut
@@ -250,15 +242,9 @@ export class SalesService {
               .map((x) => [x.id, x] as const),
           ).values(),
         ];
-        const noStock: StockResult = {
-          movements: [],
-          quantityOnHand: '0.000',
-          averageCost: '0.0000',
-          costOfGoods: '0.00',
-        };
-        const stock: StockResult[] = lines.map(() => noStock);
-        stockLineIdx.forEach((lineIdx, k) => {
-          stock[lineIdx] = issued[k]!;
+        const stock: StockResult[] = lines.map(() => NO_STOCK_MOVED);
+        stockIdx.forEach((lineIndex, k) => {
+          stock[lineIndex] = issued[k]!;
         });
         // what was actually in the customer's hand: the first batch the stock engine drew from
         const usedBatchIds = [
@@ -636,6 +622,7 @@ export class SalesService {
     // stock: total wanted per product against what is on the shelf (an early warning, not a guarantee)
     const wanted = new Map<string, Decimal>();
     for (const l of lines) {
+      if (l.price.isMenuItem) continue; // made to order: nothing on a shelf to run short of
       wanted.set(
         l.price.productId,
         (wanted.get(l.price.productId) ?? new Decimal(0)).plus(l.price.baseQuantity),

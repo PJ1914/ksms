@@ -1,49 +1,34 @@
 # Food counter
 
-How a food shop works in the app (ADR-004). Part of the tracking issue #38; this page covers F1 (#39).
+Dishes made to order, sold from the normal billing screen. Decision: ADR-004. Plan and later stages: issues #38 to #44.
 
-## Two kinds of product
+## What exists (F1)
 
-| Kind              | Example              | Stock counted?                   | Priced by                       |
-| ----------------- | -------------------- | -------------------------------- | ------------------------------- |
-| `STOCK` (default) | potato, pav, oil     | yes, through Purchases and Stock | catalogue                       |
-| `MENU_ITEM`       | Pani Puri, Pav Bhaji | never                            | price per serving or per option |
+| Part                                                                                                                                                                                                 | Where                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Shop type `FOOD`, roles Counter (food) and Kitchen (KOT); no fixed menu groups (a chaat stall, cafe or restaurant names its own)                                                                     | sign-up and admin "change shop type"       |
+| `products.kind` (`STOCK` or `MENU_ITEM`), `is_veg`, `is_available`                                                                                                                                   | migration `20261212000000_food_menu_items` |
+| `PATCH /products/:id/availability` (`menu.availability`)                                                                                                                                             | catalog module                             |
+| `GET /products?kind=MENU_ITEM`                                                                                                                                                                       | catalog module                             |
+| Menu list with Sold out switch, add a dish (with a New group box), ready-made menu templates on an empty menu (`src/food/menu.ts`: Chaat & pav bhaji stall, 24 dishes), sold out marked in Add items | app screens `menu`, `menu-item-new`        |
 
-A menu item also has `is_veg` and `is_available` (the sold-out switch).
+## Rules
 
-## Selling
+- A dish never has stock. `InventoryService` throws `MENU_ITEM_NOT_STOCKED` for it, checkout skips it, returns do
+  not restock it, and reconciliation checks 7 to 9 ignore it.
+- A mixed bill (raw stock plus dish) moves only the raw stock.
+- No GST: dishes are created untaxed and the shop's tax setting is left off.
+- New permissions: `menu.availability`, `order.read`, `order.accept`, `order.cancel`, `order.collect`, `kot.read`,
+  `kot.update`, `table.manage`. Only the first is used by F1; the rest are for #40 and #42.
 
-`SalesService.checkout` finds the `MENU_ITEM` lines and sends only the other lines to
-`InventoryService.issueMany`. Menu lines get a zero-cost placeholder, so the bill is built the same way. No GST
-appears because the shop's tax setting is off by default.
+## Not yet
 
-## Options
+Recipes and raw stock deduction (#43), orders, KOT and tables (#40, #42), customer website (#41), online payment (#44).
 
-Wada Pav is one product with two prices on two units: `PLATE` and `SINGLE`. Both convert to the base unit PCS at
-factor 1, since no stock is counted.
+## Tests
 
-## API
-
-| Method and path                     | Permission       | Does                                                 |
-| ----------------------------------- | ---------------- | ---------------------------------------------------- |
-| `GET /food/menu`                    | `product.read`   | menu items, group, veg, options, sold-out state      |
-| `POST /food/menu`                   | `product.manage` | add a menu item (price or options)                   |
-| `POST /food/menu/import-starter`    | `product.manage` | add the 24 starter items; existing names are skipped |
-| `PATCH /food/menu/:id/availability` | `product.manage` | sold out / available                                 |
-
-Product responses and the sync feed carry `kind`, `isVeg` and `isAvailable`.
-
-## Roles
-
-- **Counter (food):** `order.*`, `table.manage`, `sale.create`, `sale.read`, product read, customer basics.
-- **Kitchen (KOT):** `kot.read`, `kot.update` only. It gets 403 on sales, products and reports.
-
-Both are created at sign-up for a FOOD shop, or when the admin panel switches a shop to FOOD. The starter groups
-are Puri, Chaat, Pav and Extras.
-
-## Not built yet
-
-Orders, tables and QR codes (#40), recipes and raw-stock deduction (#43), the mobile screens (#42), photos.
+`apps/api/test/integration/food.int-spec.ts` (roles, guards, sale, return, cancel, sold out, reconciliation, cross-shop)
+and `apps/mobile/src/food/menu.spec.ts`.
 
 ## Recipes and raw stock (Food F5)
 

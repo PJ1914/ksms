@@ -244,6 +244,8 @@ function RootStack() {
               options={{ ...SCREEN_OPTIONS, title: 'Import products' }}
             />
             <Stack.Screen name="agri/kits" options={{ ...SCREEN_OPTIONS, title: 'Crop kits' }} />
+            <Stack.Screen name="menu" options={{ ...SCREEN_OPTIONS, title: 'Menu' }} />
+            <Stack.Screen name="menu-item-new" options={{ ...SCREEN_OPTIONS, title: 'New dish' }} />
             <Stack.Screen name="agri/dues" options={{ ...SCREEN_OPTIONS, title: 'Village dues' }} />
             <Stack.Screen
               name="agri/registers"
@@ -256,11 +258,6 @@ function RootStack() {
             />
             <Stack.Screen name="agri/expiry" options={{ ...SCREEN_OPTIONS, title: 'Expiry' }} />
             <Stack.Screen name="agri/insights" options={{ ...SCREEN_OPTIONS, title: 'Insights' }} />
-            <Stack.Screen name="food/menu" options={{ ...SCREEN_OPTIONS, title: 'Menu' }} />
-            <Stack.Screen
-              name="food/item-new"
-              options={{ ...SCREEN_OPTIONS, title: 'Add menu item' }}
-            />
             <Stack.Screen name="food/recipe" options={{ ...SCREEN_OPTIONS, title: 'Recipe' }} />
             <Stack.Screen name="food/orders" options={{ ...SCREEN_OPTIONS, title: 'Orders' }} />
             <Stack.Screen name="food/kitchen" options={{ ...SCREEN_OPTIONS, title: 'Kitchen' }} />

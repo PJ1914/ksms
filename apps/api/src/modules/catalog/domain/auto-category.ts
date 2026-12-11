@@ -1,10 +1,11 @@
 /**
- * Pure Indian-Kirana product auto-categorizer.
+ * Pure product auto-categorizer, one rule set per shop type (kirana and general store, medical, agri, food).
  *
  * Matches a product's name (and optional local name) against:
- * 1. The shop's own existing category names (so custom categories work automatically), then
- * 2. Built-in Kirana category rules (brand + product keywords).
+ * 1. The built-in category rules of the shop's type (brand + product keywords), then
+ * 2. The shop's own existing category names (so custom categories work automatically).
  *
+ * The built-in medical and agri category names are the starter categories those shops are created with.
  * Returns null if no rule matches so unrecognized items stay uncategorized rather than misclassified.
  */
 
@@ -25,7 +26,7 @@ interface CategoryRule {
   exclude?: readonly string[];
 }
 
-const RULES: readonly CategoryRule[] = [
+const KIRANA_RULES: readonly CategoryRule[] = [
   {
     category: 'Bath Soaps',
     keywords: [
@@ -384,6 +385,311 @@ const RULES: readonly CategoryRule[] = [
   },
 ];
 
+/** Medical shop: names are the starter categories of a new medical shop. */
+const MEDICAL_RULES: readonly CategoryRule[] = [
+  {
+    category: 'Injections',
+    keywords: ['injection', 'inj', 'insulin', 'vial', 'ampoule', 'syringe pen', 'vaccine'],
+  },
+  {
+    category: 'Syrups',
+    keywords: ['syrup', 'suspension', 'linctus', 'cough', 'expectorant', 'oral solution'],
+  },
+  {
+    category: 'Ointments',
+    keywords: ['ointment', 'cream', 'gel', 'lotion', 'spray', 'balm', 'volini', 'moov'],
+    exclude: ['baby'],
+  },
+  {
+    category: 'Baby Care',
+    keywords: ['baby', 'diaper', 'infant', 'cerelac', 'lactogen', 'nan pro', 'johnson'],
+  },
+  {
+    category: 'Devices',
+    keywords: [
+      'glucometer',
+      'thermometer',
+      'bp monitor',
+      'nebulizer',
+      'oximeter',
+      'test strip',
+      'weighing',
+      'steamer',
+    ],
+  },
+  {
+    category: 'Surgicals',
+    keywords: [
+      'bandage',
+      'gauze',
+      'cotton',
+      'gloves',
+      'mask',
+      'plaster',
+      'dressing',
+      'catheter',
+      'cannula',
+      'syringe',
+      'needle',
+      'crepe',
+    ],
+  },
+  {
+    category: 'OTC & Wellness',
+    keywords: [
+      'ors',
+      'electral',
+      'vitamin',
+      'multivitamin',
+      'protein',
+      'zinc',
+      'calcium',
+      'glucon',
+      'sanitizer',
+      'dettol',
+      'savlon',
+      'hajmola',
+      'digene',
+      'eno',
+      'honey',
+      'chyawanprash',
+      'tonic',
+    ],
+  },
+  {
+    category: 'Tablets & Capsules',
+    keywords: [
+      'tablet',
+      'tab',
+      'capsule',
+      'cap',
+      'strip',
+      'dolo',
+      'crocin',
+      'paracetamol',
+      'azithromycin',
+      'amoxicillin',
+      'cetirizine',
+      'pantoprazole',
+      'omeprazole',
+      'metformin',
+      'telmisartan',
+      'amlodipine',
+      'atorvastatin',
+    ],
+  },
+];
+
+/** Agri shop: names are the starter categories of a new agri shop. */
+const AGRI_RULES: readonly CategoryRule[] = [
+  {
+    category: 'Bio Fertilizers',
+    keywords: [
+      'bio fertilizer',
+      'biofertilizer',
+      'azotobacter',
+      'rhizobium',
+      'azospirillum',
+      'psb',
+      'mycorrhiza',
+      'trichoderma',
+      'vermicompost',
+      'compost',
+    ],
+  },
+  {
+    category: 'Bio Pesticides',
+    keywords: ['neem', 'azadirachtin', 'bt ', 'beauveria', 'bio pesticide', 'verticillium'],
+  },
+  {
+    category: 'Micronutrients',
+    keywords: [
+      'micronutrient',
+      'zinc sulphate',
+      'zinc sulfate',
+      'boron',
+      'chelated',
+      'multimicro',
+      'ferrous sulphate',
+      'magnesium sulphate',
+      'sulphur',
+    ],
+  },
+  {
+    category: 'Chemical Fertilizers',
+    keywords: [
+      'urea',
+      'dap',
+      'mop',
+      'potash',
+      'npk',
+      'ssp',
+      'super phosphate',
+      'ammonium',
+      'complex',
+      '10 26 26',
+      '20 20 0 13',
+      '19 19 19',
+      '17 17 17',
+      '28 28 0',
+      'fertilizer',
+    ],
+  },
+  {
+    category: 'Insecticides',
+    keywords: [
+      'insecticide',
+      'imidacloprid',
+      'chlorpyrifos',
+      'cypermethrin',
+      'acephate',
+      'thiamethoxam',
+      'emamectin',
+      'fipronil',
+      'monocrotophos',
+      'lambda',
+      'profenofos',
+    ],
+  },
+  {
+    category: 'Fungicides',
+    keywords: [
+      'fungicide',
+      'mancozeb',
+      'carbendazim',
+      'copper oxychloride',
+      'hexaconazole',
+      'azoxystrobin',
+      'propiconazole',
+      'metalaxyl',
+      'tricyclazole',
+    ],
+  },
+  {
+    category: 'Herbicides',
+    keywords: [
+      'herbicide',
+      'glyphosate',
+      'paraquat',
+      '2 4 d',
+      'butachlor',
+      'pendimethalin',
+      'atrazine',
+      'weedicide',
+    ],
+  },
+  {
+    category: 'Seeds',
+    keywords: [
+      'seed',
+      'seeds',
+      'hybrid',
+      'paddy',
+      'cotton seed',
+      'maize',
+      'chilli seed',
+      'bt cotton',
+    ],
+  },
+  {
+    category: 'Farm Tools & Sprayers',
+    keywords: [
+      'sprayer',
+      'knapsack',
+      'nozzle',
+      'secateur',
+      'sickle',
+      'spade',
+      'hose',
+      'drip',
+      'tarpaulin',
+      'mulch',
+      'gloves',
+      'mask',
+    ],
+  },
+];
+
+/**
+ * Food counter, restaurant or cafe: dishes and drinks by the groups most menus use. The shop's own groups still
+ * win (step 2). Raw ingredients (oil, rice, dal, spices, milk) fall through to the kirana rules.
+ */
+const FOOD_RULES: readonly CategoryRule[] = [
+  {
+    category: 'Beverages',
+    keywords: [
+      'tea',
+      'chai',
+      'coffee',
+      'juice',
+      'lassi',
+      'shake',
+      'milkshake',
+      'soda',
+      'lime',
+      'buttermilk',
+      'cold drink',
+      'mojito',
+      'smoothie',
+    ],
+    exclude: ['powder', 'leaves', 'packet'],
+  },
+  {
+    category: 'Desserts',
+    keywords: [
+      'ice cream',
+      'icecream',
+      'gulab jamun',
+      'halwa',
+      'kulfi',
+      'falooda',
+      'brownie',
+      'cake',
+      'sweet',
+    ],
+    exclude: ['sweet puri'],
+  },
+  {
+    category: 'Biryani & Rice',
+    keywords: ['biryani', 'pulao', 'fried rice', 'rice bowl', 'khichdi'],
+  },
+  {
+    category: 'Breads & Rotis',
+    keywords: ['roti', 'naan', 'paratha', 'kulcha', 'chapati', 'dosa'],
+  },
+  {
+    category: 'Starters',
+    keywords: [
+      'starter',
+      'tikka',
+      'manchurian',
+      'kebab',
+      'pakoda',
+      'pakora',
+      '65',
+      'fries',
+      'nuggets',
+    ],
+  },
+  { category: 'Chaat', keywords: ['chaat', 'puri', 'bhel', 'tikki', 'papdi', 'dahi papad'] },
+  { category: 'Pav', keywords: ['pav', 'bhaji', 'vada pav', 'wada pav', 'sandwich', 'burger'] },
+  { category: 'Meals', keywords: ['meal', 'thali', 'combo', 'curry', 'dal fry', 'paneer'] },
+];
+
+/** The built-in rules for a shop type, in the order they are tried. */
+function rulesFor(businessType?: string | null): readonly CategoryRule[] {
+  switch (businessType) {
+    case 'MEDICAL':
+      return MEDICAL_RULES;
+    case 'AGRI':
+      return AGRI_RULES;
+    case 'FOOD':
+      return [...FOOD_RULES, ...KIRANA_RULES];
+    default:
+      return KIRANA_RULES;
+  }
+}
+
 function normalize(text: string): string {
   return ` ${text
     .toLowerCase()
@@ -401,11 +707,12 @@ export function inferCategory(
   name: string,
   localName?: string | null,
   existingCategories: readonly ExistingCategory[] = [],
+  businessType?: string | null,
 ): CategorySuggestion | null {
   const haystack = normalize(`${name} ${localName ?? ''}`);
 
   // 1. Check built-in rules first (they have exact exclusions like "hair oil" vs "oil" and "dairy milk" vs "milk").
-  for (const rule of RULES) {
+  for (const rule of rulesFor(businessType)) {
     if (rule.exclude?.some((ex) => hasPhrase(haystack, ex))) continue;
     if (rule.keywords.some((kw) => hasPhrase(haystack, kw))) {
       const existing = existingCategories.find(

@@ -421,6 +421,8 @@ export class PharmacyService {
         type: 'COUNT',
         baseUnitId,
         categoryId: dto.categoryId,
+        // no category chosen: sort it by name with the shop type's rules
+        autoCategorize: !dto.categoryId,
         trackBatch: true,
         trackExpiry: true,
         isTaxable: new Decimal(dto.gstRatePercent ?? '5').gt(0),

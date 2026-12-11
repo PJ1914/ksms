@@ -23,6 +23,7 @@ import type {
   ListProductsQuery,
   PricePointInputDto,
   QuoteQuery,
+  SetAvailabilityDto,
   UnitConversionInputDto,
   UpdateConversionDto,
   UpdateProductDto,
@@ -85,6 +86,9 @@ const listItem = (p: ProductListRow) => ({
   localName: p.localName,
   type: p.type,
   status: p.status,
+  kind: p.kind,
+  isVeg: p.isVeg,
+  isAvailable: p.isAvailable,
   baseUnit: p.baseUnit,
   category: p.category,
   mrp: fx(p.mrp, MONEY_SCALE),
@@ -200,6 +204,7 @@ export class ProductsService {
       ...(categoryIds ? { categoryId: { in: categoryIds } } : {}),
       ...(q.status ? { status: q.status } : {}),
       ...(q.type ? { type: q.type } : {}),
+      ...(q.kind ? { kind: q.kind } : {}),
       ...(q.updatedSince ? { updatedAt: { gt: new Date(q.updatedSince) } } : {}),
       ...(q.q
         ? {
@@ -332,6 +337,9 @@ export class ProductsService {
     if (p.status !== 'ACTIVE') {
       throw new DomainError('PRODUCT_NOT_ACTIVE', `${p.name} is not active and cannot be sold`);
     }
+    if (p.kind === 'MENU_ITEM' && !p.isAvailable) {
+      throw new DomainError('ITEM_SOLD_OUT', `${p.name} is sold out right now`);
+    }
     const conv = p.conversions.find((c) => c.unitId === unitId);
     if (!conv)
       throw new DomainError('UNIT_NOT_CONFIGURED', `This unit is not set up for ${p.name}`);
@@ -354,6 +362,8 @@ export class ProductsService {
         : priceForQuantity(points, p.baseUnitId, factors, unitId, quantity);
     return {
       fromBatchMrp: p.priceSource === 'BATCH_MRP',
+      /** A dish made to order: selling it moves no stock of its own. */
+      isMenuItem: p.kind === 'MENU_ITEM',
       defaultDiscountPercent:
         p.defaultDiscountPercent === null ? null : dec(p.defaultDiscountPercent),
       productId: p.id,
@@ -387,6 +397,17 @@ export class ProductsService {
     const base = units.get(dto.baseUnitId)!;
     assertValidBaseUnit(dto.type, base);
 
+    const kind = dto.kind ?? 'STOCK';
+    if (kind === 'MENU_ITEM' && (dto.trackBatch || dto.trackExpiry)) {
+      throw new DomainError(
+        'MENU_ITEM_NOT_TRACKED',
+        'A menu item is made to order and has no batches or expiry date',
+      );
+    }
+    if (kind === 'STOCK' && dto.isVeg !== undefined) {
+      throw new DomainError('VEG_ONLY_FOR_MENU', 'Veg or non-veg applies to menu items only');
+    }
+
     const rules = this.buildRules(dto.type, dto.allowFractional, dto.minSaleIncrement);
     const conversions = this.planConversions(rules, base, units, conversionInputs);
     const prices = this.planPrices(rules, conversions, dto.prices ?? []);
@@ -394,6 +415,7 @@ export class ProductsService {
     this.assertBarcodeUnits(conversions, []);
 
     return this.prisma.$transaction(async (tx) => {
+      if (kind === 'MENU_ITEM') await this.assertFoodShop(tx, organizationId);
       let categoryId = dto.categoryId;
       if (categoryId) {
         await this.categories.assertExists(tx, organizationId, categoryId);
@@ -420,9 +442,9 @@ export class ProductsService {
           localName: dto.localName,
           type: dto.type,
           baseUnitId: dto.baseUnitId,
+          kind,
+          isVeg: dto.isVeg,
           mrp: dto.mrp,
-          kind: dto.kind ?? 'STOCK',
-          isVeg: dto.kind === 'MENU_ITEM' ? (dto.isVeg ?? true) : undefined,
           minStockLevel: dto.minStockLevel ?? '0',
           minSaleIncrement: dto.minSaleIncrement,
           allowFractional: rules.allowFractional,
@@ -476,6 +498,15 @@ export class ProductsService {
         );
       }
       if (dto.categoryId) await this.categories.assertExists(tx, organizationId, dto.categoryId);
+      if (before.kind === 'MENU_ITEM' && (dto.trackBatch || dto.trackExpiry)) {
+        throw new DomainError(
+          'MENU_ITEM_NOT_TRACKED',
+          'A menu item is made to order and has no batches or expiry date',
+        );
+      }
+      if (before.kind === 'STOCK' && dto.isVeg !== undefined && dto.isVeg !== null) {
+        throw new DomainError('VEG_ONLY_FOR_MENU', 'Veg or non-veg applies to menu items only');
+      }
 
       const allowFractional =
         before.type === 'COUNT' ? (dto.allowFractional ?? before.allowFractional) : true;
@@ -506,8 +537,8 @@ export class ProductsService {
           localName: dto.localName,
           categoryId: dto.categoryId,
           status: dto.status,
+          isVeg: dto.isVeg,
           mrp: dto.mrp,
-          isVeg: before.kind === 'MENU_ITEM' ? dto.isVeg : undefined,
           isAvailable: before.kind === 'MENU_ITEM' ? dto.isAvailable : undefined,
           minStockLevel: dto.minStockLevel,
           minSaleIncrement: dto.minSaleIncrement,
@@ -773,6 +804,7 @@ export class ProductsService {
         name: true,
         sku: true,
         status: true,
+        kind: true,
         type: true,
         allowFractional: true,
         minSaleIncrement: true,
@@ -800,6 +832,7 @@ export class ProductsService {
           name: p.name,
           sku: p.sku,
           status: p.status,
+          kind: p.kind,
           baseUnitId: p.baseUnitId,
           baseUnitCode: p.baseUnit.code,
           trackBatch: p.trackBatch,
@@ -822,7 +855,67 @@ export class ProductsService {
     );
   }
 
+  /**
+   * Which of these products are dishes made to order. Selling or returning one moves no stock of its own
+   * (the raw stock it uses is handled by its recipe). Other shops' products are never reported.
+   */
+  async menuItemIds(db: Db, organizationId: string, productIds: string[]): Promise<Set<string>> {
+    if (productIds.length === 0) return new Set();
+    const rows = await db.product.findMany({
+      where: { id: { in: [...new Set(productIds)] }, organizationId, kind: 'MENU_ITEM' },
+      select: { id: true },
+    });
+    return new Set(rows.map((r) => r.id));
+  }
+
+  /** Sold out / available again. Counter staff may do this without being allowed to edit products. */
+  async setAvailability(
+    organizationId: string,
+    actorId: string,
+    id: string,
+    dto: SetAvailabilityDto,
+    meta: Meta,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const before = await this.findFull(tx, organizationId, id);
+      if (before.kind !== 'MENU_ITEM') {
+        throw new DomainError('NOT_A_MENU_ITEM', 'Only menu items can be marked sold out');
+      }
+      if (before.isAvailable !== dto.isAvailable) {
+        await tx.product.update({
+          where: { id },
+          data: { isAvailable: dto.isAvailable, version: { increment: 1 } },
+        });
+        await this.audit.record(tx, {
+          organizationId,
+          actorId,
+          action: dto.isAvailable ? 'product.available' : 'product.sold_out',
+          entityType: 'product',
+          entityId: id,
+          before: { isAvailable: before.isAvailable } as Prisma.InputJsonValue,
+          after: { isAvailable: dto.isAvailable } as Prisma.InputJsonValue,
+          ...meta,
+        });
+      }
+      return detail(await this.findFull(tx, organizationId, id));
+    });
+  }
+
   // ---------- internals ----------
+
+  /** Menu items belong to food counters only. */
+  private async assertFoodShop(db: Db, organizationId: string) {
+    const org = await db.organization.findUniqueOrThrow({
+      where: { id: organizationId },
+      select: { settings: true },
+    });
+    if ((org.settings as { businessType?: string } | null)?.businessType !== 'FOOD') {
+      throw new DomainError(
+        'NOT_A_FOOD_SHOP',
+        'Menu items are only for food counter shops. Ask us to switch this shop to a food counter.',
+      );
+    }
+  }
 
   /** Products of this shop with a barcode starting with `prefix` (at most 200; barcodes are near-unique). */
   private async idsByBarcodePrefix(organizationId: string, prefix: string): Promise<string[]> {

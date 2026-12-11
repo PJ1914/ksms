@@ -33,7 +33,7 @@ interface AuthState {
   isMedical: boolean;
   /** True for a fertilizer, seeds and pesticides shop: the app shows the agri screens. */
   isAgri: boolean;
-  /** True for a food counter: the app shows the menu and sold-out screens. */
+  /** True for a food counter: the app shows the menu screens. */
   isFood: boolean;
   /** The branch the app is working in right now. */
   branch: { id: string; code: string; name: string } | null;

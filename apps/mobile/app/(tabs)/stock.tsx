@@ -140,7 +140,7 @@ function StockListScreen({ medical }: { medical: boolean }) {
   const cats = useLoad<CategoryChipItem[]>(
     async () => {
       try {
-        const list = await getData<CategoryChipItem[]>('/categories');
+        const list = await getData<CategoryChipItem[]>('/categories?kind=STOCK');
         return list.filter((c) => (c.productCount ?? 1) > 0);
       } catch (e) {
         if (isNetworkFailure(e) && db) {

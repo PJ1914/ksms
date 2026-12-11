@@ -14,6 +14,7 @@ import { PrismaService } from '../../database/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { toBaseQuantity } from '../catalog/domain/units';
+import { ProductsService } from '../catalog/products.service';
 import { CustomerLedgerService } from '../customers/customer-ledger.service';
 import { CashbookService } from '../finance/cashbook.service';
 import { InventoryService, type StockContext } from '../inventory/inventory.service';
@@ -51,6 +52,7 @@ export class SaleReturnsService {
     private readonly idempotency: IdempotencyService,
     private readonly audit: AuditService,
     private readonly pharmacy: PharmacySaleService,
+    private readonly catalog: ProductsService,
   ) {}
 
   async create(t: TenantContext, key: string, dto: CreateSaleReturnDto, meta: Meta) {
@@ -87,6 +89,12 @@ export class SaleReturnsService {
         const returnedBase = new Map(sale.items.map((i) => [i.id, dec(i.returnedBaseQuantity)]));
         const returnedAmount = new Map(sale.items.map((i) => [i.id, dec(i.returnedAmount)]));
 
+        // dishes made to order never left a shelf, so a return puts nothing back on one
+        const menuIds = await this.catalog.menuItemIds(
+          tx,
+          t.organizationId,
+          sale.items.map((i) => i.productId),
+        );
         const returnId = uuidv7();
         const stockCtx: StockContext = {
           organizationId: t.organizationId,
@@ -102,19 +110,6 @@ export class SaleReturnsService {
           });
 
         const rows: Prisma.SaleReturnItemUncheckedCreateWithoutSaleReturnInput[] = [];
-        // Menu items (food counters) were never in stock, so a return gives nothing back to stock.
-        const menuIds = new Set(
-          (
-            await tx.product.findMany({
-              where: {
-                organizationId: t.organizationId,
-                kind: 'MENU_ITEM',
-                id: { in: [...byId.values()].map((i) => i.productId) },
-              },
-              select: { id: true },
-            })
-          ).map((p) => p.id),
-        );
 
         for (const { line } of ordered) {
           const item = byId.get(line.saleItemId);

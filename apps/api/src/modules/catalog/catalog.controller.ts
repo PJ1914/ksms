@@ -21,9 +21,11 @@ import {
   AddConversionDto,
   CreateCategoryDto,
   CreateProductDto,
+  ListCategoriesQuery,
   ListProductsQuery,
   QuoteQuery,
   ReplacePricesDto,
+  SetAvailabilityDto,
   UpdateCategoryDto,
   UpdateConversionDto,
   UpdateProductDto,
@@ -59,8 +61,8 @@ export class CatalogController {
   // ----- categories -----
   @Get('categories')
   @RequirePermission('product.read')
-  listCategories(@Tenant() t: TenantContext) {
-    return this.categories.list(t.organizationId);
+  listCategories(@Tenant() t: TenantContext, @Query() q: ListCategoriesQuery) {
+    return this.categories.list(t.organizationId, q.kind);
   }
 
   @Post('categories')
@@ -159,6 +161,18 @@ export class CatalogController {
     @Req() req: AppRequest,
   ) {
     return this.products.update(t.organizationId, t.userId, id, dto, meta(req));
+  }
+
+  @Patch('products/:id/availability')
+  @RequirePermission('menu.availability')
+  @ApiOperation({ summary: 'Mark a menu item sold out or available again' })
+  setAvailability(
+    @Tenant() t: TenantContext,
+    @Param('id', uuid()) id: string,
+    @Body() dto: SetAvailabilityDto,
+    @Req() req: AppRequest,
+  ) {
+    return this.products.setAvailability(t.organizationId, t.userId, id, dto, meta(req));
   }
 
   @Delete('products/:id')

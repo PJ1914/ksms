@@ -86,6 +86,16 @@ export interface StockResult {
   costOfGoods?: string;
 }
 
+/** A dish made to order has no stock of its own: its raw stock moves through its recipe instead. */
+const assertStocked = (product: { kind: string; name: string }) => {
+  if (product.kind === 'MENU_ITEM') {
+    throw new DomainError(
+      'MENU_ITEM_NOT_STOCKED',
+      `${product.name} is a menu item made to order and has no stock of its own`,
+    );
+  }
+};
+
 const d = (v: string | number | Decimal) => new Decimal(v.toString());
 const qty = (v: Decimal) => v.toFixed(3);
 const cost = (v: Decimal) =>
@@ -125,6 +135,7 @@ export class InventoryService {
 
   async receive(tx: Tx, ctx: StockContext, input: ReceiveInput): Promise<StockResult> {
     const product = await this.catalog.stockRules(tx, ctx.organizationId, input.productId);
+    assertStocked(product);
     assertStockBaseQuantity(product.rules, input.baseQuantity);
     const balance = await this.lockBalance(tx, ctx, input.productId);
 
@@ -211,6 +222,7 @@ export class InventoryService {
     for (const { input } of order) {
       const product = products.get(input.productId);
       if (!product) throw new AppException('NOT_FOUND', 'Product not found', 404);
+      assertStocked(product);
       assertStockBaseQuantity(product.rules, input.baseQuantity);
     }
     const balances = await this.lockBalances(tx, ctx, productIds);

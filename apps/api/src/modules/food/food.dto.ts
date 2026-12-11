@@ -1,45 +1,5 @@
 import { Type } from 'class-transformer';
-import {
-  ArrayMaxSize,
-  IsArray,
-  IsBoolean,
-  IsIn,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Length,
-  Matches,
-  ValidateNested,
-} from 'class-validator';
-
-const MONEY = /^\d{1,11}(\.\d{1,2})?$/;
-
-export class MenuOptionDto {
-  @IsIn(['PLATE', 'SINGLE']) unit!: 'PLATE' | 'SINGLE';
-  @Matches(MONEY, { message: 'price must be a non-negative decimal string' }) price!: string;
-}
-
-export class CreateMenuItemDto {
-  @IsString() @Length(2, 150) name!: string;
-  /** Menu group: Puri, Chaat, Pav, Extras, or one the owner adds. */
-  @IsString() @Length(2, 80) group!: string;
-  @IsBoolean() isVeg!: boolean;
-  /** Price of one serving. Leave out when the item has options. */
-  @IsOptional()
-  @Matches(MONEY, { message: 'price must be a non-negative decimal string' })
-  price?: string;
-  /** Plate / single prices. Replaces `price`. */
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(2)
-  @ValidateNested({ each: true })
-  @Type(() => MenuOptionDto)
-  options?: MenuOptionDto[];
-}
-
-export class AvailabilityDto {
-  @IsBoolean() isAvailable!: boolean;
-}
+import { ArrayMaxSize, IsArray, IsUUID, Matches, ValidateNested } from 'class-validator';
 
 const QTY = /^\d{1,11}(\.\d{1,3})?$/;
 
