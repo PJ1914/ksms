@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Decimal from 'decimal.js';
 import { getData, newKey, postData, query } from '@/api/client';
+import { useAuth } from '@/auth/AuthProvider';
 import {
   Chip,
   PButton,
@@ -55,6 +56,9 @@ interface Supplier {
   phone: string | null;
 }
 
+/** Chemical fertilizer has a batch but usually no expiry on the bag, so the date may be left blank. */
+const noExpiry = (l: { med: { kind?: string } }) => l.med.kind === 'FERTILIZER';
+
 /**
  * "New stock arrived": supplier bill, then every medicine with batch, expiry (MM/YYYY), MRP of the pack,
  * cost, and any free quantity. Saves the purchase and receives it into stock in one step.
@@ -62,6 +66,10 @@ interface Supplier {
 export default function ReceiveStockScreen() {
   const params = useLocalSearchParams<{ productId?: string }>();
   const w = useWide();
+  // the same screen serves a medical shop and an agri shop; only the product list and the words change
+  const { isAgri } = useAuth();
+  const area = isAgri ? 'agri' : 'pharmacy';
+  const thing = isAgri ? 'product' : 'medicine';
   const [supplier, setSupplier] = useState<Supplier | null>(null);
   const [supplierOpen, setSupplierOpen] = useState(false);
   const [freight, setFreight] = useState('');
@@ -128,7 +136,7 @@ export default function ReceiveStockScreen() {
         return;
       }
       const hits = await getData<MedicineHit[]>(
-        `/pharmacy/search${query({ q: product.name, limit: 5 })}`,
+        `/${area}/search${query({ q: product.name, limit: 5 })}`,
       );
       const med = hits.find((x) => x.id === product.id);
       if (!med) {
@@ -177,7 +185,7 @@ export default function ReceiveStockScreen() {
   useEffect(() => {
     if (!params.productId) return;
     getData<{ name: string }>(`/products/${params.productId}`)
-      .then((p) => getData<MedicineHit[]>(`/pharmacy/search${query({ q: p.name, limit: 5 })}`))
+      .then((p) => getData<MedicineHit[]>(`/${area}/search${query({ q: p.name, limit: 5 })}`))
       .then((r) => {
         const m = r.find((x) => x.id === params.productId);
         if (m) add(m);
@@ -192,7 +200,7 @@ export default function ReceiveStockScreen() {
       return;
     }
     const t = setTimeout(() => {
-      getData<MedicineHit[]>(`/pharmacy/search${query({ q, limit: 12 })}`)
+      getData<MedicineHit[]>(`/${area}/search${query({ q, limit: 12 })}`)
         .then(setHits)
         .catch(() => setHits([]));
     }, 250);
@@ -206,13 +214,14 @@ export default function ReceiveStockScreen() {
 
   const problem = (() => {
     if (!supplier) return 'Choose the supplier';
-    if (lines.length === 0) return 'Add the medicines that arrived';
+    if (lines.length === 0) return `Add the ${thing}s that arrived`;
     for (const l of lines) {
       if (!qty(l.quantity)) return `${l.med.name}: enter the quantity`;
       if (!money(l.cost)) return `${l.med.name}: enter the cost per ${l.unitCode}`;
       if (!money(l.mrp)) return `${l.med.name}: enter the MRP of one ${l.unitCode}`;
       if (l.batch.trim().length < 1) return `${l.med.name}: enter the batch number`;
-      if (!expiryFromTyped(l.expiry)) return `${l.med.name}: enter expiry as MM/YYYY`;
+      if (!noExpiry(l) && !expiryFromTyped(l.expiry))
+        return `${l.med.name}: enter expiry as MM/YYYY`;
       if (l.free && !/^\d{1,9}(\.\d{1,3})?$/.test(l.free))
         return `${l.med.name}: free quantity is not a number`;
       if (l.mfd && !expiryFromTyped(l.mfd)) return `${l.med.name}: manufacture date as MM/YYYY`;
@@ -261,7 +270,7 @@ export default function ReceiveStockScreen() {
           unitCost: l.cost,
           mrp: l.mrp,
           batchNumber: l.batch.trim(),
-          expiryDate: expiryFromTyped(l.expiry)!,
+          ...(noExpiry(l) && !l.expiry.trim() ? {} : { expiryDate: expiryFromTyped(l.expiry)! }),
           ...(l.mfd ? { manufacturedOn: `${expiryFromTyped(l.mfd)!.slice(0, 8)}01` } : {}),
           ...(l.free && /^\d+(\.\d+)?$/.test(l.free) && new Decimal(l.free).gt(0)
             ? { freeQuantity: l.free }
@@ -316,11 +325,13 @@ export default function ReceiveStockScreen() {
       </PCard>
       <PField label="Supplier bill no. (optional)" value={billNo} onChangeText={setBillNo} />
 
-      <SectionHead title="Medicines" />
+      <SectionHead title={isAgri ? 'Products' : 'Medicines'} />
       <PSearch
         value={search}
         onChangeText={setSearch}
-        placeholder="Add a medicine by brand or salt"
+        placeholder={
+          isAgri ? 'Add a product by name, brand or chemical' : 'Add a medicine by brand or salt'
+        }
       />
       <PButton
         title="Scan a pack to add it"
@@ -419,7 +430,14 @@ export default function ReceiveStockScreen() {
             <MonthField
               style={{ flex: 1 }}
               look="pharmacy"
-              label="Expiry"
+              label={
+                l.med.kind === 'SEED'
+                  ? 'Valid up to (germination test)'
+                  : noExpiry(l)
+                    ? 'Expiry (optional)'
+                    : 'Expiry'
+              }
+              optional={noExpiry(l)}
               value={l.expiry}
               onChange={(t) => set(l.uid, { expiry: t })}
             />

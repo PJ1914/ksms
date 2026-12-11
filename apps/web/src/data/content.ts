@@ -140,13 +140,13 @@ export const SHOP_KINDS: ShopKind[] = [
   {
     id: 'agri',
     title: 'Fertilizer, Seeds & Pesticides',
-    status: 'basics',
+    status: 'ready',
     art: '/assets/khata.png',
     tint: 'tomato',
     points: [
-      'Billing, GST, batch & expiry stock work today',
-      'Farmer khata until the harvest payment',
-      'Coming: licence numbers on bills and dealer registers',
+      'Farmer bill with batch, expiry and your licence numbers',
+      'Farmer khata till harvest, village by village, with reminders',
+      'Fertilizer, seed and pesticide registers as PDF, and a PoS stock check',
     ],
     demoType: 'Fertilizer, Seeds & Pesticides Store',
   },
@@ -424,7 +424,7 @@ export const FAQS: FaqItem[] = [
   {
     question: 'I run a fertilizer, seed or pesticide shop. Is Yapaaram for me?',
     answer:
-      'Billing, stock with batch and expiry, khata and GST work for your shop today. We are adding features made for agri-input shops, such as licence numbers on bills. Tell us what you need in the demo form.',
+      'Yes. Choose "Fertilizer, seeds & pesticides" when you sign up. You get search by brand, composition or crop, batch and expiry on every bill with your licence numbers, crop kits, farmer credit till harvest with village-wise dues and WhatsApp reminders, a daily fertilizer stock register, a stock and rate board, and a check against your government PoS stock. It does not connect to the government PoS machine; you type the receipt number.',
   },
   {
     question: 'Does Yapaaram work when internet goes down?',

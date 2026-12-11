@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { Text, View } from 'react-native';
 import { getData } from '@/api/client';
 import type { ProductDetail, StockDetail } from '@/api/types';
@@ -34,7 +34,7 @@ export default function ProductScreen() {
 
 /** `embedded` is the desktop right-hand pane (no navigation header of its own). */
 export function ProductDetailPane({ id, embedded }: { id: string; embedded?: boolean }) {
-  const { can } = useAuth();
+  const { can, isAgri } = useAuth();
   const { data, loading, error, refreshing, reload } = useLoad(async () => {
     const [product, stock] = await Promise.all([
       getData<ProductDetail>(`/products/${id}`),
@@ -147,6 +147,15 @@ export function ProductDetailPane({ id, embedded }: { id: string; embedded?: boo
           icon="create-outline"
           variant="secondary"
           onPress={() => router.push({ pathname: '/product-edit', params: { id: p.id } })}
+        />
+      ) : null}
+
+      {isAgri && can('agri.manage') ? (
+        <Button
+          title="Agri details: composition, crop, subsidy"
+          icon="leaf-outline"
+          variant="secondary"
+          onPress={() => router.push(`/agri/product-new?productId=${p.id}` as Href)}
         />
       ) : null}
 

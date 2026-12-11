@@ -27,6 +27,7 @@ import { InventoryService, type StockContext } from '../inventory/inventory.serv
 import { needsPrescription } from '../pharmacy/domain/mrp';
 import { PharmacySaleService } from '../pharmacy/pharmacy-sale.service';
 import { PharmacyService } from '../pharmacy/pharmacy.service';
+import { AgriSaleService } from '../agri/agri-sale.service';
 import { computeSale, effectiveUnitPrice, grossFromUnitPrice, settle } from './domain/sale-math';
 import type { CreateSaleDto, PreviewSaleDto, SaleItemDto, SalesQuery } from './sales.dto';
 
@@ -68,6 +69,7 @@ export class SalesService {
     private readonly rolePerms: RolePermissionService,
     private readonly pharmacy: PharmacySaleService,
     private readonly pharmacySetup: PharmacyService,
+    private readonly agriSale: AgriSaleService,
   ) {}
 
   async checkout(t: TenantContext, key: string, dto: CreateSaleDto, meta: Meta) {
@@ -91,6 +93,7 @@ export class SalesService {
               gstEnabled: true,
               defaultTaxMode: true,
               maxCashierDiscountPercent: true,
+              settings: true,
             },
           }),
           tx.branch.findUniqueOrThrow({
@@ -144,6 +147,22 @@ export class SalesService {
             },
           );
         }
+        // ---- agri shops: farmer and village, PoS receipt, harvest due date, details frozen on the bill
+        const isAgri = (org.settings as { businessType?: string } | null)?.businessType === 'AGRI';
+        const agri = isAgri
+          ? await this.agriSale.prepare(
+              tx,
+              { id: t.organizationId, settings: org.settings },
+              {
+                productIds: lines.map((l) => l.price.productId),
+                customer: customer ? { id: customer.id, village: customer.village } : null,
+                credit,
+                posReceiptNo: dto.posReceiptNo,
+                harvestDueDate: dto.harvestDueDate,
+              },
+            )
+          : null;
+
         if (credit.gt(0) && !customer) {
           throw new DomainError(
             'CREDIT_NEEDS_CUSTOMER',
@@ -195,7 +214,8 @@ export class SalesService {
             batchId: b?.id ?? null,
             batchNumber: b?.batchNumber ?? null,
             expiry: b?.expiryDate ? b.expiryDate.toISOString().slice(0, 10) : null,
-            manufacturer: d?.manufacturer ?? null,
+            manufacturer:
+              d?.manufacturer ?? agri?.info.get(l.price.productId)?.manufacturer ?? null,
             schedule: d?.schedule ?? 'NONE',
             genericName: d?.genericName ?? null,
           };
@@ -240,6 +260,8 @@ export class SalesService {
             creditAmount: credit.toFixed(2),
             taxMode: org.defaultTaxMode,
             placeOfSupplyStateCode,
+            posReceiptNo: agri?.posReceiptNo ?? null,
+            harvestDueDate: agri?.harvestDueDate ?? null,
             soldById: t.userId,
             items: {
               create: lines.map((l, i) => {
@@ -266,6 +288,7 @@ export class SalesService {
                   igstAmount: f.igst.toFixed(2),
                   lineTotal: f.net.toFixed(2),
                   unitCostSnapshot: stock[i]!.averageCost,
+                  compositionSnapshot: agri?.info.get(l.price.productId)?.composition ?? null,
                   ...(snapshotOf(i)
                     ? {
                         batchId: snapshotOf(i)!.batchId,
@@ -317,6 +340,7 @@ export class SalesService {
                   gstin: customer.gstin,
                   stateCode: customer.stateCode,
                   addressLine: customer.addressLine,
+                  ...(agri?.village ? { village: agri.village } : {}),
                 }
               : Prisma.JsonNull,
             totalsSnapshot: {
@@ -334,6 +358,10 @@ export class SalesService {
               taxMode: org.defaultTaxMode,
               placeOfSupplyStateCode,
               interState,
+              ...(agri?.posReceiptNo ? { posReceiptNo: agri.posReceiptNo } : {}),
+              ...(agri?.harvestDueDate
+                ? { harvestDueDate: agri.harvestDueDate.toISOString().slice(0, 10) }
+                : {}),
               lines: lines.map((l, i) => {
                 const f = figures.lines[i]!;
                 return {
@@ -361,6 +389,9 @@ export class SalesService {
                         manufacturer: snapshotOf(i)!.manufacturer,
                         mrp: l.price.mrp?.toFixed(2) ?? null,
                       }
+                    : {}),
+                  ...(agri?.info.get(l.price.productId)?.composition
+                    ? { composition: agri.info.get(l.price.productId)!.composition }
                     : {}),
                 };
               }),
@@ -682,6 +713,7 @@ export class SalesService {
       gstin: string | null;
       stateCode: string | null;
       addressLine: string | null;
+      village: string | null;
     } | null = null;
     if (dto.customerId) {
       customer = await db.customer.findFirst({
@@ -693,6 +725,7 @@ export class SalesService {
           gstin: true,
           stateCode: true,
           addressLine: true,
+          village: true,
         },
       });
       if (!customer) throw new AppException('CUSTOMER_NOT_FOUND', 'Customer not found', 404);
@@ -920,7 +953,16 @@ export class SalesService {
       where: { id, organizationId, ...(branchId ? { branchId } : {}) },
       include: {
         items: { orderBy: { id: 'asc' } },
-        customer: { select: { id: true, name: true, phone: true, gstin: true, stateCode: true } },
+        customer: {
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            gstin: true,
+            stateCode: true,
+            village: true,
+          },
+        },
         soldBy: { select: { id: true, fullName: true } },
         payments: { include: { payment: true }, orderBy: { createdAt: 'asc' } },
         invoice: {
@@ -974,6 +1016,8 @@ export class SalesService {
       customer: s.customer,
       invoice: s.invoice ? invoice : null,
       pharmacy,
+      posReceiptNo: s.posReceiptNo,
+      harvestDueDate: s.harvestDueDate ? s.harvestDueDate.toISOString().slice(0, 10) : null,
       taxMode: s.taxMode,
       placeOfSupplyStateCode: s.placeOfSupplyStateCode,
       subtotal: m2(s.subtotal),
@@ -1017,6 +1061,7 @@ export class SalesService {
         expiry: i.expirySnapshot ? i.expirySnapshot.toISOString().slice(0, 10) : null,
         manufacturer: i.manufacturerSnapshot,
         schedule: i.scheduleSnapshot,
+        composition: i.compositionSnapshot,
       })),
       payments: s.payments.map((x) => ({
         paymentId: x.paymentId,

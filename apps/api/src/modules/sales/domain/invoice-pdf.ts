@@ -8,6 +8,8 @@ import { rupeesInWords } from './amount-words';
  * right-aligned and centred text lines up exactly.
  */
 
+const AGRI_FORMS = new Set(['FERTILIZER', 'PESTICIDE', 'SEED']);
+
 export interface InvoicePdfSeller {
   organizationName: string;
   legalName: string | null;
@@ -32,6 +34,8 @@ export interface InvoicePdfBuyer {
   gstin: string | null;
   stateCode: string | null;
   addressLine: string | null;
+  /** Agri shops: the farmer's village (Form M asks for it). */
+  village?: string | null;
 }
 
 export interface InvoicePdfLine {
@@ -52,6 +56,8 @@ export interface InvoicePdfLine {
   expiry?: string | null;
   manufacturer?: string | null;
   mrp?: string | null;
+  /** Agri shops: what is in it, e.g. "Chlorpyrifos 20% EC". */
+  composition?: string | null;
 }
 
 export interface InvoicePdfPrescription {
@@ -77,6 +83,9 @@ export interface InvoicePdfTotals {
   taxMode: string;
   placeOfSupplyStateCode: string | null;
   interState: boolean;
+  /** Agri shops: the government PoS receipt number and when the credit is due. */
+  posReceiptNo?: string;
+  harvestDueDate?: string;
   lines: InvoicePdfLine[];
 }
 
@@ -316,7 +325,15 @@ export function renderInvoicePdf(inv: InvoicePdfData): Buffer {
           `${l.form.replace('_', ' ')}: ${l.number}${l.validUntil ? ` (valid to ${l.validUntil})` : ''}`,
       )
       .join('   |   ');
-    for (const l of wrapText(`Drug Licence ${lic}`, 470, false, 8, 2)) {
+    // agri licences print as "Licence", drug licences as "Drug Licence"
+    const agriLicence = inv.seller.licences.every((l) => AGRI_FORMS.has(l.form));
+    for (const l of wrapText(
+      `${agriLicence ? 'Licence' : 'Drug Licence'} ${lic}`,
+      470,
+      false,
+      8,
+      2,
+    )) {
       text(CENTER, y, l, { size: 8, align: 'center' });
       y -= 11;
     }
@@ -349,6 +366,7 @@ export function renderInvoicePdf(inv: InvoicePdfData): Buffer {
       for (const l of wrapText(inv.buyer.addressLine, 230, false, 9, 2))
         left.push({ s: l, o: { color: MUTED } });
     }
+    if (inv.buyer.village) left.push({ s: `Village: ${inv.buyer.village}`, o: { color: MUTED } });
   } else {
     left.push({ s: 'Walk-in Customer', o: { bold: true, size: 11 } });
   }
@@ -371,6 +389,10 @@ export function renderInvoicePdf(inv: InvoicePdfData): Buffer {
       o: cancelled ? { bold: true, color: RED } : { color: MUTED },
     },
   ];
+  if (inv.totals.posReceiptNo)
+    right.push({ s: `PoS receipt no: ${inv.totals.posReceiptNo}`, o: { color: MUTED } });
+  if (inv.totals.harvestDueDate)
+    right.push({ s: `Credit due on: ${inv.totals.harvestDueDate}`, o: { color: MUTED } });
   // Rule 46 asks every tax invoice to say whether the tax is payable on reverse charge; retail sales are not.
   if (inv.type === 'GST')
     right.push({ s: 'Tax payable on reverse charge: No', o: { color: MUTED } });
@@ -400,7 +422,8 @@ export function renderInvoicePdf(inv: InvoicePdfData): Buffer {
     ]
       .filter(Boolean)
       .join('  ');
-    const n = nameLines.length + (l.hsn ? 1 : 0) + (detail ? 1 : 0);
+    const compLines = l.composition ? wrapText(l.composition, nameW, false, 7.5, 2) : [];
+    const n = nameLines.length + (l.hsn ? 1 : 0) + compLines.length + (detail ? 1 : 0);
     const rowH = 12 * n + 9;
     if (y - rowH < PAGE_BOTTOM) startContinuationPage();
     const base = y - 14;
@@ -408,8 +431,14 @@ export function renderInvoicePdf(inv: InvoicePdfData): Buffer {
     nameLines.forEach((nl, i) => text(NAME_X, base - 12 * i, nl, { bold: true, size: 9 }));
     if (l.hsn)
       text(NAME_X, base - 12 * nameLines.length, `HSN ${l.hsn}`, { size: 7.5, color: MUTED });
+    compLines.forEach((cl, i) =>
+      text(NAME_X, base - 12 * (nameLines.length + (l.hsn ? 1 : 0) + i), cl, {
+        size: 7.5,
+        color: MUTED,
+      }),
+    );
     if (detail)
-      text(NAME_X, base - 12 * (nameLines.length + (l.hsn ? 1 : 0)), detail, {
+      text(NAME_X, base - 12 * (nameLines.length + (l.hsn ? 1 : 0) + compLines.length), detail, {
         size: 7.5,
         color: MUTED,
       });

@@ -90,6 +90,7 @@ model Product {
   purchaseItems PurchaseItem[]
   saleItems     SaleItem[]
   drugDetails   ProductDrugDetails?
+  agriDetails   ProductAgriDetails?
 
   @@unique([organizationId, sku])
   @@index([organizationId, status])

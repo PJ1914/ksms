@@ -4,8 +4,9 @@ import { Pressable, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { buildCustomerPayload, validateCustomerForm } from '@ksms/validation';
 import { postData } from '@/api/client';
+import { useAuth } from '@/auth/AuthProvider';
 import { useCart } from '@/cart/CartProvider';
-import { Button, Card, ErrorText, Field, FormHeader, Screen } from '@/components/ui';
+import { Button, Card, Choice, ErrorText, Field, FormHeader, Screen } from '@/components/ui';
 import { icons } from '@/theme/art';
 import { colors } from '@/theme/colors';
 import { friendlyError } from '@/utils/errors';
@@ -25,6 +26,10 @@ export default function NewCustomerScreen() {
   const [phone, setPhone] = useState(typedIsPhone ? typed : '');
   const [creditLimit, setCreditLimit] = useState('');
   const [gstin, setGstin] = useState('');
+  const { isAgri } = useAuth();
+  const [village, setVillage] = useState('');
+  const [dealer, setDealer] = useState(false);
+  const [dealerLicenceNo, setDealerLicenceNo] = useState('');
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,10 +41,16 @@ export default function NewCustomerScreen() {
     setBusy(true);
     setError(null);
     try {
-      const created = await postData<{ id: string; name: string }>(
-        '/customers',
-        buildCustomerPayload(form),
-      );
+      const created = await postData<{ id: string; name: string }>('/customers', {
+        ...buildCustomerPayload(form),
+        ...(isAgri
+          ? {
+              village: village.trim() || undefined,
+              isDealer: dealer,
+              dealerLicenceNo: dealer ? dealerLicenceNo.trim() || undefined : undefined,
+            }
+          : {}),
+      });
       if (forBill) {
         setCustomer(created.id, created.name);
         router.dismissTo('/sale/new');
@@ -84,6 +95,27 @@ export default function NewCustomerScreen() {
         keyboardType="phone-pad"
         placeholder="10-digit number"
       />
+      {isAgri ? (
+        <>
+          <Field label="Village" value={village} onChangeText={setVillage} autoCapitalize="words" />
+          <Choice
+            label="A dealer or bulk buyer (goes in the pesticide register)"
+            options={[
+              { key: 'no', label: 'No' },
+              { key: 'yes', label: 'Yes' },
+            ]}
+            value={dealer ? 'yes' : 'no'}
+            onChange={(v) => setDealer(v === 'yes')}
+          />
+          {dealer ? (
+            <Field
+              label="Their licence number"
+              value={dealerLicenceNo}
+              onChangeText={setDealerLicenceNo}
+            />
+          ) : null}
+        </>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: more }}

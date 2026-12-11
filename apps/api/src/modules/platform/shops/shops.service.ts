@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  AGRI_STARTER_CATEGORIES,
   MEDICAL_STARTER_CATEGORIES,
   PHARMACIST_ROLE,
   type BusinessType,
@@ -566,6 +567,9 @@ export class ShopsService {
       if (businessType === 'MEDICAL') {
         await this.ensureMedicalSetup(tx, orgId);
       }
+      if (businessType === 'AGRI') {
+        await this.ensureAgriSetup(tx, orgId);
+      }
       await this.audit.record(tx, {
         adminId: actor.adminId,
         action: 'shop.business_type',
@@ -581,6 +585,22 @@ export class ShopsService {
     });
     this.cache.invalidateAll();
     return result;
+  }
+
+  /** Adds the starter agri categories the shop does not have yet. Nothing is removed on a switch back. */
+  private async ensureAgriSetup(tx: Db, orgId: string) {
+    const have = await tx.productCategory.findMany({
+      where: { organizationId: orgId, parentId: null, deletedAt: null },
+      select: { name: true },
+    });
+    const names = new Set(have.map((c) => c.name));
+    const missing = AGRI_STARTER_CATEGORIES.filter((n) => !names.has(n));
+    if (missing.length) {
+      await tx.productCategory.createMany({
+        data: missing.map((name, i) => ({ organizationId: orgId, name, sortOrder: 200 + i })),
+        skipDuplicates: true,
+      });
+    }
   }
 
   private async ensureMedicalSetup(tx: Db, orgId: string) {

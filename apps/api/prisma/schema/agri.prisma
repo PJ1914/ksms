@@ -1,0 +1,79 @@
+// ===== Fertilizer, seeds and pesticides shop (agri) support =====
+// Agri behaviour switches on per shop (organizations.settings.businessType = 'AGRI'), per product (a row in
+// product_agri_details, price_source = BATCH_MRP) and per branch (an agri licence in branch_drug_licences).
+// Kirana and medical shops are untouched: every new column elsewhere is nullable or has a default.
+// Licences reuse branch_drug_licences (form = FERTILIZER | PESTICIDE | SEED | OTHER). Batch MRP, free goods,
+// FEFO and expiry rules reuse the medical engine. pos_stock_checks is append-only (DB trigger).
+
+model ProductAgriDetails {
+  productId      String   @id @map("product_id") @db.Uuid
+  product        Product  @relation(fields: [productId], references: [id])
+  organizationId String   @map("organization_id") @db.Uuid
+  kind           String // FERTILIZER | MICRONUTRIENT | BIO_FERTILIZER | PESTICIDE | BIO_PESTICIDE | SEED | TOOL | OTHER
+  composition    String?
+  formulation    String?
+  manufacturer   String?
+  registrationNo String?  @map("registration_no")
+  toxicityLabel  String?  @map("toxicity_label") // RED | YELLOW | BLUE | GREEN (pesticides only)
+  crop           String? // seeds
+  variety        String? // seeds
+  seedClass      String?  @map("seed_class") // CERTIFIED | TRUTHFUL | FOUNDATION
+  isSubsidised   Boolean  @default(false) @map("is_subsidised")
+  packSize       String?  @map("pack_size")
+  cropsUsedFor   String[] @map("crops_used_for")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([organizationId, kind])
+  @@index([organizationId, composition])
+  @@map("product_agri_details")
+}
+
+/// A ready list of items for one crop ("Paddy starter kit"): tapping it puts every item on the bill.
+model CropKit {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  crop           String?
+  notes          String?
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  items CropKitItem[]
+
+  @@unique([organizationId, name])
+  @@map("crop_kits")
+}
+
+model CropKitItem {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  kitId     String  @map("kit_id") @db.Uuid
+  kit       CropKit @relation(fields: [kitId], references: [id], onDelete: Cascade)
+  productId String  @map("product_id") @db.Uuid
+  unitId    String  @map("unit_id") @db.Uuid
+  quantity  Decimal @db.Decimal(14, 3)
+  sortOrder Int     @default(0) @map("sort_order")
+
+  @@index([kitId])
+  @@map("crop_kit_items")
+}
+
+/// Our stock of a subsidised fertilizer beside the number typed from the government PoS machine. Append-only.
+model PosStockCheck {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  productName    String   @map("product_name")
+  checkDate      DateTime @map("check_date") @db.Date
+  appQuantity    Decimal  @map("app_quantity") @db.Decimal(14, 3) // base units, from our stock at the time
+  posQuantity    Decimal  @map("pos_quantity") @db.Decimal(14, 3) // base units, typed by the shop
+  difference     Decimal  @db.Decimal(14, 3) // pos - app
+  note           String?
+  createdById    String   @map("created_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([organizationId, branchId, checkDate])
+  @@map("pos_stock_checks")
+}

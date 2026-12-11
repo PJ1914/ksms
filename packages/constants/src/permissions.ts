@@ -67,6 +67,9 @@ export const PERMISSIONS = {
   'pharmacy.dispense': 'Sell prescription medicines (Schedule C, H, H1)',
   'pharmacy.schedule_x': 'Sell and receive Schedule X drugs',
   'pharmacy.register.read': 'View and print pharmacy registers and reports',
+  // agri shops (fertilizer, seeds and pesticides)
+  'agri.manage': 'Manage agri licences, product details, kits and the PoS stock check',
+  'agri.register.read': 'View and print agri registers, the stock board and reports',
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -135,6 +138,36 @@ export const PHARMACIST_ROLE = {
     'pharmacy.register.read',
   ] as PermissionKey[],
 };
+
+/** Starter product categories for a fertilizer, seeds and pesticides shop. */
+export const AGRI_STARTER_CATEGORIES = [
+  'Chemical Fertilizers',
+  'Micronutrients',
+  'Bio Fertilizers',
+  'Insecticides',
+  'Fungicides',
+  'Herbicides',
+  'Bio Pesticides',
+  'Seeds',
+  'Farm Tools & Sprayers',
+] as const;
+
+/** Licence forms a branch can hold. Agri forms live beside the drug licence forms (one table). */
+export const AGRI_LICENCE_FORMS = ['FERTILIZER', 'PESTICIDE', 'SEED', 'OTHER'] as const;
+export type AgriLicenceForm = (typeof AGRI_LICENCE_FORMS)[number];
+
+/** What a product is, for an agri shop. */
+export const AGRI_KINDS = [
+  'FERTILIZER',
+  'MICRONUTRIENT',
+  'BIO_FERTILIZER',
+  'PESTICIDE',
+  'BIO_PESTICIDE',
+  'SEED',
+  'TOOL',
+  'OTHER',
+] as const;
+export type AgriKind = (typeof AGRI_KINDS)[number];
 
 /** Starter product categories for a medical shop. */
 export const MEDICAL_STARTER_CATEGORIES = [

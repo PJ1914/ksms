@@ -381,6 +381,11 @@ export const PLATFORMS = [
     label: 'Medical shop',
     help: 'Medicines with batch, expiry, MRP, prescriptions and drug registers',
   },
+  {
+    code: 'AGRI',
+    label: 'Fertilizer, seeds & pesticides',
+    help: 'Agri inputs with batch, expiry, MRP, farmer credit till harvest and agri registers',
+  },
   { code: 'OTHER', label: 'Other', help: 'Anything else, same screens as kirana' },
 ] as const;
 

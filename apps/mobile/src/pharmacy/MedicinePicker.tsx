@@ -43,7 +43,10 @@ export function MedicinePicker({
   onAdd,
   onCancel,
   fallback,
+  area = 'pharmacy',
 }: {
+  /** Which shop's details to read: a pharmacy's drug details or an agri shop's product details. */
+  area?: 'pharmacy' | 'agri';
   productId: string;
   onAdd: (line: MedicineLine, label: string) => void;
   onCancel: () => void;
@@ -52,10 +55,22 @@ export function MedicinePicker({
   const { data, loading, error } = useLoad(async () => {
     const [p, drug] = await Promise.all([
       getData<ProductDetail>(`/products/${productId}`),
-      getData<{ genericName: string; strength: string | null; schedule: string } | null>(
-        `/pharmacy/products/${productId}/drug`,
+      (area === 'agri'
+        ? getData<{
+            composition: string | null;
+            packSize: string | null;
+            kind: string;
+          } | null>(`/agri/products/${productId}/details`).then((d) =>
+            d
+              ? { genericName: d.composition ?? d.kind, strength: d.packSize, schedule: 'NONE' }
+              : null,
+          )
+        : getData<{ genericName: string; strength: string | null; schedule: string } | null>(
+            `/pharmacy/products/${productId}/drug`,
+          )
       ).catch(() => null),
     ]);
+    // a tool or other item with no batch has details but nothing to pick from
     const batches = drug
       ? (await getData<BatchRow[]>(`/pharmacy/products/${productId}/batches`)).filter(
           (b) => !b.expired && new Decimal(b.quantityBase).gt(0),
@@ -112,7 +127,11 @@ export function MedicinePicker({
   return (
     <Card>
       <View style={styles.head}>
-        <IconTile icon="medkit-outline" tint="blue" size={52} />
+        <IconTile
+          icon={area === 'agri' ? 'leaf-outline' : 'medkit-outline'}
+          tint="blue"
+          size={52}
+        />
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{p.name}</Text>
           <Text style={styles.sub}>
@@ -206,7 +225,11 @@ export function MedicinePicker({
 
       <ErrorText message={qtyOk ? null : 'Enter how many, like 1 or 2.'} />
       <Button title="Add to bill" icon="add" disabled={!unit || !qtyOk} onPress={addNow} />
-      <Button title="Back to medicines" variant="secondary" onPress={onCancel} />
+      <Button
+        title={area === 'agri' ? 'Back to products' : 'Back to medicines'}
+        variant="secondary"
+        onPress={onCancel}
+      />
     </Card>
   );
 }

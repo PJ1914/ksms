@@ -40,6 +40,11 @@ export class CreateCustomerDto {
   @Matches(STATE_CODE_REGEX, { message: 'stateCode must be the 2-digit GST state code' })
   stateCode?: string;
   @IsOptional() @trim() @IsString() @MaxLength(300) addressLine?: string;
+  /** Agri shops: the farmer's village (dues are grouped by it). */
+  @IsOptional() @trim() @IsString() @MaxLength(80) village?: string;
+  /** Agri shops: a licensed dealer or bulk buyer (listed in the pesticide dealer register). */
+  @IsOptional() @IsBoolean() isDealer?: boolean;
+  @IsOptional() @trim() @IsString() @MaxLength(60) dealerLicenceNo?: string;
   /** Most the customer may owe. Leave out for no limit. */
   @IsOptional()
   @Matches(MONEY, { message: 'creditLimit must be a decimal string like "5000"' })
@@ -65,6 +70,15 @@ export class UpdateCustomerDto {
   stateCode?: string | null;
   @IsOptional() @ValidateIf((_, v) => v !== null) @trim() @IsString() @MaxLength(300) addressLine?:
     string | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @trim() @IsString() @MaxLength(80) village?:
+    string | null;
+  @IsOptional() @IsBoolean() isDealer?: boolean;
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @trim()
+  @IsString()
+  @MaxLength(60)
+  dealerLicenceNo?: string | null;
   /** null removes the limit. */
   @IsOptional()
   @ValidateIf((_, v) => v !== null)

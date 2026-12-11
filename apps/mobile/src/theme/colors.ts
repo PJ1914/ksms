@@ -1,3 +1,5 @@
+import { pc } from '@/pharmacy/theme';
+
 /** Fresh Mandi design tokens: light, leafy, friendly. Every screen reads its colours from here. */
 export const colors = {
   primary: '#1E7A4C',
@@ -68,6 +70,45 @@ export const workspace = {
  * The medical-shop palette: the whole app turns light blue (not only the pharmacy screens). It overwrites the
  * tokens above in place, so it must run BEFORE any screen creates its styles; `apply-theme.ts` does that at start-up.
  */
+export function useAgriPalette(): void {
+  Object.assign(colors, {
+    primary: '#2F6B2A',
+    primaryDark: '#1F4D1B',
+    primarySoft: '#E6F0DD',
+    accent: '#B7793B',
+    accentSoft: '#F6E8D6',
+    background: '#F6F7EE',
+    surfaceMuted: '#EEF1E4',
+    scrim: 'rgba(31,46,22,0.44)',
+    text: '#1B2A14',
+    textMuted: '#5E6B52',
+    border: '#E2E8D4',
+    success: '#2F6B2A',
+    successSoft: '#E6F0DD',
+    onPrimaryMuted: '#DDEBCF',
+  });
+  Object.assign(tints.green, { bg: '#E6F0DD', fg: '#2F6B2A' });
+  Object.assign(tints.mango, { bg: '#F6E8D6', fg: '#8A5A1E' });
+  // the screens shared with the pharmacy (receive stock, expiry, stock count) read these tokens: turn them green
+  Object.assign(pc, {
+    ink: '#1B2A14',
+    inkSoft: '#4A5A3E',
+    muted: '#6E7D60',
+    line: '#E2E8D4',
+    bg: '#F6F7EE',
+    teal: '#2F6B2A',
+    tealDark: '#1F4D1B',
+    tealSoft: '#E6F0DD',
+    mint: '#CFE3BF',
+    blue: '#2F6B2A',
+    blueSoft: '#E6F0DD',
+    onTeal: '#FFFFFF',
+    scrim: 'rgba(31,46,22,0.44)',
+  });
+  Object.assign(shadow.raised, { shadowColor: '#2F6B2A' });
+  Object.assign(shadow.card, { shadowColor: '#1B2A14' });
+}
+
 export function useMedicalPalette(): void {
   Object.assign(colors, {
     primary: '#2D8CF0',

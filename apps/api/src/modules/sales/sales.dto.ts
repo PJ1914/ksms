@@ -81,6 +81,12 @@ export class CreateSaleDto {
   @IsOptional() @IsUUID() heldBillId?: string;
   /** Required when the bill has a Schedule C, H, H1 or X medicine. */
   @IsOptional() @ValidateNested() @Type(() => PrescriptionDto) prescription?: PrescriptionDto;
+  /** Agri shops: the government PoS receipt number for subsidised fertilizer. Never an Aadhaar number. */
+  @IsOptional() @IsString() @MaxLength(60) posReceiptNo?: string;
+  /** Agri shops: when the credit on this bill is due (YYYY-MM-DD). Defaults to the end of the season. */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'harvestDueDate must be YYYY-MM-DD' })
+  harvestDueDate?: string;
 }
 
 /** What the counter shows while the cart is being built: the same figures checkout would charge, nothing saved. */

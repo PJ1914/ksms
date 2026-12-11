@@ -172,6 +172,76 @@ const pharmacyGroups: [string, Entry[]][] = [
   ],
 ];
 
+/** A fertilizer shop: the kirana sidebar with its own group for stock, dues and registers. */
+const agriGroups: [string, Entry[]][] = [
+  pharmacyGroups[0]!,
+  pharmacyGroups[1]!,
+  [
+    'Agri shop',
+    [
+      [
+        'Products',
+        'cube-outline',
+        '/(tabs)/stock',
+        /^\/(stock|product|agri\/product-new|agri\/import)/,
+        'stock.read',
+      ],
+      [
+        'Receive stock',
+        'download-outline',
+        '/pharmacy/receive' as Href,
+        /^\/pharmacy\/receive$/,
+        'purchase.create',
+      ],
+      ['Crop kits', 'leaf-outline', '/agri/kits' as Href, /^\/agri\/kits$/, 'product.read'],
+      ['Village dues', 'location-outline', '/agri/dues' as Href, /^\/agri\/dues$/, 'customer.read'],
+      [
+        'Registers',
+        'journal-outline',
+        '/agri/registers' as Href,
+        /^\/agri\/registers$/,
+        'agri.register.read',
+      ],
+      [
+        'Stock board',
+        'easel-outline',
+        '/agri/board' as Href,
+        /^\/agri\/board$/,
+        'agri.register.read',
+      ],
+      [
+        'PoS stock check',
+        'swap-horizontal-outline',
+        '/agri/pos-check' as Href,
+        /^\/agri\/pos-check$/,
+        'agri.register.read',
+      ],
+      [
+        'Expiry',
+        'hourglass-outline',
+        '/agri/expiry' as Href,
+        /^\/agri\/expiry$/,
+        'agri.register.read',
+      ],
+      [
+        'Insights',
+        'stats-chart-outline',
+        '/agri/insights' as Href,
+        /^\/agri\/insights$/,
+        'agri.register.read',
+      ],
+      [
+        'Licences',
+        'shield-checkmark-outline',
+        '/agri/licences' as Href,
+        /^\/agri\/licences$/,
+        'product.read',
+      ],
+    ],
+  ],
+  pharmacyGroups[3]!,
+];
+
 function Sidebar({
   compact,
   toggle,
@@ -182,8 +252,8 @@ function Sidebar({
   adjust: () => void;
 }) {
   const path = usePathname();
-  const { can, isMedical } = useAuth();
-  const groups = isMedical ? pharmacyGroups : kiranaGroups;
+  const { can, isMedical, isAgri } = useAuth();
+  const groups = isAgri ? agriGroups : isMedical ? pharmacyGroups : kiranaGroups;
   return (
     <ScrollView
       style={{

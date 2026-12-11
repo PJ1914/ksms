@@ -9,6 +9,7 @@ import {
   cartIsEmpty,
   fingerprint,
   idempotencyFor,
+  harvestDateProblem,
   prescriptionProblem,
   previewBody,
   saleBody,
@@ -24,6 +25,8 @@ import { RxSheet } from '@/pharmacy/RxSheet';
 import { todayInIndia } from '@/utils/today';
 import Decimal from 'decimal.js';
 import { goesStraightOnBill, ProductPicker } from './add-item';
+import { AgriBillCard } from '@/agri/AgriBillCard';
+import { posReceiptProblem } from '@/agri/rules';
 import { DiscountField } from '@/components/DiscountField';
 import { FrequentItems, LastBillCard, type QuickProduct } from '@/components/QuickItems';
 import { useShortcut } from '@/hooks/useShortcut';
@@ -66,11 +69,20 @@ const METHODS = [
  * (priced by the server from the batch MRP, never above it) and asks for the prescription when a medicine needs one.
  */
 export default function NewBillScreen() {
-  const { can, branch, isMedical } = useAuth();
+  const { can, branch, isMedical, isAgri } = useAuth();
   const layout = useLayout();
   const desktop = layout.mode !== 'phone';
-  const { cart, add, update, remove, setBillDiscount, setPrescription, clear, checkoutKey } =
-    useCart();
+  const {
+    cart,
+    add,
+    update,
+    remove,
+    setBillDiscount,
+    setPrescription,
+    setAgriInfo,
+    clear,
+    checkoutKey,
+  } = useCart();
   const [rxOpen, setRxOpen] = useState(false);
   const { db, holdBill } = useSync();
   const [payments, setPayments] = useState<PaymentEntry[]>([]);
@@ -122,6 +134,7 @@ export default function NewBillScreen() {
   const creditBlocked = onCredit && !cart.customerId;
   // medicines on schedule C, H, H1 or X: the server says which, and the bill needs the doctor and patient
   const rxNeededFor = preview?.prescriptionRequiredFor ?? [];
+  const harvestProblem = onCredit ? harvestDateProblem(cart.harvestDueDate, todayInIndia()) : null;
   const rxProblem = rxNeededFor.length
     ? prescriptionProblem(cart.prescription, todayInIndia())
     : null;
@@ -163,6 +176,7 @@ export default function NewBillScreen() {
         ? `Choose a customer to put ${formatINR(left!)} on khata, or take the full payment.`
         : null) ??
       (limitProblem && !allowOverLimit ? 'This is over the customer’s credit limit.' : null) ??
+      (isAgri ? (posReceiptProblem(cart.posReceiptNo ?? '') ?? harvestProblem) : null) ??
       (rxProblem ? `Prescription needed for ${rxNeededFor.join(', ')}.` : null));
 
   async function pay() {
@@ -355,6 +369,35 @@ export default function NewBillScreen() {
         </Text>
       </Pressable>
 
+      {isAgri ? (
+        <AgriBillCard
+          customerId={cart.customerId}
+          onCredit={onCredit}
+          info={{
+            posReceiptNo: cart.posReceiptNo ?? '',
+            harvestDueDate: cart.harvestDueDate ?? '',
+          }}
+          onInfo={setAgriInfo}
+          onAddKit={(lines) => {
+            for (const l of lines) {
+              add({
+                productId: l.productId,
+                name: l.productName,
+                unitId: l.unitId,
+                unitCode: l.unitCode,
+                quantity: l.quantity,
+              });
+            }
+            const short = lines.filter((l) => !l.inStock).map((l) => l.productName);
+            if (short.length) {
+              showAlert('Some kit items are short', `Not enough stock for: ${short.join(', ')}.`, [
+                { text: 'OK' },
+              ]);
+            }
+          }}
+        />
+      ) : null}
+
       {/* Add items (on desktop the product list is already beside the bill) */}
       <View style={[styles.addRow, desktop && { display: 'none' }]}>
         <Pressable
@@ -364,7 +407,11 @@ export default function NewBillScreen() {
         >
           <Ionicons name="search" size={20} color={colors.textMuted} />
           <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.addText}>
-            {isMedical ? 'Add medicine by brand or salt' : 'Add item by name'}
+            {isMedical
+              ? 'Add medicine by brand or salt'
+              : isAgri
+                ? 'Add product by name, brand or chemical'
+                : 'Add item by name'}
           </Text>
         </Pressable>
         <Pressable
@@ -405,7 +452,9 @@ export default function NewBillScreen() {
           note={
             isMedical
               ? 'Search a medicine by brand or salt, or scan the strip.'
-              : 'Search an item by name, or scan its barcode.'
+              : isAgri
+                ? 'Search a product by name, brand, chemical or crop, scan its barcode, or add a crop kit.'
+                : 'Search an item by name, or scan its barcode.'
           }
         />
       ) : (

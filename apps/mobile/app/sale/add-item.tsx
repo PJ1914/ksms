@@ -69,7 +69,10 @@ export function ProductPicker({
   initialProductId?: string;
 }) {
   const { cart, add, update, remove } = useCart();
-  const { isMedical } = useAuth();
+  const { isMedical, isAgri } = useAuth();
+  // a medical and an agri shop both pick a batch and price from its MRP; only the search list differs
+  const batchShop = isMedical || isAgri;
+  const area = isAgri ? 'agri' : 'pharmacy';
   const { db } = useSync();
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -132,9 +135,10 @@ export function ProductPicker({
     <View style={embedded ? styles.embedded : pageStyle}>
       {embedded ? null : <Stack.Screen options={{ title: 'Add items' }} />}
       {selected ? (
-        isMedical ? (
+        batchShop ? (
           // a medicine: strip or loose, and the batch; anything else in the shop uses the usual picker
           <MedicinePicker
+            area={area}
             productId={selected}
             onCancel={() => setSelected(null)}
             onAdd={(line, label) => {
@@ -173,13 +177,20 @@ export function ProductPicker({
           <SearchBox
             value={search}
             onChangeText={setSearch}
-            placeholder={isMedical ? 'Brand, salt or barcode' : 'Search name, SKU or barcode'}
+            placeholder={
+              isAgri
+                ? 'Name, brand, chemical or crop'
+                : batchShop
+                  ? 'Brand, salt or barcode'
+                  : 'Search name, SKU or barcode'
+            }
             onScan={() => router.push('/sale/scan')}
-            autoFocus={embedded || isMedical}
+            autoFocus={embedded || batchShop}
           />
           {!search.trim() && !categoryId ? <FrequentItems onPick={pick} inBill={inBill} /> : null}
-          {isMedical ? (
+          {batchShop ? (
             <MedicineResults
+              area={area}
               search={search}
               inBill={inBill}
               onOpen={(h) => setSelected(h.id)}
@@ -201,14 +212,14 @@ export function ProductPicker({
               }}
             />
           ) : null}
-          {isMedical ? null : (
+          {batchShop ? null : (
             <CategoryChips
               categories={cats.data ?? []}
               value={categoryId}
               onChange={setCategoryId}
             />
           )}
-          {isMedical ? null : (
+          {batchShop ? null : (
             <Results
               embedded={embedded}
               search={search}
@@ -254,7 +265,9 @@ function MedicineResults({
   inBill,
   onOpen,
   onQuickAdd,
+  area,
 }: {
+  area: 'pharmacy' | 'agri';
   search: string;
   inBill: Map<string, string>;
   onOpen: (h: MedicineHit) => void;
@@ -273,7 +286,7 @@ function MedicineResults({
     }
     let alive = true;
     const t = setTimeout(() => {
-      searchMedicines(db, q, 30)
+      searchMedicines(db, q, 30, area)
         .then((r) => {
           if (!alive) return;
           setHits(r.hits);
@@ -286,12 +299,14 @@ function MedicineResults({
       alive = false;
       clearTimeout(t);
     };
-  }, [q, db]);
+  }, [q, db, area]);
 
   if (!q) {
     return (
       <Text style={styles.tip}>
-        Type the first letters of the brand or the salt (for example "para"), or scan the strip.
+        {area === 'agri'
+          ? 'Type the first letters of the name, brand, chemical or crop (for example "urea" or "paddy").'
+          : 'Type the first letters of the brand or the salt (for example "para"), or scan the strip.'}
       </Text>
     );
   }
@@ -305,7 +320,9 @@ function MedicineResults({
       ) : null}
       <ErrorText message={error} />
       <Text style={styles.tip}>
-        Tap + to add one strip. Tap the name for loose tablets or a batch.
+        {area === 'agri'
+          ? 'Tap + to add one pack. Tap the name to choose loose, a pack size or a batch.'
+          : 'Tap + to add one strip. Tap the name for loose tablets or a batch.'}
       </Text>
       <FlatList
         data={hits ?? []}
@@ -316,8 +333,12 @@ function MedicineResults({
         ListEmptyComponent={
           <EmptyState
             art={illustrations.emptySearch}
-            title="No medicine found"
-            note="Try the salt name, or scan the barcode."
+            title={area === 'agri' ? 'No product found' : 'No medicine found'}
+            note={
+              area === 'agri'
+                ? 'Try the chemical name, the crop, or scan the barcode.'
+                : 'Try the salt name, or scan the barcode.'
+            }
           />
         }
         renderItem={({ item: h }) => {
@@ -326,7 +347,13 @@ function MedicineResults({
           const qty = inBill.get(h.id);
           return (
             <ListRow
-              leading={<IconTile icon="medkit-outline" tint="blue" size={48} />}
+              leading={
+                <IconTile
+                  icon={area === 'agri' ? 'leaf-outline' : 'medkit-outline'}
+                  tint={area === 'agri' ? 'green' : 'blue'}
+                  size={48}
+                />
+              }
               title={h.name}
               subtitle={[
                 h.genericName,
@@ -335,6 +362,7 @@ function MedicineResults({
                   ? `exp ${h.nextBatch.expiry.slice(5, 7)}/${h.nextBatch.expiry.slice(0, 4)}`
                   : '',
                 h.schedule && h.schedule !== 'NONE' ? `Sch ${h.schedule}` : '',
+                h.isSubsidised ? 'Subsidised' : '',
               ]
                 .filter(Boolean)
                 .join(' · ')}

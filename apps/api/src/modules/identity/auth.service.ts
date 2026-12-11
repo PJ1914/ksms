@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   ALL_PERMISSION_KEYS,
   DEFAULT_BUSINESS_TYPE,
+  AGRI_STARTER_CATEGORIES,
   MEDICAL_STARTER_CATEGORIES,
   PERMISSIONS,
   PHARMACIST_ROLE,
@@ -102,6 +103,16 @@ export class AuthService {
         });
         await tx.productCategory.createMany({
           data: MEDICAL_STARTER_CATEGORIES.map((name, i) => ({
+            organizationId: org.id,
+            name,
+            sortOrder: i,
+          })),
+        });
+      }
+
+      if (dto.businessType === 'AGRI') {
+        await tx.productCategory.createMany({
+          data: AGRI_STARTER_CATEGORIES.map((name, i) => ({
             organizationId: org.id,
             name,
             sortOrder: i,

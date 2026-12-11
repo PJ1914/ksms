@@ -41,6 +41,9 @@ model Customer {
   gstin          String?
   stateCode      String?   @map("state_code")
   addressLine    String?   @map("address_line")
+  village        String? // agri shops: the farmer's village (dues are grouped by it)
+  isDealer       Boolean   @default(false) @map("is_dealer") // agri: a licensed dealer / bulk buyer (pesticide register)
+  dealerLicenceNo String?  @map("dealer_licence_no")
   creditLimit    Decimal?  @map("credit_limit") @db.Decimal(14, 2) // null = no limit
   balance        Decimal   @default(0) @db.Decimal(14, 2) // derived cache of customer_ledger_entries (positive = customer owes)
   isActive       Boolean   @default(true) @map("is_active")
@@ -82,6 +85,8 @@ model Sale {
   refundedTotal          Decimal    @default(0) @map("refunded_total") @db.Decimal(14, 2) // money paid back out (never more than was paid)
   taxMode                TaxMode    @map("tax_mode")
   placeOfSupplyStateCode String?    @map("place_of_supply_state_code")
+  posReceiptNo           String?    @map("pos_receipt_no") // agri: government PoS receipt for subsidised fertilizer (never an Aadhaar number)
+  harvestDueDate         DateTime?  @map("harvest_due_date") @db.Date // agri: when the credit on this bill is due
   soldById               String     @map("sold_by_id") @db.Uuid
   soldBy                 User       @relation("SaleSoldBy", fields: [soldById], references: [id])
   deviceId               String?    @map("device_id") @db.Uuid
@@ -137,6 +142,7 @@ model SaleItem {
   expirySnapshot           DateTime? @map("expiry_snapshot") @db.Date
   manufacturerSnapshot     String?  @map("manufacturer_snapshot")
   scheduleSnapshot         String?  @map("schedule_snapshot")
+  compositionSnapshot      String?  @map("composition_snapshot") // agri: e.g. "Chlorpyrifos 20% EC", frozen on the bill
 
   returnItems SaleReturnItem[]
 

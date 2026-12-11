@@ -230,6 +230,32 @@ function RootStack() {
               options={{ ...SCREEN_OPTIONS, title: 'Change stock' }}
             />
             <Stack.Screen name="sale/new" options={{ ...SCREEN_OPTIONS, title: 'New bill' }} />
+            <Stack.Screen name="agri/licences" options={{ ...SCREEN_OPTIONS, title: 'Licences' }} />
+            <Stack.Screen
+              name="agri/settings"
+              options={{ ...SCREEN_OPTIONS, title: 'Agri settings' }}
+            />
+            <Stack.Screen
+              name="agri/product-new"
+              options={{ ...SCREEN_OPTIONS, title: 'Agri product' }}
+            />
+            <Stack.Screen
+              name="agri/import"
+              options={{ ...SCREEN_OPTIONS, title: 'Import products' }}
+            />
+            <Stack.Screen name="agri/kits" options={{ ...SCREEN_OPTIONS, title: 'Crop kits' }} />
+            <Stack.Screen name="agri/dues" options={{ ...SCREEN_OPTIONS, title: 'Village dues' }} />
+            <Stack.Screen
+              name="agri/registers"
+              options={{ ...SCREEN_OPTIONS, title: 'Registers' }}
+            />
+            <Stack.Screen name="agri/board" options={{ ...SCREEN_OPTIONS, title: 'Stock board' }} />
+            <Stack.Screen
+              name="agri/pos-check"
+              options={{ ...SCREEN_OPTIONS, title: 'PoS stock check' }}
+            />
+            <Stack.Screen name="agri/expiry" options={{ ...SCREEN_OPTIONS, title: 'Expiry' }} />
+            <Stack.Screen name="agri/insights" options={{ ...SCREEN_OPTIONS, title: 'Insights' }} />
             {/* pharmacy screens draw their own header band */}
             <Stack.Screen name="pharmacy/bill" options={{ headerShown: false }} />
             <Stack.Screen

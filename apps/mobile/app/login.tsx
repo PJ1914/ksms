@@ -21,6 +21,7 @@ const SHOP_TYPES = [
   { key: 'KIRANA', label: 'Kirana store' },
   { key: 'GENERAL_STORE', label: 'General store' },
   { key: 'MEDICAL', label: 'Medical shop' },
+  { key: 'AGRI', label: 'Fertilizer, seeds & pesticides' },
   { key: 'OTHER', label: 'Other' },
 ] as const;
 

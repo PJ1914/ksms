@@ -1,5 +1,6 @@
 import Decimal from 'decimal.js';
 import { moneyString, quantityString } from './decimal';
+import { isRealDate } from './forms';
 
 /**
  * The counter's cart and everything the app sends to checkout. Pure functions (no screen code) so the rules are
@@ -48,6 +49,10 @@ export interface Cart {
   lines: CartLine[];
   /** Medical shops: the prescription for this bill (null until it is filled in). */
   prescription?: CartPrescription | null;
+  /** Agri shops: the government PoS receipt number for subsidised fertilizer ("" for none). */
+  posReceiptNo?: string;
+  /** Agri shops: when the credit on this bill is due, YYYY-MM-DD ("" = the end of the season). */
+  harvestDueDate?: string;
 }
 
 export const emptyCart = (): Cart => ({
@@ -95,6 +100,25 @@ export const setPrescription = (cart: Cart, prescription: CartPrescription | nul
   ...cart,
   prescription,
 });
+
+/** Agri shops: the PoS receipt number and the harvest due date of the credit. */
+export const setAgriInfo = (
+  cart: Cart,
+  info: { posReceiptNo?: string; harvestDueDate?: string },
+): Cart => ({
+  ...cart,
+  ...(info.posReceiptNo !== undefined ? { posReceiptNo: info.posReceiptNo } : {}),
+  ...(info.harvestDueDate !== undefined ? { harvestDueDate: info.harvestDueDate } : {}),
+});
+
+/** A message when the typed harvest due date is not a real, future-or-today date, else null. */
+export function harvestDateProblem(value: string | undefined, today: string): string | null {
+  const v = (value ?? '').trim();
+  if (!v) return null;
+  if (!isRealDate(v)) return 'Enter the due date as YYYY-MM-DD.';
+  if (v < today) return 'The harvest due date cannot be in the past.';
+  return null;
+}
 
 /** A message when the prescription is not complete enough to bill, else null. */
 export function prescriptionProblem(
@@ -220,6 +244,8 @@ export function saleBody(cart: Cart, payments: PaymentEntry[], overrideCreditLim
     ...(overrideCreditLimit ? { overrideCreditLimit: true } : {}),
     ...(cart.heldBillId ? { heldBillId: cart.heldBillId } : {}),
     ...prescriptionOf(cart),
+    ...(cart.posReceiptNo?.trim() ? { posReceiptNo: cart.posReceiptNo.trim() } : {}),
+    ...(cart.harvestDueDate?.trim() ? { harvestDueDate: cart.harvestDueDate.trim() } : {}),
   };
 }
 
@@ -326,6 +352,8 @@ export function parseHeldCart(payload: unknown): Cart | null {
     heldBillId: null,
     lines,
     prescription: parsePrescription(p.prescription),
+    ...(typeof p.posReceiptNo === 'string' ? { posReceiptNo: p.posReceiptNo } : {}),
+    ...(typeof p.harvestDueDate === 'string' ? { harvestDueDate: p.harvestDueDate } : {}),
   };
 }
 

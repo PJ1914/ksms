@@ -13,6 +13,12 @@ export interface MedicineHit {
   dosageForm: string | null;
   manufacturer: string | null;
   schedule: string;
+  /** Agri shops: what kind of product it is (FERTILIZER, PESTICIDE, SEED, ...) and whether it is subsidised. */
+  kind?: string;
+  isSubsidised?: boolean;
+  toxicityLabel?: string | null;
+  crop?: string | null;
+  variety?: string | null;
   stockBase: string;
   nextBatch: {
     id: string;

@@ -13,6 +13,6 @@ import { PharmacyService } from './pharmacy.service';
   imports: [CatalogModule],
   controllers: [PharmacyController],
   providers: [PharmacyService, PharmacySaleService, PharmacyReportsService],
-  exports: [PharmacyService, PharmacySaleService],
+  exports: [PharmacyService, PharmacySaleService, PharmacyReportsService],
 })
 export class PharmacyModule {}

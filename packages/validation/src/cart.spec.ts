@@ -14,6 +14,8 @@ import {
   setBillDiscount,
   setCustomer,
   setPrescription,
+  setAgriInfo,
+  harvestDateProblem,
   updateLine,
   validateCart,
   validatePayments,
@@ -275,5 +277,31 @@ describe('medicines', () => {
       /future/,
     );
     expect(prescriptionProblem(rx, '2026-12-04')).toBeNull();
+  });
+
+  it('agri: the PoS receipt and harvest due date go with checkout (trimmed), not the preview, and survive holding', () => {
+    let c = addToCart(emptyCart(), strip, key);
+    expect(saleBody(c, [])).not.toHaveProperty('posReceiptNo');
+    expect(saleBody(c, [])).not.toHaveProperty('harvestDueDate');
+    c = setAgriInfo(c, { posReceiptNo: ' PS/42 ', harvestDueDate: ' 2026-10-31 ' });
+    expect(saleBody(c, [])).toMatchObject({ posReceiptNo: 'PS/42', harvestDueDate: '2026-10-31' });
+    expect(previewBody(c)).not.toHaveProperty('posReceiptNo');
+    const back = parseHeldCart(JSON.parse(JSON.stringify(c)));
+    expect(back?.posReceiptNo).toBe(' PS/42 ');
+    expect(back?.harvestDueDate).toBe(' 2026-10-31 ');
+    // blank values send nothing
+    expect(
+      saleBody(setAgriInfo(c, { posReceiptNo: '  ', harvestDueDate: '' }), []),
+    ).not.toHaveProperty('posReceiptNo');
+  });
+
+  it('checks the harvest due date', () => {
+    expect(harvestDateProblem('', '2026-12-04')).toBeNull();
+    expect(harvestDateProblem(undefined, '2026-12-04')).toBeNull();
+    expect(harvestDateProblem('2027-03-31', '2026-12-04')).toBeNull();
+    expect(harvestDateProblem('2026-12-04', '2026-12-04')).toBeNull();
+    expect(harvestDateProblem('2026-12-03', '2026-12-04')).toMatch(/past/);
+    expect(harvestDateProblem('2026-02-31', '2026-12-04')).toMatch(/YYYY-MM-DD/);
+    expect(harvestDateProblem('soon', '2026-12-04')).toMatch(/YYYY-MM-DD/);
   });
 });

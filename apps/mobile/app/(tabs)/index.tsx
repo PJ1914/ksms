@@ -18,6 +18,7 @@ import {
 } from '@/components/HomeParts';
 import { useSync } from '@/sync/SyncProvider';
 import { PharmacyHome } from '@/pharmacy/PharmacyHome';
+import { AgriHome } from '@/agri/AgriHome';
 import { PlanBanner } from '@/components/PlanBanner';
 import { DesktopHome } from '@/components/DesktopHome';
 import { formatINR } from '@/utils/currency';
@@ -37,7 +38,8 @@ interface Counts {
 /** Home: today at a glance. Counts for everyone; money figures only for roles that may see them. */
 /** A medical shop gets the pharmacy Home; every other shop keeps this one. */
 export default function HomeScreen() {
-  const { isMedical } = useAuth();
+  const { isMedical, isAgri } = useAuth();
+  if (isAgri) return <AgriHome />;
   return isMedical ? <PharmacyHome /> : <KiranaHome />;
 }
 

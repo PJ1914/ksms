@@ -21,9 +21,6 @@ const SHOP_TYPES = [
   'Other Retail Shop',
 ] as const;
 
-/** Shop types we are still building dedicated features for. */
-const COMING_SOON_TYPES: readonly string[] = ['Fertilizer, Seeds & Pesticides Store'];
-
 /** What a medical shop gets today (all of it is in the app; keep this list honest). */
 const MEDICAL_FEATURES = [
   {
@@ -619,11 +616,10 @@ export function App() {
                   </select>
                 </label>
 
-                {COMING_SOON_TYPES.includes(shopType) ? (
+                {shopType === 'Fertilizer, Seeds & Pesticides Store' ? (
                   <p className="field-hint">
-                    Billing, batch &amp; expiry stock, khata and GST work for your shop today.
-                    Features made for your trade, such as licence numbers on bills and registers,
-                    are coming. Tell us what you need.
+                    Agri shops are supported: licence numbers on bills, batch and expiry, farmer
+                    khata till harvest by village, crop kits and stock registers.
                   </p>
                 ) : shopType === 'Medical / Pharmacy' ? (
                   <p className="field-hint">

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AgriModule } from '../agri/agri.module';
 import { CatalogModule } from '../catalog/catalog.module';
 import { CustomersModule } from '../customers/customers.module';
 import { FinanceModule } from '../finance/finance.module';
@@ -15,7 +16,14 @@ import { SalesService } from './sales.service';
 
 /** Layer L4 (Sales): uses Catalog (prices), Inventory (stock), Customers (credit) and Finance (cashbook). */
 @Module({
-  imports: [CatalogModule, InventoryModule, CustomersModule, FinanceModule, PharmacyModule],
+  imports: [
+    CatalogModule,
+    InventoryModule,
+    CustomersModule,
+    FinanceModule,
+    PharmacyModule,
+    AgriModule,
+  ],
   controllers: [SalesController],
   providers: [
     SalesService,

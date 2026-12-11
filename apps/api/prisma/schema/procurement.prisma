@@ -20,6 +20,8 @@ model Supplier {
   stateCode        String?   @map("state_code")
   paymentTermsDays Int?      @map("payment_terms_days")
   drugLicenceNumber String?  @map("drug_licence_number")
+  sourceCertificateRef String? @map("source_certificate_ref") // agri: Form O / principal certificate reference
+  returnWindowDays Int?      @map("return_window_days") // agri: the company takes back stock up to N days before expiry
   balance          Decimal   @default(0) @db.Decimal(14, 2) // derived cache of supplier_ledger_entries (positive = we owe)
   isActive         Boolean   @default(true) @map("is_active")
   version          Int       @default(1)

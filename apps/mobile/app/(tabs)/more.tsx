@@ -38,7 +38,7 @@ export default function MoreRoute() {
 }
 
 function MoreScreen() {
-  const { profile, branch, switchBranch, signOut, can, isMedical } = useAuth();
+  const { profile, branch, switchBranch, signOut, can, isMedical, isAgri } = useAuth();
   const { stats } = useSync();
   const [busy, setBusy] = useState(false);
   const layout = useLayout();
@@ -116,8 +116,92 @@ function MoreScreen() {
       ]
     : [];
 
+  const agri: { title: string; tint: Tint; items: Item[] }[] = isAgri
+    ? [
+        {
+          title: 'Agri shop',
+          tint: 'green',
+          items: [
+            {
+              title: 'Insights',
+              icon: 'bar-chart-outline',
+              href: '/agri/insights' as Item['href'],
+              show: can('agri.register.read'),
+            },
+            {
+              title: 'Add a product',
+              icon: 'add-circle-outline',
+              href: '/agri/product-new' as Item['href'],
+              show: can('agri.manage'),
+            },
+            {
+              title: 'Import products',
+              icon: 'cloud-upload-outline',
+              href: '/agri/import' as Item['href'],
+              show: can('agri.manage'),
+            },
+            {
+              title: 'Receive stock',
+              icon: 'download-outline',
+              href: '/pharmacy/receive' as Item['href'],
+              show: can('purchase.create'),
+            },
+            {
+              title: 'Crop kits',
+              icon: 'leaf-outline',
+              href: '/agri/kits' as Item['href'],
+              show: can('product.read'),
+            },
+            {
+              title: 'Village dues',
+              icon: 'location-outline',
+              href: '/agri/dues' as Item['href'],
+              show: can('customer.read'),
+            },
+            {
+              title: 'Registers',
+              icon: 'journal-outline',
+              href: '/agri/registers' as Item['href'],
+              show: can('agri.register.read'),
+            },
+            {
+              title: 'Stock board',
+              icon: 'easel-outline',
+              href: '/agri/board' as Item['href'],
+              show: can('agri.register.read'),
+            },
+            {
+              title: 'PoS stock check',
+              icon: 'swap-horizontal-outline',
+              href: '/agri/pos-check' as Item['href'],
+              show: can('agri.register.read'),
+            },
+            {
+              title: 'Expiry',
+              icon: 'hourglass-outline',
+              href: '/agri/expiry' as Item['href'],
+              show: can('agri.register.read'),
+            },
+            {
+              title: 'Licences',
+              icon: 'shield-checkmark-outline',
+              href: '/agri/licences' as Item['href'],
+              show: can('product.read'),
+            },
+            {
+              title: 'Agri settings',
+              icon: 'settings-outline',
+              href: '/agri/settings' as Item['href'],
+              show: can('product.read'),
+            },
+          ],
+        },
+      ]
+    : [];
+
   const groups: { title: string; tint: Tint; items: Item[] }[] = [
     ...pharmacy,
+    ...agri,
     {
       title: 'Buying',
       tint: 'mango',

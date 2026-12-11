@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { reloadAppAsync } from 'expo';
 import { Platform } from 'react-native';
-import { useMedicalPalette } from './colors';
+import { useAgriPalette, useMedicalPalette } from './colors';
 
 /**
  * Picks the colours before any screen exists. Screens build their styles once, when their file is first loaded, so
@@ -9,13 +9,13 @@ import { useMedicalPalette } from './colors';
  * compares it with the shop's real type and restarts once if they differ.
  */
 const KEY = 'ksms.theme';
-export type ThemeName = 'MEDICAL' | 'DEFAULT';
+export type ThemeName = 'MEDICAL' | 'AGRI' | 'DEFAULT';
 
 function read(): ThemeName {
   try {
     const v =
       Platform.OS === 'web' ? globalThis.localStorage?.getItem(KEY) : SecureStore.getItem(KEY);
-    return v === 'MEDICAL' ? 'MEDICAL' : 'DEFAULT';
+    return v === 'MEDICAL' ? 'MEDICAL' : v === 'AGRI' ? 'AGRI' : 'DEFAULT';
   } catch {
     return 'DEFAULT';
   }
@@ -23,6 +23,7 @@ function read(): ThemeName {
 
 export const appliedTheme: ThemeName = read();
 if (appliedTheme === 'MEDICAL') useMedicalPalette();
+if (appliedTheme === 'AGRI') useAgriPalette();
 
 export function saveTheme(t: ThemeName): void {
   try {

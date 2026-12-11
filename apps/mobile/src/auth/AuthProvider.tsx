@@ -31,6 +31,8 @@ interface AuthState {
   can: (permission: string) => boolean;
   /** True for a medical shop: the app shows the pharmacy screens. */
   isMedical: boolean;
+  /** True for a fertilizer, seeds and pesticides shop: the app shows the agri screens. */
+  isAgri: boolean;
   /** The branch the app is working in right now. */
   branch: { id: string; code: string; name: string } | null;
   switchBranch: (id: string) => void;
@@ -67,7 +69,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // shop to another platform), remember it and start the app over once so every screen uses the right palette.
   useEffect(() => {
     if (status !== 'signedIn' || !profile) return;
-    const want: ThemeName = profile.organization.businessType === 'MEDICAL' ? 'MEDICAL' : 'DEFAULT';
+    const type = profile.organization.businessType;
+    const want: ThemeName = type === 'MEDICAL' ? 'MEDICAL' : type === 'AGRI' ? 'AGRI' : 'DEFAULT';
     if (want !== appliedTheme) {
       saveTheme(want);
       restartApp();
@@ -109,6 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       retry: restore,
       isMedical: profile?.organization.businessType === 'MEDICAL',
+      isAgri: profile?.organization.businessType === 'AGRI',
       can: (permission) =>
         profile?.role.name === 'Owner' || (profile?.permissions.includes(permission) ?? false),
       branch: profile?.branches.find((b) => b.id === branchId) ?? null,

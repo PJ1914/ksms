@@ -17,6 +17,7 @@ import {
   removeLine,
   setBillDiscount,
   setCustomer,
+  setAgriInfo,
   setPrescription,
   updateLine,
 } from '@ksms/validation';
@@ -31,6 +32,7 @@ type Action =
   | { type: 'customer'; id: string | null; name: string | null }
   | { type: 'billDiscount'; value: string }
   | { type: 'prescription'; value: CartPrescription | null }
+  | { type: 'agri'; info: { posReceiptNo?: string; harvestDueDate?: string } }
   | { type: 'load'; cart: Cart }
   | { type: 'clear' };
 
@@ -48,6 +50,8 @@ function reducer(cart: Cart, a: Action): Cart {
       return setBillDiscount(cart, a.value);
     case 'prescription':
       return setPrescription(cart, a.value);
+    case 'agri':
+      return setAgriInfo(cart, a.info);
     case 'load':
       return a.cart;
     case 'clear':
@@ -67,6 +71,8 @@ interface CartApi {
   setBillDiscount: (value: string) => void;
   /** Medical shops: the doctor and patient for this bill. */
   setPrescription: (value: CartPrescription | null) => void;
+  /** Agri shops: the PoS receipt number and the harvest due date of the credit. */
+  setAgriInfo: (info: { posReceiptNo?: string; harvestDueDate?: string }) => void;
   load: (cart: Cart) => void;
   clear: () => void;
   /** The idempotency key of the checkout in progress (kept while the cart is unchanged, so a retry cannot sell twice). */
@@ -128,6 +134,7 @@ export function CartProvider({
       setCustomer: (id, name) => dispatch({ type: 'customer', id, name }),
       setBillDiscount: (v) => dispatch({ type: 'billDiscount', value: v }),
       setPrescription: (v) => dispatch({ type: 'prescription', value: v }),
+      setAgriInfo: (info) => dispatch({ type: 'agri', info }),
       load: (c) => {
         checkoutKey.current = null;
         dispatch({ type: 'load', cart: c });

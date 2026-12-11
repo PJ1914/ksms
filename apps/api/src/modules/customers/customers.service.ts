@@ -35,6 +35,9 @@ export function customerView(c: Prisma.CustomerGetPayload<object>) {
     gstin: c.gstin,
     stateCode: c.stateCode,
     addressLine: c.addressLine,
+    village: c.village,
+    isDealer: c.isDealer,
+    dealerLicenceNo: c.dealerLicenceNo,
     creditLimit: c.creditLimit === null ? null : m2(c.creditLimit),
     /** Positive = the customer owes the shop; negative = the shop holds the customer's money (advance). */
     balance: m2(c.balance),
@@ -70,6 +73,9 @@ export class CustomersService {
           gstin: dto.gstin,
           stateCode: dto.stateCode,
           addressLine: dto.addressLine,
+          village: dto.village,
+          isDealer: dto.isDealer,
+          dealerLicenceNo: dto.dealerLicenceNo,
           creditLimit: dto.creditLimit,
         },
       });
@@ -110,6 +116,7 @@ export class CustomersService {
             OR: [
               { name: { contains: q.q, mode: 'insensitive' } },
               { phone: { contains: q.q } },
+              { village: { contains: q.q, mode: 'insensitive' } },
               { gstin: { contains: q.q.toUpperCase() } },
             ],
           }
