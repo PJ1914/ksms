@@ -15,6 +15,13 @@
           "cameraPermission": "Yapaaram uses the camera only to scan barcodes and QR codes on products."
         }
       ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Yapaaram uses the microphone only while you speak your stock into a form.",
+          "speechRecognitionPermission": "Yapaaram turns your speech into text to fill the stock form."
+        }
+      ],
       "expo-sqlite",
       "expo-image",
       [
