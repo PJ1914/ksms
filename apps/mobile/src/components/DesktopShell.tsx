@@ -173,6 +173,18 @@ const pharmacyGroups: [string, Entry[]][] = [
 ];
 
 /** A fertilizer shop: the kirana sidebar with its own group for stock, dues and registers. */
+/** A food counter: the kirana layout with the Menu next to New bill. */
+const foodGroups: [string, Entry[]][] = kiranaGroups.map(([title, entries]) => [
+  title,
+  title === 'Sales'
+    ? [
+        entries[0]!,
+        ['Menu', 'restaurant-outline', '/menu', /^\/menu/, 'product.read'],
+        ...entries.slice(1),
+      ]
+    : entries,
+]);
+
 const agriGroups: [string, Entry[]][] = [
   pharmacyGroups[0]!,
   pharmacyGroups[1]!,
@@ -259,8 +271,14 @@ function Sidebar({
   adjust: () => void;
 }) {
   const path = usePathname();
-  const { can, isMedical, isAgri } = useAuth();
-  const groups = isAgri ? agriGroups : isMedical ? pharmacyGroups : kiranaGroups;
+  const { can, isMedical, isAgri, isFood } = useAuth();
+  const groups = isAgri
+    ? agriGroups
+    : isMedical
+      ? pharmacyGroups
+      : isFood
+        ? foodGroups
+        : kiranaGroups;
   return (
     <ScrollView
       style={{

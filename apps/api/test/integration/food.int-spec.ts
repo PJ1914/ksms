@@ -79,7 +79,7 @@ suite('Food counter menu items (real database)', () => {
   let potatoId: string;
   let potatoUnit: string;
 
-  it('signs up a food shop with the Counter and Kitchen roles and the menu groups', async () => {
+  it('signs up a food shop with the Counter and Kitchen roles and no fixed menu groups', async () => {
     food = await newShop('FOOD');
     other = await newShop('FOOD');
     kirana = await newShop('KIRANA');
@@ -97,9 +97,8 @@ suite('Food counter menu items (real database)', () => {
     expect([...detail.permissions].sort()).toEqual(['kot.read', 'kot.update']);
 
     const cats = (await api(food).get('/categories').expect(200)).body.data as { name: string }[];
-    expect(cats.map((c) => c.name)).toEqual(
-      expect.arrayContaining(['Puri', 'Chaat', 'Pav', 'Extras']),
-    );
+    // no chaat groups forced on a cafe or a restaurant: each food shop names its own
+    expect(cats.map((c) => c.name)).not.toContain('Puri');
     const kiranaRoles = (await api(kirana).get('/roles').expect(200)).body.data as {
       name: string;
     }[];
@@ -338,6 +337,22 @@ suite('Food counter menu items (real database)', () => {
   it('keeps bills, stock and money consistent with dishes on them', async () => {
     const r = (await api(food).get('/sales/reconciliation').expect(200)).body.data;
     expect(r.consistent).toBe(true);
+  });
+
+  it('counts dish groups apart from stock groups, so the Stock screen does not list dish groups', async () => {
+    const group = (await api(food).post('/categories', { name: 'Chaat' }).expect(201)).body.data
+      .id as string;
+    await ctx.prisma.product.update({ where: { id: sevId }, data: { categoryId: group } });
+    const count = async (kind: string) =>
+      (
+        (await api(food).get(`/categories?kind=${kind}`).expect(200)).body.data as {
+          id: string;
+          productCount: number;
+        }[]
+      ).find((c) => c.id === group)!.productCount;
+    expect(await count('MENU_ITEM')).toBe(1);
+    expect(await count('STOCK')).toBe(0);
+    await api(food).get('/categories?kind=NOPE').expect(400);
   });
 
   it('never shows one shop the menu of another, or lets it change it', async () => {

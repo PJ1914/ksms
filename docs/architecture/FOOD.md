@@ -4,13 +4,13 @@ Dishes made to order, sold from the normal billing screen. Decision: ADR-004. Pl
 
 ## What exists (F1)
 
-| Part                                                                                              | Where                                      |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Shop type `FOOD`, roles Counter (food) and Kitchen (KOT), starter groups Puri, Chaat, Pav, Extras | sign-up and admin "change shop type"       |
-| `products.kind` (`STOCK` or `MENU_ITEM`), `is_veg`, `is_available`                                | migration `20261212000000_food_menu_items` |
-| `PATCH /products/:id/availability` (`menu.availability`)                                          | catalog module                             |
-| `GET /products?kind=MENU_ITEM`                                                                    | catalog module                             |
-| Menu list with Sold out switch, add a dish, 24-dish starter menu                                  | app screens `menu`, `menu-item-new`        |
+| Part                                                                                                                                                                                                 | Where                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Shop type `FOOD`, roles Counter (food) and Kitchen (KOT); no fixed menu groups (a chaat stall, cafe or restaurant names its own)                                                                     | sign-up and admin "change shop type"       |
+| `products.kind` (`STOCK` or `MENU_ITEM`), `is_veg`, `is_available`                                                                                                                                   | migration `20261212000000_food_menu_items` |
+| `PATCH /products/:id/availability` (`menu.availability`)                                                                                                                                             | catalog module                             |
+| `GET /products?kind=MENU_ITEM`                                                                                                                                                                       | catalog module                             |
+| Menu list with Sold out switch, add a dish (with a New group box), ready-made menu templates on an empty menu (`src/food/menu.ts`: Chaat & pav bhaji stall, 24 dishes), sold out marked in Add items | app screens `menu`, `menu-item-new`        |
 
 ## Rules
 

@@ -6,7 +6,6 @@ import {
   AGRI_STARTER_CATEGORIES,
   FOOD_COUNTER_ROLE,
   FOOD_KITCHEN_ROLE,
-  FOOD_STARTER_CATEGORIES,
   MEDICAL_STARTER_CATEGORIES,
   PERMISSIONS,
   PHARMACIST_ROLE,
@@ -158,13 +157,7 @@ export class AuthService {
             })),
           });
         }
-        await tx.productCategory.createMany({
-          data: FOOD_STARTER_CATEGORIES.map((name, i) => ({
-            organizationId: org.id,
-            name,
-            sortOrder: i,
-          })),
-        });
+        // no menu groups: a chaat stall, a cafe and a restaurant each name their own (or start from a template)
       }
 
       await tx.expenseCategory.createMany({

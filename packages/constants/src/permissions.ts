@@ -234,9 +234,6 @@ export const FOOD_KITCHEN_ROLE = {
   permissions: ['kot.read', 'kot.update'] as PermissionKey[],
 };
 
-/** Starter menu groups for a food counter. */
-export const FOOD_STARTER_CATEGORIES = ['Puri', 'Chaat', 'Pav', 'Extras'] as const;
-
 /** What a product is: stock that is bought and counted, or a dish made to order (never stock-counted). */
 export const PRODUCT_KINDS = ['STOCK', 'MENU_ITEM'] as const;
 export type ProductKind = (typeof PRODUCT_KINDS)[number];

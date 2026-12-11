@@ -229,3 +229,16 @@ Top to bottom (`app/(tabs)/index.tsx`, parts in `src/components/HomeParts.tsx`, 
   screen warns if it is below the buying cost of that many base units (only for roles that see cost). On the bill, a
   product that is also sold in a pack (`hasSalePacks` on product list rows and "Sold most often") opens the picker
   instead of adding one base unit, so the cashier picks loose or the pack; the server prices the pack.
+
+## Food counter (issue #39, FOOD.md)
+
+Shown only when the shop type is Food counter.
+
+| Screen                                                      | What it does                                                                                                                                                                                                                                         |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| More → Food counter → Menu (`/menu`; desktop: Sales → Menu) | Every dish by group with its price and a Sold out switch (`menu.availability`). An empty menu offers ready-made templates (Chaat & pav bhaji stall, 24 dishes) that create their own groups. Tapping a dish opens its product page to change prices. |
+| Add a dish (`/menu-item-new`)                               | Name, group, or a new group typed in, veg or non-veg, price, and an optional plate price with pieces per plate.                                                                                                                                      |
+| Product page of a dish                                      | Prices only: no stock card or stock buttons.                                                                                                                                                                                                         |
+| New bill → Add items                                        | A sold-out dish shows "Sold out" and cannot be added.                                                                                                                                                                                                |
+
+Offline search on the phone does not know about sold out yet; the server still refuses the bill (`ITEM_SOLD_OUT`).

@@ -22,10 +22,17 @@ export class CategoriesService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(organizationId: string) {
+  /**
+   * `kind` counts only that kind of product in each group: STOCK for the Stock screen (a food shop's dish groups
+   * then count 0 there), MENU_ITEM for the Menu screen. Without it every product counts.
+   */
+  async list(organizationId: string, kind?: 'STOCK' | 'MENU_ITEM') {
     const rows = await this.prisma.productCategory.findMany({
       where: { organizationId, deletedAt: null },
-      select: { ...SELECT, _count: { select: { products: { where: { deletedAt: null } } } } },
+      select: {
+        ...SELECT,
+        _count: { select: { products: { where: { deletedAt: null, ...(kind ? { kind } : {}) } } } },
+      },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
     return rows.map(({ _count, ...c }) => ({ ...c, productCount: _count.products }));
@@ -66,6 +73,15 @@ export class CategoriesService {
     return { id: created.id, created: true };
   }
 
+  /** The shop's type (KIRANA, MEDICAL, AGRI, FOOD…): it decides which built-in category rules apply. */
+  private async businessTypeOf(db: Db, organizationId: string): Promise<string | undefined> {
+    const org = await db.organization.findUnique({
+      where: { id: organizationId },
+      select: { settings: true },
+    });
+    return (org?.settings as { businessType?: string } | null)?.businessType;
+  }
+
   /** Infers and resolves/creates a category for a single product name inside an existing transaction. */
   async resolveAutoCategory(
     tx: Db,
@@ -79,7 +95,8 @@ export class CategoriesService {
       where: { organizationId, deletedAt: null },
       select: { id: true, name: true },
     });
-    const suggestion = inferCategory(name, localName, existing);
+    const businessType = await this.businessTypeOf(tx, organizationId);
+    const suggestion = inferCategory(name, localName, existing, businessType);
     if (!suggestion) return undefined;
     if (suggestion.categoryId) return suggestion.categoryId;
     const { id } = await this.findOrCreateByName(
@@ -95,7 +112,7 @@ export class CategoriesService {
   /** Scans all uncategorized active products in the shop and auto-assigns matching categories. */
   async autoAssignUncategorized(organizationId: string, actorId: string, meta: Meta) {
     return this.prisma.$transaction(async (tx) => {
-      const [products, existing] = await Promise.all([
+      const [products, existing, businessType] = await Promise.all([
         tx.product.findMany({
           where: { organizationId, deletedAt: null, categoryId: null },
           select: { id: true, name: true, localName: true },
@@ -104,6 +121,7 @@ export class CategoriesService {
           where: { organizationId, deletedAt: null },
           select: { id: true, name: true },
         }),
+        this.businessTypeOf(tx, organizationId),
       ]);
 
       const known = [...existing];
@@ -111,7 +129,7 @@ export class CategoriesService {
       let createdCategories = 0;
 
       for (const p of products) {
-        const suggestion = inferCategory(p.name, p.localName, known);
+        const suggestion = inferCategory(p.name, p.localName, known, businessType);
         if (!suggestion) continue;
         let catId = suggestion.categoryId;
         if (!catId) {

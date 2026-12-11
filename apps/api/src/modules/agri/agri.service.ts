@@ -333,6 +333,8 @@ export class AgriService {
         type: base.dimension,
         baseUnitId: base.id,
         categoryId: dto.categoryId,
+        // no category chosen: sort it by name with the shop type's rules
+        autoCategorize: !dto.categoryId,
         trackBatch: rules.trackBatch,
         trackExpiry: rules.trackExpiry,
         isTaxable: !!gst && new Decimal(gst).gt(0),

@@ -179,6 +179,10 @@ export class QuoteQuery {
   @Matches(QTY, msg('quantity')) quantity!: string;
 }
 
+export class ListCategoriesQuery {
+  @IsOptional() @IsIn(['STOCK', 'MENU_ITEM']) kind?: 'STOCK' | 'MENU_ITEM';
+}
+
 export class CreateCategoryDto {
   @trim() @IsString() @Length(2, 60) name!: string;
   @IsOptional() @IsUUID() parentId?: string;

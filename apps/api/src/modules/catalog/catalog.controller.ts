@@ -21,6 +21,7 @@ import {
   AddConversionDto,
   CreateCategoryDto,
   CreateProductDto,
+  ListCategoriesQuery,
   ListProductsQuery,
   QuoteQuery,
   ReplacePricesDto,
@@ -60,8 +61,8 @@ export class CatalogController {
   // ----- categories -----
   @Get('categories')
   @RequirePermission('product.read')
-  listCategories(@Tenant() t: TenantContext) {
-    return this.categories.list(t.organizationId);
+  listCategories(@Tenant() t: TenantContext, @Query() q: ListCategoriesQuery) {
+    return this.categories.list(t.organizationId, q.kind);
   }
 
   @Post('categories')

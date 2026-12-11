@@ -1,17 +1,31 @@
-import { STARTER_MENU, buildDishPayload, missingStarterDishes, validateDish } from './menu';
+import {
+  MENU_TEMPLATES,
+  buildDishPayload,
+  missingDishes,
+  missingGroups,
+  validateDish,
+} from './menu';
 
-describe('starter menu', () => {
-  it('has 24 dishes with valid prices and no repeats', () => {
-    expect(STARTER_MENU).toHaveLength(24);
-    expect(new Set(STARTER_MENU.map((d) => d.name)).size).toBe(24);
-    for (const d of STARTER_MENU) {
+const chaat = MENU_TEMPLATES[0]!;
+
+describe('menu templates', () => {
+  it('every template has dishes with valid prices and no repeats', () => {
+    expect(chaat.dishes).toHaveLength(24);
+    for (const t of MENU_TEMPLATES) {
+      expect(new Set(t.dishes.map((d) => d.name.toLowerCase())).size).toBe(t.dishes.length);
+    }
+    for (const d of MENU_TEMPLATES.flatMap((t) => t.dishes)) {
       expect(validateDish({ name: d.name, isVeg: true, price: d.price })).toBeNull();
     }
   });
   it('only offers the dishes the shop is missing', () => {
-    const left = missingStarterDishes(['wada pav', 'Sev Puri ']);
+    const left = missingDishes(chaat, ['wada pav', 'Sev Puri ']);
     expect(left).toHaveLength(22);
     expect(left.map((d) => d.name)).not.toContain('Wada Pav');
+  });
+  it('creates only the groups the shop does not have, once each, in menu order', () => {
+    expect(missingGroups(chaat.dishes, [])).toEqual(['Puri', 'Chaat', 'Pav', 'Extras']);
+    expect(missingGroups(chaat.dishes, ['chaat', 'Starters'])).toEqual(['Puri', 'Pav', 'Extras']);
   });
 });
 

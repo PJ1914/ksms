@@ -1,8 +1,12 @@
-/** The Chat Bandar starter menu (Puri, Chaat, Pav, Extras) and the request that creates one dish. */
+/**
+ * Ready-made menus a new food shop can start from, and the request that creates one dish. Any food shop (chaat
+ * stall, cafe, restaurant) can also skip the templates and add its own groups and dishes.
+ */
 
 export interface StarterDish {
   name: string;
-  group: 'Puri' | 'Chaat' | 'Pav' | 'Extras';
+  /** The menu group; created when the shop does not have it yet. */
+  group: string;
   /** Price of one portion, a decimal string. */
   price: string;
   /** A plate price, for dishes sold by the plate as well as singly (Wada Pav). */
@@ -11,7 +15,7 @@ export interface StarterDish {
   perPlate?: string;
 }
 
-export const STARTER_MENU: readonly StarterDish[] = [
+const CHAAT_STALL: readonly StarterDish[] = [
   { name: 'Pani Puri (7 pcs)', group: 'Puri', price: '20.00' },
   { name: 'Dahi Puri', group: 'Puri', price: '40.00' },
   { name: 'Masala Puri', group: 'Puri', price: '40.00' },
@@ -93,8 +97,40 @@ export function buildDishPayload(d: DishInput, pcsId: string, plateId: string | 
   };
 }
 
-/** Dishes of the starter menu that the shop does not have yet (compared by name, ignoring case). */
-export function missingStarterDishes(existingNames: readonly string[]): StarterDish[] {
-  const have = new Set(existingNames.map((n) => n.trim().toLowerCase()));
-  return STARTER_MENU.filter((d) => !have.has(d.name.toLowerCase()));
+export interface MenuTemplate {
+  key: string;
+  title: string;
+  dishes: readonly StarterDish[];
+}
+
+/** Add a template here (South Indian tiffin, cafe…) and it shows on an empty Menu screen. */
+export const MENU_TEMPLATES: readonly MenuTemplate[] = [
+  { key: 'chaat', title: 'Chaat & pav bhaji stall', dishes: CHAAT_STALL },
+];
+
+const norm = (n: string) => n.trim().toLowerCase();
+
+/** Dishes of a template that the shop does not have yet (compared by name, ignoring case). */
+export function missingDishes(
+  template: MenuTemplate,
+  existingNames: readonly string[],
+): StarterDish[] {
+  const have = new Set(existingNames.map(norm));
+  return template.dishes.filter((d) => !have.has(norm(d.name)));
+}
+
+/** The template's groups the shop does not have yet, in menu order. */
+export function missingGroups(
+  dishes: readonly StarterDish[],
+  existingGroups: readonly string[],
+): string[] {
+  const have = new Set(existingGroups.map(norm));
+  const out: string[] = [];
+  for (const d of dishes) {
+    if (!have.has(norm(d.group))) {
+      have.add(norm(d.group));
+      out.push(d.group);
+    }
+  }
+  return out;
 }

@@ -22,7 +22,9 @@ Customers will also order from a table QR code and the kitchen will see a KOT sc
 6. A dish cannot track batches or expiry (database check).
 7. Two roles are created for a food shop: Counter (food) and Kitchen (KOT). The kitchen role holds only `kot.read`
    and `kot.update`.
-8. A plate is a second sale unit (`PLATE`) with its own price, on top of the single portion.
+8. No menu groups are created at sign-up: every food shop (chaat stall, cafe, restaurant) names its own, or starts
+   from a ready-made menu template in the app.
+9. A plate is a second sale unit (`PLATE`) with its own price, on top of the single portion.
 
 ## Consequences
 

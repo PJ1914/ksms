@@ -1,6 +1,8 @@
 import { router, Stack } from 'expo-router';
+import { View } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
 import { getData, newKey, postData } from '@/api/client';
+import { useAuth } from '@/auth/AuthProvider';
 import { CategoryChips, type CategoryChipItem } from '@/components/CategoryChips';
 import { Button, Choice, ErrorText, Field, Screen } from '@/components/ui';
 import { buildDishPayload, validateDish } from '@/food/menu';
@@ -25,6 +27,29 @@ export default function NewMenuItemScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const key = useRef(newKey());
+  const { can } = useAuth();
+  const [newGroup, setNewGroup] = useState('');
+
+  /** A group the shop does not have yet ("Starters", "Coffee"): made here and picked at once. */
+  async function addGroup() {
+    const name = newGroup.trim();
+    if (name.length < 2) return setError('Enter a group name of at least 2 letters.');
+    const same = cats.find((c) => c.name.trim().toLowerCase() === name.toLowerCase());
+    if (same) {
+      setGroup(same.id);
+      setNewGroup('');
+      return;
+    }
+    setError(null);
+    try {
+      const made = await postData<CategoryChipItem>('/categories', { name });
+      setCats((c) => [...c, made]);
+      setGroup(made.id);
+      setNewGroup('');
+    } catch (e) {
+      setError(friendlyError(e));
+    }
+  }
 
   useEffect(() => {
     getData<CategoryChipItem[]>('/categories')
@@ -74,6 +99,22 @@ export default function NewMenuItemScreen() {
           autoFocus
         />
         <CategoryChips categories={cats} value={group} onChange={setGroup} />
+        {can('category.manage') ? (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Field
+                label="New group (optional)"
+                value={newGroup}
+                onChangeText={setNewGroup}
+                placeholder="e.g. Starters, Biryani, Coffee"
+                autoCapitalize="words"
+              />
+            </View>
+            <View style={{ marginBottom: 12 }}>
+              <Button title="Add group" variant="secondary" onPress={() => void addGroup()} />
+            </View>
+          </View>
+        ) : null}
         <Choice
           label="Type"
           options={[

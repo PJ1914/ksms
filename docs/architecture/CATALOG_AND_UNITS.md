@@ -82,3 +82,16 @@ Amounts are rounded **half-up to paise** and the response says when rounding cha
 - Batch and expiry data are managed in Phase 7 (inventory); the `track_batch` / `track_expiry` switches exist now.
 - GST fields (`hsn_code`, `gst_rate_percent`, `tax_mode`) are stored and validated here but used by the billing engine in Phase 10.
 - Low-stock and expiring-product filters need inventory balances (Phase 7).
+
+## Automatic category sort, by shop type
+
+The sorter (`catalog/domain/auto-category.ts`) reads the shop type and uses that type's keyword rules: kirana, general
+store and other shops use the kirana rules; medical shops use the medical starter categories (Tablets & Capsules,
+Syrups, Injections…); agri shops use the agri starter categories (Chemical Fertilizers, Insecticides, Seeds…); food
+shops use menu groups (Beverages, Biryani & Rice, Starters, Chaat, Pav…) and then the kirana rules for raw
+ingredients. A category the shop already has with a matching name always wins. Nothing matched means the item stays
+uncategorized.
+
+It runs when a product is created without a category (the medicine and agri create screens too) and from the
+Categories screen's auto-sort button. `GET /categories?kind=STOCK|MENU_ITEM` counts only that kind of product per
+group, so a food shop's Stock screen does not list its dish groups.
