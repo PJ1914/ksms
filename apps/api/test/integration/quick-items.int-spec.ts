@@ -148,6 +148,7 @@ suite('Fast billing shortcuts (real database)', () => {
     expect(items[1]).toEqual({
       id: a.id,
       name: a.name,
+      hasSalePacks: false,
       baseUnit: { id: s.pcs, code: 'PCS' },
       basePrice: '10.00',
     });
