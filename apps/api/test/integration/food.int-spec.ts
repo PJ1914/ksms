@@ -327,6 +327,23 @@ suite('Food counter menu items (real database)', () => {
       .expect(201);
   });
 
+  it('sends dishes to the phone with their kind and sold-out state', async () => {
+    await api(food).patch(`/products/${sevId}/availability`, { isAvailable: false }).expect(200);
+    const feed = (await api(food).get('/sync/products').expect(200)).body.data as {
+      id: string;
+      kind: string;
+      isVeg: boolean | null;
+      isAvailable: boolean;
+    }[];
+    expect(feed.find((p) => p.id === sevId)).toMatchObject({
+      kind: 'MENU_ITEM',
+      isVeg: true,
+      isAvailable: false,
+    });
+    expect(feed.find((p) => p.id === potatoId)).toMatchObject({ kind: 'STOCK', isAvailable: true });
+    await api(food).patch(`/products/${sevId}/availability`, { isAvailable: true }).expect(200);
+  });
+
   it('only menu items can be marked sold out', async () => {
     const res = await api(food)
       .patch(`/products/${potatoId}/availability`, { isAvailable: false })

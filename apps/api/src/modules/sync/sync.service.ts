@@ -195,6 +195,10 @@ function serializeProduct(p: SyncProductRow) {
     localName: p.localName,
     type: p.type,
     status: p.status,
+    // a dish made to order (food counter): offline search needs to know it is one, and when it is sold out
+    kind: p.kind,
+    isVeg: p.isVeg,
+    isAvailable: p.isAvailable,
     baseUnit: { id: p.baseUnit.id, code: p.baseUnit.code, name: p.baseUnit.name },
     category: p.category ? { id: p.category.id, name: p.category.name } : null,
     primaryBarcode: p.barcodes[0]?.barcode ?? null,
