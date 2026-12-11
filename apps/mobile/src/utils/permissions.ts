@@ -24,6 +24,7 @@ const SECTIONS: { title: string; prefixes: string[] }[] = [
   { title: 'Help and support', prefixes: ['support'] },
   { title: 'Medical shop (pharmacy)', prefixes: ['pharmacy'] },
   { title: 'Fertilizer shop (agri)', prefixes: ['agri'] },
+  { title: 'Food counter', prefixes: ['order', 'kot', 'table'] },
 ];
 
 /** What a permission lets the person do, in plain words ("Create sales (POS)"). */

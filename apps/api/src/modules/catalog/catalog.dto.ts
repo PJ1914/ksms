@@ -66,6 +66,9 @@ export class CreateProductDto {
   /** When true and categoryId is omitted, infers and creates/links a matching category from the product name. */
   @IsOptional() @IsBoolean() autoCategorize?: boolean;
   @IsOptional() @Matches(MONEY, msg('mrp')) mrp?: string;
+  /** Food counters: a MENU_ITEM is made to order and never stock-counted. Default STOCK. */
+  @IsOptional() @IsIn(['STOCK', 'MENU_ITEM']) kind?: 'STOCK' | 'MENU_ITEM';
+  @IsOptional() @IsBoolean() isVeg?: boolean;
   @IsOptional() @Matches(QTY, msg('minStockLevel')) minStockLevel?: string;
   @IsOptional() @Matches(QTY, msg('minSaleIncrement')) minSaleIncrement?: string;
   @IsOptional() @IsBoolean() allowFractional?: boolean;
@@ -102,6 +105,9 @@ export class UpdateProductDto {
   @IsOptional() @IsIn(['ACTIVE', 'INACTIVE', 'DISCONTINUED']) status?:
     'ACTIVE' | 'INACTIVE' | 'DISCONTINUED';
   @IsOptional() @ValidateIf((_, v) => v !== null) @Matches(MONEY, msg('mrp')) mrp?: string | null;
+  @IsOptional() @IsBoolean() isVeg?: boolean;
+  /** The sold-out switch of a menu item. */
+  @IsOptional() @IsBoolean() isAvailable?: boolean;
   @IsOptional() @Matches(QTY, msg('minStockLevel')) minStockLevel?: string;
   @IsOptional()
   @ValidateIf((_, v) => v !== null)

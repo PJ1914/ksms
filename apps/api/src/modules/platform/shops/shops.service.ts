@@ -2,9 +2,12 @@ import { Injectable } from '@nestjs/common';
 import {
   AGRI_COUNTER_ROLE,
   AGRI_STARTER_CATEGORIES,
+  FOOD_ROLES,
+  FOOD_STARTER_CATEGORIES,
   MEDICAL_STARTER_CATEGORIES,
   PHARMACIST_ROLE,
   type BusinessType,
+  type PermissionKey,
   type PlatformRoleName,
 } from '@ksms/constants';
 import { SessionCache } from '../../../common/auth/session-cache';
@@ -571,6 +574,9 @@ export class ShopsService {
       if (businessType === 'AGRI') {
         await this.ensureAgriSetup(tx, orgId);
       }
+      if (businessType === 'FOOD') {
+        await this.ensureFoodSetup(tx, orgId);
+      }
       await this.audit.record(tx, {
         adminId: actor.adminId,
         action: 'shop.business_type',
@@ -605,11 +611,28 @@ export class ShopsService {
     }
   }
 
+  /** Adds the Counter and Kitchen roles and the starter menu groups. Nothing is removed on a switch back. */
+  private async ensureFoodSetup(tx: Db, orgId: string) {
+    for (const role of FOOD_ROLES) await this.ensureRole(tx, orgId, role);
+    const have = await tx.productCategory.findMany({
+      where: { organizationId: orgId, parentId: null, deletedAt: null },
+      select: { name: true },
+    });
+    const names = new Set(have.map((c) => c.name));
+    const missing = FOOD_STARTER_CATEGORIES.filter((n) => !names.has(n));
+    if (missing.length) {
+      await tx.productCategory.createMany({
+        data: missing.map((name, i) => ({ organizationId: orgId, name, sortOrder: 300 + i })),
+        skipDuplicates: true,
+      });
+    }
+  }
+
   /** Adds a platform's extra role when the shop does not have it yet. */
   private async ensureRole(
     tx: Db,
     orgId: string,
-    preset: typeof PHARMACIST_ROLE | typeof AGRI_COUNTER_ROLE,
+    preset: { name: string; description: string; permissions: readonly PermissionKey[] },
   ) {
     const perms = await tx.permission.findMany({ select: { id: true, key: true } });
     const id = new Map(perms.map((p) => [p.key, p.id]));

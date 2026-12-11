@@ -19,6 +19,9 @@ import { LABEL_READ_THROTTLED } from './modules/label-reader/label-reader.contro
 import { LabelReaderModule } from './modules/label-reader/label-reader.module';
 import { MedicineCatalogueModule } from './modules/medicine-catalogue/medicine-catalogue.module';
 import { AgriModule } from './modules/agri/agri.module';
+import { FoodModule } from './modules/food/food.module';
+import { OrderingModule } from './modules/ordering/ordering.module';
+import { PUBLIC_THROTTLED } from './modules/ordering/public-throttle';
 import { PharmacyModule } from './modules/pharmacy/pharmacy.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ProcurementModule } from './modules/procurement/procurement.module';
@@ -111,6 +114,13 @@ function platformLoginEmail(req: { body?: unknown }): string | null {
           limit: env.LABEL_READ_THROTTLE_LIMIT,
           skipIf: (ctx) => !Reflect.getMetadata(LABEL_READ_THROTTLED, ctx.getHandler()),
         },
+        {
+          // The QR menu and order routes need no login: PUBLIC_THROTTLE_LIMIT a minute per IP.
+          name: 'public-ordering',
+          ttl: 60_000,
+          limit: env.PUBLIC_THROTTLE_LIMIT,
+          skipIf: (ctx) => !Reflect.getMetadata(PUBLIC_THROTTLED, ctx.getHandler()),
+        },
       ],
     }),
     DatabaseModule,
@@ -132,6 +142,8 @@ function platformLoginEmail(req: { body?: unknown }): string | null {
     SalesModule,
     PharmacyModule,
     AgriModule,
+    FoodModule,
+    OrderingModule,
     MedicineCatalogueModule,
     LabelReaderModule,
     ReportingModule,

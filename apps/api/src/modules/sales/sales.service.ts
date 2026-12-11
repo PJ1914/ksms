@@ -23,11 +23,16 @@ import { AuditService } from '../audit/audit.service';
 import { ProductsService, requireForSale } from '../catalog/products.service';
 import { CustomerLedgerService } from '../customers/customer-ledger.service';
 import { CashbookService } from '../finance/cashbook.service';
-import { InventoryService, type StockContext } from '../inventory/inventory.service';
+import {
+  InventoryService,
+  type StockContext,
+  type StockResult,
+} from '../inventory/inventory.service';
 import { needsPrescription } from '../pharmacy/domain/mrp';
 import { PharmacySaleService } from '../pharmacy/pharmacy-sale.service';
 import { PharmacyService } from '../pharmacy/pharmacy.service';
 import { AgriSaleService } from '../agri/agri-sale.service';
+import { RecipeService } from '../food/recipe.service';
 import { computeSale, effectiveUnitPrice, grossFromUnitPrice, settle } from './domain/sale-math';
 import type { CreateSaleDto, PreviewSaleDto, SaleItemDto, SalesQuery } from './sales.dto';
 
@@ -70,6 +75,7 @@ export class SalesService {
     private readonly pharmacy: PharmacySaleService,
     private readonly pharmacySetup: PharmacyService,
     private readonly agriSale: AgriSaleService,
+    private readonly recipes: RecipeService,
   ) {}
 
   async checkout(t: TenantContext, key: string, dto: CreateSaleDto, meta: Meta) {
@@ -182,17 +188,78 @@ export class SalesService {
           branchId,
           actorId: t.userId,
         };
-        const stock = await this.inventory.issueMany(
+        // Food counters: a menu item is made to order. It is never checked against or taken from stock
+        // (Food F5 will deduct its raw stock here). Every other line goes through the stock engine as before.
+        const menuIds = new Set(
+          (
+            await tx.product.findMany({
+              where: {
+                id: { in: lines.map((l) => l.item.productId) },
+                organizationId: t.organizationId,
+                kind: 'MENU_ITEM',
+              },
+              select: { id: true },
+            })
+          ).map((p) => p.id),
+        );
+        const stockLineIdx = lines
+          .map((_, i) => i)
+          .filter((i) => !menuIds.has(lines[i]!.item.productId));
+        // Food F5: the raw stock each menu line uses (its recipe). One stock call for the whole bill, so every
+        // row is locked in one product order. Raw stock may go below zero here and nowhere else: a forgotten
+        // purchase entry must never stop the kitchen. Movements use their own reference type, SALE_RECIPE.
+        const recipeOut = await this.recipes.deductions(
           tx,
-          stockCtx,
-          lines.map((l, i) => ({
-            productId: l.item.productId,
+          t.organizationId,
+          lines.flatMap((l, i) =>
+            menuIds.has(l.item.productId)
+              ? [
+                  {
+                    key: itemIds[i]!,
+                    productId: l.item.productId,
+                    unitId: l.item.unitId,
+                    quantity: l.quantity,
+                  },
+                ]
+              : [],
+          ),
+        );
+        const allIssued = await this.inventory.issueMany(tx, stockCtx, [
+          ...stockLineIdx.map((i) => ({
+            productId: lines[i]!.item.productId,
             type: 'SALE' as const,
-            baseQuantity: l.price.baseQuantity,
-            ...(l.item.batchId ? { batchId: l.item.batchId } : {}),
+            baseQuantity: lines[i]!.price.baseQuantity,
+            ...(lines[i]!.item.batchId ? { batchId: lines[i]!.item.batchId } : {}),
             reference: { type: 'SALE', id: saleId, lineId: itemIds[i]! },
           })),
-        );
+          ...recipeOut.map((r) => ({
+            productId: r.rawProductId,
+            type: 'SALE' as const,
+            baseQuantity: r.baseQuantity,
+            allowNegative: true,
+            reference: { type: 'SALE_RECIPE', id: saleId, lineId: r.key },
+          })),
+        ]);
+        const issued = allIssued.slice(0, stockLineIdx.length);
+        const rawIssued = allIssued.slice(stockLineIdx.length);
+        const rawShort = [
+          ...new Map(
+            recipeOut
+              .map((r, k) => ({ id: r.rawProductId, left: rawIssued[k]!.quantityOnHand }))
+              .filter((x) => new Decimal(x.left).lt(0))
+              .map((x) => [x.id, x] as const),
+          ).values(),
+        ];
+        const noStock: StockResult = {
+          movements: [],
+          quantityOnHand: '0.000',
+          averageCost: '0.0000',
+          costOfGoods: '0.00',
+        };
+        const stock: StockResult[] = lines.map(() => noStock);
+        stockLineIdx.forEach((lineIdx, k) => {
+          stock[lineIdx] = issued[k]!;
+        });
         // what was actually in the customer's hand: the first batch the stock engine drew from
         const usedBatchIds = [
           ...new Set(
@@ -514,7 +581,23 @@ export class SalesService {
           correlationId: meta.correlationId,
           ipAddress: meta.ipAddress,
         });
-        return this.view(tx, t.organizationId, saleId);
+        const view = await this.view(tx, t.organizationId, saleId);
+        if (rawShort.length === 0) return view;
+        // Selling went through; tell the counter which raw items are now below zero.
+        const names = await tx.product.findMany({
+          where: { id: { in: rawShort.map((x) => x.id) } },
+          select: { id: true, name: true },
+        });
+        const nameOf = new Map(names.map((n) => [n.id, n.name]));
+        return {
+          ...view,
+          rawStockWarnings: rawShort.map((x) => ({
+            productId: x.id,
+            name: nameOf.get(x.id) ?? '',
+            onHand: x.left,
+            message: `${nameOf.get(x.id) ?? 'A raw item'} went below zero. Did you enter today's purchase?`,
+          })),
+        };
       },
       // A bill is about 15 database calls per line, so a long bill on a slow link needs more than the usual 20 seconds.
       { timeoutMs: CHECKOUT_TIMEOUT_MS },

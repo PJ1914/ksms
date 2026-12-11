@@ -355,7 +355,11 @@ export class InventoryQueriesService {
         include,
       });
       const kp = keysetPage(rows, pageSize, (m) => m.occurredAt);
-      return new CursorPage(kp.rows.map(listItem), kp.meta);
+      const bills = await this.billNumbers(t.organizationId, kp.rows);
+      return new CursorPage(
+        kp.rows.map((m) => ({ ...listItem(m), billNumber: bills.get(m.referenceId) ?? null })),
+        kp.meta,
+      );
     }
 
     const [rows, total] = await Promise.all([
@@ -368,7 +372,35 @@ export class InventoryQueriesService {
       }),
       this.prisma.stockMovement.count({ where, take: COUNT_CAP + 1 }),
     ]);
-    return new Paginated(rows.map(listItem), { page, pageSize, ...cappedTotal(total) });
+    const bills = await this.billNumbers(t.organizationId, rows);
+    return new Paginated(
+      rows.map((m) => ({ ...listItem(m), billNumber: bills.get(m.referenceId) ?? null })),
+      { page, pageSize, ...cappedTotal(total) },
+    );
+  }
+
+  /** The bill number for movements that came from a bill (sale, recipe stock, cancellation): id -> number. */
+  private async billNumbers(
+    organizationId: string,
+    rows: { referenceType: string; referenceId: string }[],
+  ): Promise<Map<string, string>> {
+    const ids = [
+      ...new Set(
+        rows
+          .filter((r) =>
+            ['SALE', 'SALE_RECIPE', 'SALE_CANCELLATION', 'SALE_RECIPE_CANCELLATION'].includes(
+              r.referenceType,
+            ),
+          )
+          .map((r) => r.referenceId),
+      ),
+    ];
+    if (ids.length === 0) return new Map();
+    const sales = await this.prisma.sale.findMany({
+      where: { organizationId, id: { in: ids } },
+      select: { id: true, saleNumber: true },
+    });
+    return new Map(sales.map((x) => [x.id, x.saleNumber]));
   }
 
   /** Batches that are expired or expire within N days (default 30), soonest first. */

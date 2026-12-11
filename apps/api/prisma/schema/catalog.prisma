@@ -76,6 +76,10 @@ model Product {
   // Medical shops: CATALOGUE = price from the catalogue, BATCH_MRP = price from the batch MRP (medicines).
   priceSource     String            @default("CATALOGUE") @map("price_source")
   defaultDiscountPercent Decimal?   @map("default_discount_percent") @db.Decimal(7, 4)
+  // Food counters: STOCK (counted, default) or MENU_ITEM (made to order; never stock-counted).
+  kind            String            @default("STOCK")
+  isVeg           Boolean?          @map("is_veg") // menu items only
+  isAvailable     Boolean           @default(true) @map("is_available") // the sold-out switch; status means active/removed
   version         Int               @default(1) // optimistic concurrency for sync
   createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)

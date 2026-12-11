@@ -1,4 +1,4 @@
-import { router, Tabs } from 'expo-router';
+import { router, Tabs, type Href } from 'expo-router';
 import { MAX_FONT_SCALE } from '@/components/ui';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -25,7 +25,7 @@ const TABS: { name: string; title: string; icon: IconName; active: IconName }[] 
  */
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
-  const { can, isMedical } = useAuth();
+  const { can, isMedical, isFood } = useAuth();
   const layout = useLayout();
   return (
     <Tabs
@@ -69,6 +69,28 @@ export default function TabsLayout() {
                     New bill
                   </Text>
                 </Pressable>
+              ),
+            }}
+          />
+        ) : isFood && t.name === 'khata' && can('order.read') ? (
+          // food counters: the Khata tab becomes Orders for staff who may see orders
+          <Tabs.Screen
+            key={t.name}
+            name={t.name}
+            listeners={{
+              tabPress: (e) => {
+                e.preventDefault();
+                router.push('/food/orders' as Href);
+              },
+            }}
+            options={{
+              title: 'Orders',
+              tabBarIcon: ({ color }) => (
+                <Ionicons
+                  name="receipt-outline"
+                  color={typeof color === 'string' ? color : colors.textMuted}
+                  size={24}
+                />
               ),
             }}
           />

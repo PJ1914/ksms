@@ -4,6 +4,8 @@ import {
   DEFAULT_BUSINESS_TYPE,
   AGRI_COUNTER_ROLE,
   AGRI_STARTER_CATEGORIES,
+  FOOD_ROLES,
+  FOOD_STARTER_CATEGORIES,
   MEDICAL_STARTER_CATEGORIES,
   PERMISSIONS,
   PHARMACIST_ROLE,
@@ -129,6 +131,33 @@ export class AuthService {
         });
         await tx.productCategory.createMany({
           data: AGRI_STARTER_CATEGORIES.map((name, i) => ({
+            organizationId: org.id,
+            name,
+            sortOrder: i,
+          })),
+        });
+      }
+
+      if (dto.businessType === 'FOOD') {
+        for (const preset of FOOD_ROLES) {
+          const role = await tx.role.create({
+            data: {
+              organizationId: org.id,
+              name: preset.name,
+              isSystem: true,
+              description: preset.description,
+            },
+            select: { id: true },
+          });
+          await tx.rolePermission.createMany({
+            data: preset.permissions.map((k) => ({
+              roleId: role.id,
+              permissionId: permissionId.get(k)!,
+            })),
+          });
+        }
+        await tx.productCategory.createMany({
+          data: FOOD_STARTER_CATEGORIES.map((name, i) => ({
             organizationId: org.id,
             name,
             sortOrder: i,

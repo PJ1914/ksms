@@ -1,0 +1,96 @@
+// ===== Food counter ordering (Food F2): tables with QR codes, customer orders, kitchen states =====
+// Tokens (table and order status) are random secrets; only their SHA-256 hashes are stored.
+// Tenant and branch ids are plain columns (no relation), like the agri tables; every query filters by them.
+
+model FoodTable {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  label          String
+  tokenHash      String   @unique @map("token_hash")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  orders FoodOrder[]
+
+  @@unique([branchId, label])
+  @@index([organizationId])
+  @@map("food_tables")
+}
+
+model FoodOrder {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  branchId         String    @map("branch_id") @db.Uuid
+  tableId          String    @map("table_id") @db.Uuid
+  table            FoodTable @relation(fields: [tableId], references: [id])
+  orderDate        DateTime  @map("order_date") @db.Date // India calendar day; order numbers restart daily
+  orderNo          Int       @map("order_no")
+  // AWAITING_ACCEPT | AWAITING_PAYMENT | IN_KITCHEN | PREPARING | READY | SERVED | CANCELLED | EXPIRED
+  state            String
+  paymentState     String    @default("UNPAID") @map("payment_state") // UNPAID | PAID | REFUNDED
+  payMode          String    @map("pay_mode") // COUNTER | ONLINE
+  statusTokenHash  String    @unique @map("status_token_hash")
+  customerName     String?   @map("customer_name")
+  customerPhone    String?   @map("customer_phone")
+  total            Decimal   @db.Decimal(14, 2)
+  saleId           String?   @unique @map("sale_id") @db.Uuid
+  payKey           String    @map("pay_key") @db.Uuid // the sale's idempotency key: one order can only ever make one sale
+  paymentRef       String?   @map("payment_ref")
+  paidAt           DateTime? @map("paid_at") @db.Timestamptz(3)
+  acceptedBy       String?   @map("accepted_by") @db.Uuid
+  acceptedAt       DateTime? @map("accepted_at") @db.Timestamptz(3)
+  cancelledBy      String?   @map("cancelled_by") @db.Uuid
+  cancelledAt      DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason     String?   @map("cancel_reason")
+  expiresAt        DateTime? @map("expires_at") @db.Timestamptz(3) // pay-now orders only
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  items FoodOrderItem[]
+
+  @@unique([branchId, orderDate, orderNo])
+  @@index([organizationId, branchId, state])
+  @@index([organizationId, branchId, updatedAt])
+  @@index([tableId, createdAt])
+  @@map("food_orders")
+}
+
+model FoodOrderItem {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  orderId     String    @map("order_id") @db.Uuid
+  order       FoodOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String    @map("product_id") @db.Uuid
+  unitId      String    @map("unit_id") @db.Uuid
+  name        String // the dish name when it was ordered
+  unitLabel   String?   @map("unit_label") // Plate / Single
+  quantity    Int
+  unitPrice   Decimal   @map("unit_price") @db.Decimal(14, 2) // set by the server
+  lineTotal   Decimal   @map("line_total") @db.Decimal(14, 2)
+  note        String?
+
+  @@index([orderId])
+  @@map("food_order_items")
+}
+
+// ===== Recipes (Food F5): the raw stock one serving of a menu item uses =====
+// One row per (menu item, option, raw item). Only confirmed quantities are stored: a suggestion is not a recipe
+// until the owner saves it. Quantity is in the raw item's own unit; it is converted to the base unit at sale time.
+
+model MenuRecipeLine {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  menuProductId  String   @map("menu_product_id") @db.Uuid
+  optionUnitId   String   @map("option_unit_id") @db.Uuid // the unit the dish is sold in: plate, single or the base unit
+  rawProductId   String   @map("raw_product_id") @db.Uuid
+  rawUnitId      String   @map("raw_unit_id") @db.Uuid
+  quantity       Decimal  @db.Decimal(14, 3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([menuProductId, optionUnitId, rawProductId])
+  @@index([organizationId, menuProductId])
+  @@index([rawProductId])
+  @@map("menu_recipe_lines")
+}

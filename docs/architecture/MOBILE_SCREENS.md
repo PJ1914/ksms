@@ -229,3 +229,22 @@ Top to bottom (`app/(tabs)/index.tsx`, parts in `src/components/HomeParts.tsx`, 
   screen warns if it is below the buying cost of that many base units (only for roles that see cost). On the bill, a
   product that is also sold in a pack (`hasSalePacks` on product list rows and "Sold most often") opens the picker
   instead of adding one base unit, so the cashier picks loose or the pack; the server prices the pack.
+
+## Food counter screens (Food F1 and F4)
+
+Shown for shops of type `FOOD`. Pure rules live in `apps/mobile/src/food/order-logic.ts` (tests beside it).
+
+| Screen                 | Route                                                                     | Who                               | Does                                                                                                                                                                                                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Orders                 | `/food/orders` (the Khata tab becomes Orders for staff with `order.read`) | Counter, owner                    | tabs New · In kitchen · Ready · Unpaid; Accept, Cancel (with a reason), Served, Collect (Cash or UPI, makes the bill and opens it). Refreshes every 5 seconds with `GET /orders?since=`; a new pay-at-counter order beeps and vibrates while the screen is open. "Already accepted by Ravi" on the 409. |
+| Kitchen                | `/food/kitchen`                                                           | Kitchen (KOT)                     | big cards, oldest first, no prices; Preparing then Ready; a new order rings and vibrates until its card is tapped; screen stays awake; red "Not connected" banner. Refreshes every 4 seconds. The Kitchen role lands here, and Counter lands on Orders.                                                 |
+| Tables and QR codes    | `/food/tables`                                                            | `table.manage`                    | add, rename, QR code with Print (A6) and Share, New QR code (warns the old one stops working)                                                                                                                                                                                                           |
+| Menu                   | `/food/menu`, `/food/item-new`                                            | `product.read` / `product.manage` | menu by group, sold-out switch, add item, starter menu                                                                                                                                                                                                                                                  |
+| Taking orders / Closed | switch on Home                                                            | `table.manage`                    | `PUT /ordering/open`                                                                                                                                                                                                                                                                                    |
+
+- A table's QR link exists on the phone only when the table is added or its code is renewed (the server keeps a
+  hash). Print or share it then.
+- Sound: `assets/sounds/new-order.wav` through `expo-audio`, asked to play in silent mode; vibration is the fallback.
+  Check on the shop's phones that it is audible, and tell the shop to keep the volume up.
+- New packages (pinned): `qrcode`, `expo-keep-awake`, `expo-audio`, `expo-print`.
+- Push notifications for a backgrounded app are not built; they need `expo-notifications` and device tokens.

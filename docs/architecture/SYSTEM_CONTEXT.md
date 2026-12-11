@@ -69,16 +69,17 @@ Rules: no API calls inside components; money fields travel as **decimal strings*
 
 A module may import only the **public service interface** of modules in a lower layer. Same-layer and upward imports are forbidden. Cross-cutting reactions use post-commit domain events.
 
-| Layer | Modules                                                                 | May depend on                                                                                                                |
-| ----- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| L0    | Audit & Sync, Organization                                              | nothing (everyone may call Audit)                                                                                            |
-| L1    | Branch, Identity & Access                                               | L0                                                                                                                           |
-| L2    | Product Catalog, Customer Accounts, Supplier Accounts, Finance, Billing | L0–L1                                                                                                                        |
-| L3    | Inventory, Payments                                                     | L0–L2 (Inventory→Catalog; Payments→Customer/Supplier Accounts, Finance)                                                      |
-| L4    | Procurement, Sales, Pharmacy (medical shops; Sales calls it)            | L0–L3                                                                                                                        |
-| —     | Medicine catalogue (shared, read-only reference data, ADR-002)          | nothing (no module imports it; the app copies picks through Pharmacy)                                                        |
-| —     | Label reader (reads pack label photos with Gemini, LABEL_READER.md)     | nothing (stateless; no table, no module imports it)                                                                          |
-| L5    | Reporting, Notifications                                                | Reporting: read-only queries over any table, owns no writes. Notifications: subscribes to events, calls Identity for devices |
+| Layer | Modules                                                                  | May depend on                                                                                                                |
+| ----- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| L0    | Audit & Sync, Organization                                               | nothing (everyone may call Audit)                                                                                            |
+| L1    | Branch, Identity & Access                                                | L0                                                                                                                           |
+| L2    | Product Catalog, Customer Accounts, Supplier Accounts, Finance, Billing  | L0–L1                                                                                                                        |
+| L3    | Inventory, Payments                                                      | L0–L2 (Inventory→Catalog; Payments→Customer/Supplier Accounts, Finance)                                                      |
+| L4    | Procurement, Sales, Pharmacy (medical shops; Sales calls it)             | L0–L3                                                                                                                        |
+| L5    | Food (menu items) and Ordering (QR orders, kitchen; bills through Sales) | Food: Catalog. Ordering: Sales, Audit. Nothing imports them                                                                  |
+| —     | Medicine catalogue (shared, read-only reference data, ADR-002)           | nothing (no module imports it; the app copies picks through Pharmacy)                                                        |
+| —     | Label reader (reads pack label photos with Gemini, LABEL_READER.md)      | nothing (stateless; no table, no module imports it)                                                                          |
+| L5    | Reporting, Notifications                                                 | Reporting: read-only queries over any table, owns no writes. Notifications: subscribes to events, calls Identity for devices |
 
 ```mermaid
 flowchart BT

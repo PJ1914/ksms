@@ -33,6 +33,8 @@ interface AuthState {
   isMedical: boolean;
   /** True for a fertilizer, seeds and pesticides shop: the app shows the agri screens. */
   isAgri: boolean;
+  /** True for a food counter: the app shows the menu and sold-out screens. */
+  isFood: boolean;
   /** The branch the app is working in right now. */
   branch: { id: string; code: string; name: string } | null;
   switchBranch: (id: string) => void;
@@ -113,6 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       retry: restore,
       isMedical: profile?.organization.businessType === 'MEDICAL',
       isAgri: profile?.organization.businessType === 'AGRI',
+      isFood: profile?.organization.businessType === 'FOOD',
       can: (permission) =>
         profile?.role.name === 'Owner' || (profile?.permissions.includes(permission) ?? false),
       branch: profile?.branches.find((b) => b.id === branchId) ?? null,

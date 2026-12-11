@@ -36,6 +36,43 @@ const ONES: Record<string, number> = {
   seventeen: 17,
   eighteen: 18,
   nineteen: 19,
+  // Hindi and Telugu, as the phone spells them in Latin letters
+  ek: 1,
+  okati: 1,
+  okka: 1,
+  rendu: 2,
+  teen: 3,
+  moodu: 3,
+  char: 4,
+  chaar: 4,
+  nalugu: 4,
+  paanch: 5,
+  panch: 5,
+  aidu: 5,
+  chhe: 6,
+  chhah: 6,
+  aaru: 6,
+  saat: 7,
+  edu: 7,
+  aath: 8,
+  enimidi: 8,
+  nau: 9,
+  tommidi: 9,
+  das: 10,
+  padi: 10,
+  gyarah: 11,
+  barah: 12,
+  terah: 13,
+  chaudah: 14,
+  pandrah: 15,
+  solah: 16,
+  satrah: 17,
+  atharah: 18,
+  unnis: 19,
+  pachees: 25,
+  paintees: 35,
+  paintalis: 45,
+  pachhattar: 75,
 };
 const TENS: Record<string, number> = {
   twenty: 20,
@@ -46,8 +83,35 @@ const TENS: Record<string, number> = {
   seventy: 70,
   eighty: 80,
   ninety: 90,
+  bees: 20,
+  iravai: 20,
+  tees: 30,
+  muppai: 30,
+  chalis: 40,
+  nalabhai: 40,
+  pachas: 50,
+  yabhai: 50,
+  saath: 60,
+  aravai: 60,
+  sattar: 70,
+  debbhai: 70,
+  assi: 80,
+  enabhai: 80,
+  nabbe: 90,
+  tombhai: 90,
 };
-const SCALES: Record<string, number> = { hundred: 100, thousand: 1000, lakh: 100000 };
+const SCALES: Record<string, number> = {
+  hundred: 100,
+  sau: 100,
+  vanda: 100,
+  noru: 100,
+  thousand: 1000,
+  hazaar: 1000,
+  hazar: 1000,
+  veyyi: 1000,
+  lakh: 100000,
+};
+const HUNDREDS = new Set(['hundred', 'sau', 'vanda', 'noru']);
 
 const MONTHS = [
   'january',
@@ -99,6 +163,12 @@ const UNITS: Record<string, string> = {
   litres: 'L',
   liter: 'L',
   liters: 'L',
+  patta: 'STRIP',
+  pattas: 'STRIP',
+  patti: 'STRIP',
+  dabba: 'BOX',
+  dabbe: 'BOX',
+  botal: 'BOTTLE',
 };
 
 const FIELD_WORDS: Record<string, VoiceField> = {
@@ -112,6 +182,8 @@ const FIELD_WORDS: Record<string, VoiceField> = {
   discount: 'discount',
   sell: 'sell',
   price: 'sell',
+  daam: 'sell',
+  dhara: 'cost',
 };
 
 /** Words that carry no meaning between a field name and its value, or around a product name. */
@@ -120,6 +192,8 @@ const FILLER = new Set([
   'of',
   'rupees',
   'rupee',
+  'rupaye',
+  'rupayalu',
   'rs',
   'percent',
   'the',
@@ -176,7 +250,7 @@ export function readNumber(words: string[], i: number): { value: string; used: n
     } else if (w in TENS) {
       if (group % 100 !== 0) break;
       group += TENS[w]!;
-    } else if (w === 'hundred') {
+    } else if (HUNDREDS.has(w)) {
       group = (group || 1) * 100;
     } else if (w in SCALES) {
       total += (group || 1) * SCALES[w]!;
@@ -295,7 +369,11 @@ export function parseSpeech(text: string): VoiceCommand[] {
 
   let i = 0;
   // a correction: "no thirty five", "sorry 35", "change it to 35"
-  if (['no', 'sorry', 'change', 'correction', 'wrong'].includes(words[0] ?? '')) {
+  if (
+    ['no', 'nahi', 'nahin', 'kaadu', 'kadu', 'sorry', 'change', 'correction', 'wrong'].includes(
+      words[0] ?? '',
+    )
+  ) {
     let j = 1;
     while (j < words.length && (FILLER.has(words[j]!) || words[j] === 'it')) j++;
     const n = readNumber(words, j);

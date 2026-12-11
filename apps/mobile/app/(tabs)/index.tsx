@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +19,8 @@ import {
 import { useSync } from '@/sync/SyncProvider';
 import { PharmacyHome } from '@/pharmacy/PharmacyHome';
 import { AgriHome } from '@/agri/AgriHome';
+import { OpenSwitch } from '@/food/OpenSwitch';
+import { RawStockWarning } from '@/food/RawStockWarning';
 import { PlanBanner } from '@/components/PlanBanner';
 import { DesktopHome } from '@/components/DesktopHome';
 import { formatINR } from '@/utils/currency';
@@ -38,7 +40,13 @@ interface Counts {
 /** Home: today at a glance. Counts for everyone; money figures only for roles that may see them. */
 /** A medical shop gets the pharmacy Home; every other shop keeps this one. */
 export default function HomeScreen() {
-  const { isMedical, isAgri } = useAuth();
+  const { isMedical, isAgri, isFood, can } = useAuth();
+  // The Kitchen role sees the kitchen screen and nothing else; the Counter role starts on Orders.
+  if (isFood && can('kot.read') && !can('sale.read'))
+    return <Redirect href={'/food/kitchen' as Href} />;
+  if (isFood && can('order.read') && !can('report.financial')) {
+    return <Redirect href={'/food/orders' as Href} />;
+  }
   if (isAgri) return <AgriHome />;
   return isMedical ? <PharmacyHome /> : <KiranaHome />;
 }
@@ -176,6 +184,8 @@ function KiranaHome() {
 
         <View style={{ gap: 16 }}>
           <PlanBanner />
+          <OpenSwitch />
+          <RawStockWarning />
           <MoodHero d={d} billsToday={data?.billsToday} insights={ins} />
 
           {can('sale.create') ? <BillButtons lines={cart.lines.length} /> : null}

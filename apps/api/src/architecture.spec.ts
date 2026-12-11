@@ -28,6 +28,10 @@ const ALLOWED: Record<string, string[]> = {
   // Medical shops: licences, medicine details, batch-MRP pricing, prescriptions and registers. Sales calls it.
   pharmacy: ['audit', 'catalog'],
   agri: ['audit', 'catalog', 'pharmacy'],
+  // Food counters: menu items and the sold-out switch (ADR-004). Built on catalog products.
+  food: ['audit', 'catalog'],
+  // Food ordering (ADR-004, ORDERING.md): public QR orders, counter and kitchen. Bills go through sales.
+  ordering: ['audit', 'sales'],
   // Shared, read-only medicine catalogue (ADR-002): reference data with no organization_id. Imports nothing.
   'medicine-catalogue': [],
   // Reads pack label photos through Gemini (LABEL_READER.md). Stateless: no table. Imports nothing.
@@ -41,6 +45,7 @@ const ALLOWED: Record<string, string[]> = {
     'finance',
     'pharmacy',
     'agri',
+    'food',
   ],
   reporting: [],
   sync: [],

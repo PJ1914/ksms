@@ -1,0 +1,252 @@
+:root {
+  --green: #1e7a4c;
+  --green-dark: #155c39;
+  --ink: #1a1f1c;
+  --muted: #55605a;
+  --line: #d9e0db;
+  --bg: #f6f8f6;
+  --card: #fff;
+  --danger: #a32020;
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--bg);
+}
+.wrap {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 16px 24px;
+}
+.wrap.has-bar {
+  padding-bottom: 96px;
+}
+.wrap.center {
+  text-align: center;
+  padding-top: 25vh;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0 8px;
+}
+h1 {
+  font-size: 1.25rem;
+  margin: 0;
+}
+h2 {
+  font-size: 1.1rem;
+  margin: 20px 0 8px;
+  color: var(--green-dark);
+}
+.muted {
+  color: var(--muted);
+  font-weight: 400;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.item,
+.line {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.item.out {
+  opacity: 0.6;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.tag {
+  margin-left: 8px;
+  font-size: 0.8rem;
+  background: #eee;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid;
+  border-radius: 3px;
+  vertical-align: middle;
+  position: relative;
+}
+.dot::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.dot.veg {
+  color: #1b8a3a;
+}
+.dot.non {
+  color: #b3261e;
+}
+.adds {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 2px solid var(--green);
+  background: var(--card);
+  color: var(--green-dark);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn.primary {
+  background: var(--green);
+  color: #fff;
+}
+.btn.link {
+  border: 0;
+  background: none;
+  padding: 0 8px 0 0;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn:focus-visible,
+.round:focus-visible,
+.cartbar:focus-visible,
+input:focus-visible {
+  outline: 3px solid #0b57d0;
+  outline-offset: 2px;
+}
+.round {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--green);
+  background: var(--card);
+  color: var(--green-dark);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.qty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.qty span {
+  min-width: 1.5em;
+  text-align: center;
+  font-weight: 700;
+}
+.note input,
+.field input {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  font: inherit;
+  border: 1px solid #98a39c;
+  border-radius: 8px;
+  background: #fff;
+}
+.field {
+  display: grid;
+  gap: 4px;
+  margin: 16px 0;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.total {
+  font-size: 1.1rem;
+  margin: 16px 0;
+}
+.error {
+  color: var(--danger);
+  background: #fdeceb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-weight: 600;
+}
+.notice {
+  font-size: 1.1rem;
+  margin-bottom: 16px;
+}
+.actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+.cartbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 56px;
+  padding: 12px 20px;
+  border: 0;
+  background: var(--green);
+  color: #fff;
+  font: inherit;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+.state {
+  font-size: 1.35rem;
+  font-weight: 700;
+  padding: 16px;
+  border-radius: 12px;
+  background: #e6f2ea;
+  color: var(--green-dark);
+}
+.state.s-cancelled,
+.state.s-expired {
+  background: #fdeceb;
+  color: var(--danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

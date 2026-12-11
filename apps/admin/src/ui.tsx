@@ -386,6 +386,11 @@ export const PLATFORMS = [
     label: 'Fertilizer, seeds & pesticides',
     help: 'Agri inputs with batch, expiry, MRP, farmer credit till harvest and agri registers',
   },
+  {
+    code: 'FOOD',
+    label: 'Food counter',
+    help: 'Menu items made to order (no stock count), sold-out switch, counter and kitchen roles',
+  },
   { code: 'OTHER', label: 'Other', help: 'Anything else, same screens as kirana' },
 ] as const;
 

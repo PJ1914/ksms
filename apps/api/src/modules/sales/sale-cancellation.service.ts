@@ -86,7 +86,8 @@ export class SaleCancellationService {
         const moves = await tx.stockMovement.findMany({
           where: {
             organizationId: t.organizationId,
-            referenceType: 'SALE',
+            // SALE_RECIPE: the raw stock a food counter's menu lines used (Food F5). Put back the same way.
+            referenceType: { in: ['SALE', 'SALE_RECIPE'] },
             referenceId: saleId,
             type: 'SALE',
           },
@@ -105,7 +106,10 @@ export class SaleCancellationService {
             unitCost: dec(m.unitCost),
             batch: m.batchId ? { batchId: m.batchId } : undefined,
             reference: {
-              type: 'SALE_CANCELLATION',
+              type:
+                m.referenceType === 'SALE_RECIPE'
+                  ? 'SALE_RECIPE_CANCELLATION'
+                  : 'SALE_CANCELLATION',
               id: saleId,
               lineId: m.referenceLineId ?? undefined,
             },

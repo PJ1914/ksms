@@ -22,6 +22,7 @@ const SHOP_TYPES = [
   { key: 'GENERAL_STORE', label: 'General store' },
   { key: 'MEDICAL', label: 'Medical shop' },
   { key: 'AGRI', label: 'Fertilizer, seeds & pesticides' },
+  { key: 'FOOD', label: 'Food counter' },
   { key: 'OTHER', label: 'Other' },
 ] as const;
 

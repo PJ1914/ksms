@@ -1,0 +1,10 @@
+export const ORDER_STATES_FOR_TEST = [
+  'AWAITING_ACCEPT',
+  'AWAITING_PAYMENT',
+  'IN_KITCHEN',
+  'PREPARING',
+  'READY',
+  'SERVED',
+  'CANCELLED',
+  'EXPIRED',
+] as const;

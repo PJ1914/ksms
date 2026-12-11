@@ -58,13 +58,20 @@ export function configureApp(app: INestApplication, env: Env): void {
     }),
   );
   const origins = [...new Set([...env.CORS_ORIGINS, ...env.PLATFORM_ADMIN_ORIGINS])];
-  if (origins.length > 0) {
-    app.enableCors({
-      origin: origins,
-      credentials: false,
-      // The web app reads the shop's subscription state from every answer (ADMIN_PANEL.md §2.5).
-      exposedHeaders: [SUBSCRIPTION_STATE_HEADER],
-    });
+  const menuOrigins = env.PUBLIC_MENU_ORIGINS;
+  if (origins.length > 0 || menuOrigins.length > 0) {
+    // The QR menu website may call /public/* only; the shop and admin web apps may call everything else.
+    app.enableCors(
+      (req: { url?: string }, callback: (err: Error | null, options?: object) => void) => {
+        const isPublic = (req.url ?? '').startsWith(`/${API_PREFIX}/public/`);
+        callback(null, {
+          origin: isPublic ? [...menuOrigins, ...origins] : origins,
+          credentials: false,
+          // The web app reads the shop's subscription state from every answer (ADMIN_PANEL.md §2.5).
+          exposedHeaders: [SUBSCRIPTION_STATE_HEADER],
+        });
+      },
+    );
   }
   // Platform controllers declare their full path (admin/v1/...) and stay outside the shop prefix (ADR-001).
   app.setGlobalPrefix(API_PREFIX, {

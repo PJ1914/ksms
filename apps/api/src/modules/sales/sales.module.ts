@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AgriModule } from '../agri/agri.module';
+import { FoodModule } from '../food/food.module';
 import { CatalogModule } from '../catalog/catalog.module';
 import { CustomersModule } from '../customers/customers.module';
 import { FinanceModule } from '../finance/finance.module';
@@ -23,8 +24,10 @@ import { SalesService } from './sales.service';
     FinanceModule,
     PharmacyModule,
     AgriModule,
+    FoodModule,
   ],
   controllers: [SalesController],
+  exports: [SalesService],
   providers: [
     SalesService,
     SaleCancellationService,

@@ -102,6 +102,20 @@ export class SaleReturnsService {
           });
 
         const rows: Prisma.SaleReturnItemUncheckedCreateWithoutSaleReturnInput[] = [];
+        // Menu items (food counters) were never in stock, so a return gives nothing back to stock.
+        const menuIds = new Set(
+          (
+            await tx.product.findMany({
+              where: {
+                organizationId: t.organizationId,
+                kind: 'MENU_ITEM',
+                id: { in: [...byId.values()].map((i) => i.productId) },
+              },
+              select: { id: true },
+            })
+          ).map((p) => p.id),
+        );
+
         for (const { line } of ordered) {
           const item = byId.get(line.saleItemId);
           if (!item) {
@@ -125,7 +139,36 @@ export class SaleReturnsService {
           }
 
           let batchId: string | null = null;
-          if (line.disposition === 'SALEABLE') {
+          if (line.disposition === 'SALEABLE' && menuIds.has(item.productId)) {
+            // A returned dish puts back its share of the raw stock it used (Food F5), at the cost it left at.
+            const used = await tx.stockMovement.findMany({
+              where: {
+                organizationId: t.organizationId,
+                referenceType: 'SALE_RECIPE',
+                referenceId: dto.saleId,
+                referenceLineId: item.id,
+                type: 'SALE',
+              },
+              orderBy: [{ productId: 'asc' }, { id: 'asc' }],
+            });
+            for (const m of used) {
+              const back = dec(m.quantity)
+                .negated()
+                .times(base)
+                .div(dec(item.baseQuantity))
+                .toDecimalPlaces(3, Decimal.ROUND_HALF_UP);
+              if (back.lte(0)) continue;
+              await this.inventory.receive(tx, stockCtx, {
+                productId: m.productId,
+                type: 'SALE_RETURN',
+                baseQuantity: back,
+                unitCost: dec(m.unitCost),
+                reference: { type: 'SALE_RECIPE_RETURN', id: returnId, lineId: item.id },
+                reason: dto.reason,
+              });
+            }
+          }
+          if (line.disposition === 'SALEABLE' && !menuIds.has(item.productId)) {
             batchId = await this.returnBatch(tx, t.organizationId, dto.saleId, item.id);
             await this.inventory.receive(tx, stockCtx, {
               productId: item.productId,

@@ -94,3 +94,14 @@ describe('matchProducts', () => {
     expect(names('see you tomorrow')).toEqual([]);
   });
 });
+
+describe('Hindi and Telugu number words', () => {
+  it('reads quantities, prices and corrections', () => {
+    expect(parseSpeech('das patta')).toEqual([num('quantity', '10', 'STRIP')]);
+    expect(readNumber(['paanch', 'sau'], 0)).toEqual({ value: '500', used: 2 });
+    expect(parseSpeech('MRP iravai aidu')).toEqual([num('mrp', '25')]);
+    expect(parseSpeech('MRP pachees')).toEqual([num('mrp', '25')]);
+    expect(parseSpeech('nahi paintees')).toEqual([{ type: 'correct', value: '35' }]);
+    expect(parseSpeech('rendu strips')).toEqual([num('quantity', '2', 'STRIP')]);
+  });
+});

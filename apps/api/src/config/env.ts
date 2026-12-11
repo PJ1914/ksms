@@ -46,6 +46,12 @@ const envSchema = z
     THROTTLE_LIMIT: z.coerce.number().int().min(1).default(120),
     THROTTLE_TTL_MS: z.coerce.number().int().min(1000).default(60_000),
     CORS_ORIGINS: csv,
+    // Browser origins of the customer QR menu website. Allowed by CORS on /public/* only.
+    PUBLIC_MENU_ORIGINS: csv,
+    // Public requests a minute per IP on the QR menu routes.
+    PUBLIC_THROTTLE_LIMIT: z.coerce.number().int().min(1).default(60),
+    // Base address of the QR menu website; a table's QR link is {PUBLIC_SITE_URL}/m/{token}.
+    PUBLIC_SITE_URL: z.string().url().optional(),
     SWAGGER_ENABLED: z
       .enum(['true', 'false'])
       .optional()

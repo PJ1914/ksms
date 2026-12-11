@@ -39,11 +39,31 @@ services:
       - type: rewrite
         source: /app/*
         destination: /app/index.html
+      # the customer QR menu: /m/{tableToken} and /m/o/{statusToken} are one page
+      - type: rewrite
+        source: /m/*
+        destination: /m/index.html
+    headers:
+      # No third-party scripts; the page may only call the API (VITE_API_URL's origin is also in its own meta CSP).
+      - path: /m/*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /m/*
+        name: X-Frame-Options
+        value: DENY
+      - path: /m/*
+        name: X-Robots-Tag
+        value: noindex
     envVars:
       - key: NODE_VERSION
         value: 24
       - key: EXPO_PUBLIC_API_URL
         sync: false
+      # QR menu (apps/menu): the API's https URL ending in /api/v1. Add this site's origin to the API's PUBLIC_MENU_ORIGINS and set the API's PUBLIC_SITE_URL to this site.
+      - key: VITE_API_URL
+        sync: false
+      - key: VITE_ONLINE_PAY
+        value: 'false'
       - key: VITE_SITE_URL
         sync: false
       - key: VITE_WHATSAPP_NUMBER
