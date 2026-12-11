@@ -12,13 +12,13 @@
   },
   "dependencies": {
     "decimal.js": "10.6.0",
-    "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@types/jest": "30.0.0",
     "@types/node": "24.19.4",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "jest": "30.5.2",
