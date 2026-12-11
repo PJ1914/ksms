@@ -4,6 +4,7 @@ import { Linking, Text, View } from 'react-native';
 import { getData, postData } from '@/api/client';
 import type { LedgerEntry, SupplierDetail, SupplierStockNote } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
+import { SupplierAgriCard } from '@/agri/SupplierAgriCard';
 import { ListFooter } from '@/components/ListFooter';
 import {
   Avatar,
@@ -32,7 +33,7 @@ export default function SupplierScreen() {
 
 /** `embedded` is the desktop right-hand pane (no navigation header of its own). */
 export function SupplierDetail({ id, embedded }: { id: string; embedded?: boolean }) {
-  const { can } = useAuth();
+  const { can, isAgri } = useAuth();
   const {
     data: s,
     loading,
@@ -124,6 +125,7 @@ export function SupplierDetail({ id, embedded }: { id: string; embedded?: boolea
         ]}
       />
       <ErrorText message={problem} />
+      {isAgri ? <SupplierAgriCard supplierId={s.id} /> : null}
 
       {received.items.length > 0 ? (
         <>

@@ -915,6 +915,7 @@ export class AgriService {
     const todayIso = todayInIndia();
     const today = new Date(`${todayIso}T00:00:00Z`);
     const monthEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0));
+    const in30Days = new Date(today.getTime() + 30 * 86_400_000).toISOString().slice(0, 10);
     const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
     const [expired, expiring, returnSoon, low, dueMonth, sales, licences, villages] =
       await Promise.all([
@@ -960,7 +961,10 @@ export class AgriService {
       lowStockCount: Number(low[0]?.n ?? 0),
       duesAtHarvestThisMonth: money(dueMonth[0]?.v),
       topVillages: villages.villages.slice(0, 3),
-      licenceWarnings: licences.filter((l) => l.isActive && l.expired),
+      // expired, or expiring within 30 days
+      licenceWarnings: licences.filter(
+        (l) => l.isActive && !!l.validUntil && l.validUntil <= in30Days,
+      ),
       hasLicence: licences.some((l) => l.isActive),
     };
   }

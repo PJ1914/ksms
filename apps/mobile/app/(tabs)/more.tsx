@@ -147,6 +147,12 @@ function MoreScreen() {
               show: can('purchase.create'),
             },
             {
+              title: 'Order list',
+              icon: 'cart-outline',
+              href: '/pharmacy/reorder' as Item['href'],
+              show: can('stock.read'),
+            },
+            {
               title: 'Crop kits',
               icon: 'leaf-outline',
               href: '/agri/kits' as Item['href'],

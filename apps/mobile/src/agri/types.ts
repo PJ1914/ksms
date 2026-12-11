@@ -222,3 +222,25 @@ export interface SearchHit {
     isPurchaseUnit: boolean;
   }[];
 }
+
+export interface BatchStockRow {
+  batchId: string;
+  name: string;
+  batchNumber: string;
+  expiry: string | null;
+  mrp: string | null;
+  quantityBase: string;
+  value: string;
+}
+
+export interface PurchaseRow {
+  date: string;
+  purchaseNumber: string;
+  supplierBillNo: string | null;
+  supplier: string;
+  product: string;
+  batchNumber: string | null;
+  expiry: string | null;
+  quantity: string;
+  freeQuantity: string;
+}

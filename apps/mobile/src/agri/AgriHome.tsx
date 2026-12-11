@@ -65,6 +65,12 @@ export function AgriHome() {
               onPress: () => go('/pharmacy/receive'),
             },
             {
+              label: 'Crop kits',
+              icon: 'leaf-outline',
+              hidden: !can('product.read'),
+              onPress: () => go('/agri/kits'),
+            },
+            {
               label: 'Dues',
               icon: 'cash-outline',
               hidden: !can('customer.read'),
@@ -89,8 +95,14 @@ export function AgriHome() {
         ) : null}
         {d && d.licenceWarnings.length > 0 ? (
           <ListRow
-            title="A licence has expired"
-            subtitle={d.licenceWarnings.map((l) => l.number).join(', ')}
+            title={
+              d.licenceWarnings.some((l) => l.expired)
+                ? 'A licence has expired'
+                : 'A licence expires soon'
+            }
+            subtitle={d.licenceWarnings
+              .map((l) => (l.validUntil ? `${l.number} · valid to ${l.validUntil}` : l.number))
+              .join(', ')}
             icon="alert-circle-outline"
             tint="tomato"
             onPress={() => go('/agri/licences')}

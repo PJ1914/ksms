@@ -193,6 +193,13 @@ const agriGroups: [string, Entry[]][] = [
         /^\/pharmacy\/receive$/,
         'purchase.create',
       ],
+      [
+        'Order list',
+        'cart-outline',
+        '/pharmacy/reorder' as Href,
+        /^\/pharmacy\/reorder$/,
+        'stock.read',
+      ],
       ['Crop kits', 'leaf-outline', '/agri/kits' as Href, /^\/agri\/kits$/, 'product.read'],
       ['Village dues', 'location-outline', '/agri/dues' as Href, /^\/agri\/dues$/, 'customer.read'],
       [

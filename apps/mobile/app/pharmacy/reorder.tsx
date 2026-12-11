@@ -2,6 +2,7 @@ import Decimal from 'decimal.js';
 import { useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import { getPage, query } from '@/api/client';
+import { useAuth } from '@/auth/AuthProvider';
 import { useLoad } from '@/hooks/useLoad';
 import { PButton, PCard, PEmpty, PError, PField, PLoading, PScreen } from '@/pharmacy/kit';
 import { pc } from '@/pharmacy/theme';
@@ -17,6 +18,8 @@ interface Bal {
 
 /** What to order: every medicine at or below its alert level, with a suggested quantity you can change. */
 export default function ReorderScreen() {
+  const { isAgri } = useAuth();
+  const noun = isAgri ? 'product' : 'medicine';
   const list = useLoad(async () => {
     const r = await getPage<Bal>(
       `/inventory/balances${query({ levels: 'low,out', sort: 'name', order: 'asc', pageSize: 100 })}`,
@@ -48,7 +51,7 @@ export default function ReorderScreen() {
   return (
     <PScreen
       title="Order list"
-      subtitle="Medicines running low"
+      subtitle={`${isAgri ? 'Products' : 'Medicines'} running low`}
       max={760}
       onRefresh={() => void list.reload(true)}
       refreshing={list.refreshing}
@@ -67,12 +70,12 @@ export default function ReorderScreen() {
       ) : (list.data ?? []).length === 0 ? (
         <PEmpty
           title="Nothing is running low"
-          note="Set an alert level on a medicine and it shows up here when stock falls to it."
+          note={`Set an alert level on a ${noun} and it shows up here when stock falls to it.`}
         />
       ) : (
         <>
           <Text style={s.sub}>
-            Suggested quantities bring each medicine back to twice its alert level. Change any of
+            Suggested quantities bring each {noun} back to twice its alert level. Change any of
             them, then share the list with your supplier.
           </Text>
           {(list.data ?? []).map((b) => (

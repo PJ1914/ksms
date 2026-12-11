@@ -31,7 +31,7 @@ export const KIND_RULES: Record<AgriKind, KindRules> = {
     trackExpiry: true,
     batchMrp: true,
     hsnCode: '3105',
-    gstRatePercent: '12',
+    gstRatePercent: '5',
   },
   BIO_FERTILIZER: {
     trackBatch: true,
@@ -52,7 +52,7 @@ export const KIND_RULES: Record<AgriKind, KindRules> = {
     trackExpiry: true,
     batchMrp: true,
     hsnCode: '3808',
-    gstRatePercent: '12',
+    gstRatePercent: '5',
   },
   SEED: {
     trackBatch: true,

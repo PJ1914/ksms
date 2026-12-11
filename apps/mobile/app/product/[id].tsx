@@ -150,6 +150,14 @@ export function ProductDetailPane({ id, embedded }: { id: string; embedded?: boo
         />
       ) : null}
 
+      {isAgri && can('stock.adjust') ? (
+        <Button
+          title="Count stock by batch"
+          icon="calculator-outline"
+          variant="secondary"
+          onPress={() => router.push(`/pharmacy/stock-count?productId=${p.id}` as Href)}
+        />
+      ) : null}
       {isAgri && can('agri.manage') ? (
         <Button
           title="Agri details: composition, crop, subsidy"

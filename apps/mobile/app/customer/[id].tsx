@@ -7,6 +7,7 @@ import { moneyString, normalizeIndianPhone, validateCustomerForm } from '@ksms/v
 import { getData, patchData, postData } from '@/api/client';
 import type { CustomerRow, LedgerEntry } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
+import { FarmerCard } from '@/agri/FarmerCard';
 import { ListFooter } from '@/components/ListFooter';
 import {
   Avatar,
@@ -39,7 +40,7 @@ export default function CustomerScreen() {
 
 /** `embedded` is the desktop right-hand pane (no navigation header of its own). */
 export function CustomerDetail({ id, embedded }: { id: string; embedded?: boolean }) {
-  const { can } = useAuth();
+  const { can, isAgri } = useAuth();
   const wide = useLayout().mode !== 'phone';
   const {
     data: c,
@@ -274,6 +275,9 @@ export function CustomerDetail({ id, embedded }: { id: string; embedded?: boolea
         )
       ) : null}
       {limit === null && !edit ? <ErrorText message={problem} /> : null}
+      {isAgri ? (
+        <FarmerCard customerId={id} version={c.version} onSaved={() => void reload()} />
+      ) : null}
 
       {canLedger ? (
         <>

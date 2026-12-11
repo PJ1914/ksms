@@ -21,7 +21,7 @@ import { colors } from '@/theme/colors';
 import { friendlyError } from '@/utils/errors';
 import { todayInIndia } from '@/utils/today';
 import { PdfButton, qty } from '@/agri/parts';
-import type { PosCheckItem } from '@/agri/types';
+import type { PosCheckItem, PosCheckRow } from '@/agri/types';
 
 const QTY = /^\d{1,9}(\.\d{1,3})?$/;
 
@@ -47,6 +47,7 @@ export default function PosCheckScreen() {
       {list.data && list.data.length > 0 ? (
         <>
           <SectionTitle>This month's checks</SectionTitle>
+          <History />
           <PdfButton
             path={`/agri/pos-check/history/pdf?from=${today.slice(0, 8)}01&to=${today}`}
             name={`pos-check-${today}.pdf`}
@@ -54,6 +55,29 @@ export default function PosCheckScreen() {
         </>
       ) : null}
     </Screen>
+  );
+}
+
+/** Checks saved this month, newest first. */
+function History() {
+  const h = useLoad(() => getData<{ rows: PosCheckRow[] }>('/agri/pos-check/history'), []);
+  const rows = h.data?.rows ?? [];
+  if (!rows.length) return <ErrorText message={h.error} />;
+  return (
+    <Card>
+      {rows.slice(0, 30).map((r) => (
+        <KeyValue
+          key={r.id}
+          label={`${r.date} · ${r.productName}`}
+          value={
+            Number(r.difference) === 0
+              ? 'Matched'
+              : `App ${qty(r.appQuantity)}, PoS ${qty(r.posQuantity)}`
+          }
+          tone={Number(r.difference) === 0 ? 'success' : 'danger'}
+        />
+      ))}
+    </Card>
   );
 }
 

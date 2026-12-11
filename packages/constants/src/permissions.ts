@@ -139,6 +139,21 @@ export const PHARMACIST_ROLE = {
   ] as PermissionKey[],
 };
 
+/** Extra role created for agri shops: billing and farmer khata; cannot change prices. */
+export const AGRI_COUNTER_ROLE = {
+  name: 'Counter staff (agri)',
+  description: 'Bills farmers and looks up their khata; cannot change prices or give discounts',
+  permissions: [
+    'product.read',
+    'stock.read',
+    'sale.create',
+    'sale.read',
+    'customer.read',
+    'customer.manage',
+    'ledger.read',
+  ] as PermissionKey[],
+};
+
 /** Starter product categories for a fertilizer, seeds and pesticides shop. */
 export const AGRI_STARTER_CATEGORIES = [
   'Chemical Fertilizers',

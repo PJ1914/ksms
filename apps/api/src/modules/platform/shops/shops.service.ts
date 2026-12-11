@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  AGRI_COUNTER_ROLE,
   AGRI_STARTER_CATEGORIES,
   MEDICAL_STARTER_CATEGORIES,
   PHARMACIST_ROLE,
@@ -589,6 +590,7 @@ export class ShopsService {
 
   /** Adds the starter agri categories the shop does not have yet. Nothing is removed on a switch back. */
   private async ensureAgriSetup(tx: Db, orgId: string) {
+    await this.ensureRole(tx, orgId, AGRI_COUNTER_ROLE);
     const have = await tx.productCategory.findMany({
       where: { organizationId: orgId, parentId: null, deletedAt: null },
       select: { name: true },
@@ -603,30 +605,38 @@ export class ShopsService {
     }
   }
 
-  private async ensureMedicalSetup(tx: Db, orgId: string) {
+  /** Adds a platform's extra role when the shop does not have it yet. */
+  private async ensureRole(
+    tx: Db,
+    orgId: string,
+    preset: typeof PHARMACIST_ROLE | typeof AGRI_COUNTER_ROLE,
+  ) {
     const perms = await tx.permission.findMany({ select: { id: true, key: true } });
     const id = new Map(perms.map((p) => [p.key, p.id]));
-    let role = await tx.role.findFirst({
-      where: { organizationId: orgId, name: PHARMACIST_ROLE.name },
+    const have = await tx.role.findFirst({
+      where: { organizationId: orgId, name: preset.name },
       select: { id: true },
     });
-    if (!role) {
-      role = await tx.role.create({
-        data: {
-          organizationId: orgId,
-          name: PHARMACIST_ROLE.name,
-          isSystem: true,
-          description: PHARMACIST_ROLE.description,
-        },
-        select: { id: true },
-      });
-      await tx.rolePermission.createMany({
-        data: PHARMACIST_ROLE.permissions
-          .filter((k) => id.has(k))
-          .map((k) => ({ roleId: role!.id, permissionId: id.get(k)! })),
-        skipDuplicates: true,
-      });
-    }
+    if (have) return;
+    const role = await tx.role.create({
+      data: {
+        organizationId: orgId,
+        name: preset.name,
+        isSystem: true,
+        description: preset.description,
+      },
+      select: { id: true },
+    });
+    await tx.rolePermission.createMany({
+      data: preset.permissions
+        .filter((k) => id.has(k))
+        .map((k) => ({ roleId: role.id, permissionId: id.get(k)! })),
+      skipDuplicates: true,
+    });
+  }
+
+  private async ensureMedicalSetup(tx: Db, orgId: string) {
+    await this.ensureRole(tx, orgId, PHARMACIST_ROLE);
     const have = await tx.productCategory.findMany({
       where: { organizationId: orgId, parentId: null, deletedAt: null },
       select: { name: true },

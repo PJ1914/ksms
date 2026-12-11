@@ -10,7 +10,15 @@ import { formatINR } from '@/utils/currency';
 import { todayInIndia } from '@/utils/today';
 import { ShowMore, useShown } from '@/pharmacy/ShowMore';
 import { PdfButton, qty } from '@/agri/parts';
-import type { DealerRow, FormNRow, GstRow, SeedRow, WrittenOffRow } from '@/agri/types';
+import type {
+  BatchStockRow,
+  DealerRow,
+  FormNRow,
+  GstRow,
+  PurchaseRow,
+  SeedRow,
+  WrittenOffRow,
+} from '@/agri/types';
 
 const REGISTERS = [
   { key: 'form-n', label: 'Fertilizer (Form N)' },
@@ -18,6 +26,8 @@ const REGISTERS = [
   { key: 'dealers', label: 'Pesticide dealers' },
   { key: 'written-off', label: 'Written off' },
   { key: 'gst', label: 'GST by rate' },
+  { key: 'batches', label: 'Batch stock' },
+  { key: 'purchases', label: 'Purchases' },
 ] as const;
 type Key = (typeof REGISTERS)[number]['key'];
 
@@ -86,6 +96,33 @@ function toEntries(register: Key, rows: unknown[]): Entry[] {
           ...(r.reason ? ([['Reason', r.reason]] as [string, string][]) : []),
         ],
       }));
+    case 'batches':
+      return (rows as BatchStockRow[]).map((r) => ({
+        key: r.batchId,
+        title: r.name,
+        lines: [
+          ['Batch · expiry', `${r.batchNumber} · ${r.expiry ?? '-'}`],
+          ['In stock', qty(r.quantityBase)],
+          ['MRP', r.mrp ? formatINR(r.mrp) : '-'],
+          ['Value at cost', formatINR(r.value)],
+        ],
+      }));
+    case 'purchases':
+      return (rows as PurchaseRow[]).map((r, i) => ({
+        key: `${r.purchaseNumber}-${i}`,
+        title: `${r.date} · ${r.product}`,
+        lines: [
+          ['Supplier', r.supplier],
+          ['Bill', r.supplierBillNo ?? r.purchaseNumber],
+          ['Batch · expiry', `${r.batchNumber ?? '-'} · ${r.expiry ?? '-'}`],
+          [
+            'Quantity',
+            Number(r.freeQuantity) > 0
+              ? `${qty(r.quantity)} + ${qty(r.freeQuantity)} free`
+              : qty(r.quantity),
+          ],
+        ],
+      }));
     case 'gst':
       return (rows as GstRow[]).map((r) => ({
         key: `${r.ratePercent}-${r.hsn}`,
@@ -107,6 +144,8 @@ const PATHS: Record<Key, string> = {
   dealers: '/agri/registers/pesticide-dealers',
   'written-off': '/agri/reports/written-off',
   gst: '/agri/reports/gst',
+  batches: '/agri/reports/batches',
+  purchases: '/agri/reports/purchases',
 };
 
 /** Everything an agriculture inspector asks for, on screen and as a PDF. Built from stock movements and bills. */
@@ -117,7 +156,8 @@ export default function AgriRegistersScreen() {
   const [to, setTo] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const monthly = register === 'seeds';
-  const valid = monthly || (!!from && !!to && from <= to);
+  const undated = register === 'batches'; // stock as it stands now
+  const valid = monthly || undated || (!!from && !!to && from <= to);
   const params = monthly ? `month=${month}` : `from=${from}&to=${to}`;
   const hasPdf = register === 'form-n' || register === 'seeds' || register === 'dealers';
 
@@ -140,7 +180,7 @@ export default function AgriRegistersScreen() {
     <Screen onRefresh={() => void r.reload(true)} refreshing={r.refreshing}>
       <Stack.Screen options={{ title: 'Registers' }} />
       <Choice options={REGISTERS} value={register} onChange={setRegister} />
-      {monthly ? (
+      {undated ? null : monthly ? (
         <Choice label="Month" options={recentMonths(today)} value={month} onChange={setMonth} />
       ) : (
         <View style={{ flexDirection: 'row', gap: 12 }}>

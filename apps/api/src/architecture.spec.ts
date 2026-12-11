@@ -30,7 +30,16 @@ const ALLOWED: Record<string, string[]> = {
   agri: ['audit', 'catalog', 'pharmacy'],
   // Shared, read-only medicine catalogue (ADR-002): reference data with no organization_id. Imports nothing.
   'medicine-catalogue': [],
-  sales: ['audit', 'organization', 'catalog', 'inventory', 'customers', 'finance', 'pharmacy', 'agri'],
+  sales: [
+    'audit',
+    'organization',
+    'catalog',
+    'inventory',
+    'customers',
+    'finance',
+    'pharmacy',
+    'agri',
+  ],
   reporting: [],
   sync: [],
   notifications: [],
