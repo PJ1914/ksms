@@ -33,15 +33,8 @@ import {
 } from '@/utils/label-scan';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
 import { VoiceBar, VoiceChoices } from '@/voice/VoiceBar';
-import { matchProducts, parseSpeech } from '@/voice/parse';
-import {
-  type VoiceDeps,
-  type VoiceState,
-  choose,
-  fill as fillBox,
-  runSentence,
-  startVoice,
-} from '@/voice/receive-voice';
+import { matchProducts } from '@/voice/parse';
+import { useLineVoice } from '@/voice/useLineVoice';
 
 interface Line {
   uid: string;
@@ -196,58 +189,28 @@ export default function ReceiveStockScreen() {
   };
 
   // ---- speaking the stock
-  const [voice, setVoice] = useState<VoiceState<MedicineHit, Line>>(() => startVoice([]));
-  const voiceRef = useRef(voice);
-  const linesRef = useRef(lines);
-  linesRef.current = lines;
-  /** The form as it was before the sentence being spoken now, while it is shown filling live. */
-  const beforeSentence = useRef<VoiceState<MedicineHit, Line> | null>(null);
-  const queue = useRef(Promise.resolve());
-
-  const voiceDeps: VoiceDeps<MedicineHit, Line> = {
-    find: async (name) => {
-      // search by the first real word, then keep only what matches everything that was said
-      const word = name.split(' ').find((x) => /^[a-z]{2,}$/.test(x)) ?? name;
-      const found = await getData<MedicineHit[]>(`/${area}/search${query({ q: word, limit: 30 })}`);
-      return matchProducts(
-        name,
-        found.map((h) => ({
-          ...h,
-          extra: [h.genericName, h.strength, h.manufacturer].filter(Boolean).join(' '),
-        })),
-      );
+  const voice = useLineVoice<MedicineHit, Line>({
+    lines,
+    setLines,
+    onError: setError,
+    deps: {
+      find: async (name) => {
+        // search by the first real word, then keep only what matches everything that was said
+        const word = name.split(' ').find((x) => /^[a-z]{2,}$/.test(x)) ?? name;
+        const found = await getData<MedicineHit[]>(
+          `/${area}/search${query({ q: word, limit: 30 })}`,
+        );
+        return matchProducts(
+          name,
+          found.map((h) => ({
+            ...h,
+            extra: [h.genericName, h.strength, h.manufacturer].filter(Boolean).join(' '),
+          })),
+        );
+      },
+      newLine: (med) => lineFor(med),
     },
-    newLine: (med) => lineFor(med),
-  };
-
-  const showVoice = (next: VoiceState<MedicineHit, Line>) => {
-    voiceRef.current = next;
-    linesRef.current = next.lines;
-    setVoice(next);
-    setLines(next.lines);
-  };
-  const current = () => ({ ...voiceRef.current, lines: linesRef.current });
-
-  const onSpeech = (text: string, final: boolean) => {
-    const commands = parseSpeech(text);
-    queue.current = queue.current
-      .then(async () => {
-        const before = beforeSentence.current ?? current();
-        if (final) {
-          beforeSentence.current = null;
-          showVoice(await runSentence(before, commands, voiceDeps));
-          return;
-        }
-        // boxes fill while the sentence is still going; a new item is added once the sentence ends
-        if (before.waiting || commands.some((x) => x.type === 'product')) return;
-        beforeSentence.current = before;
-        let live = before;
-        for (const x of commands) if (x.type !== 'product') live = fillBox(live, x);
-        linesRef.current = live.lines;
-        setLines(live.lines);
-      })
-      .catch((e) => setError(friendlyError(e)));
-  };
+  });
 
   // arriving from a medicine page: start with that medicine
   useEffect(() => {
@@ -395,19 +358,12 @@ export default function ReceiveStockScreen() {
 
       <SectionHead title={isAgri ? 'Products' : 'Medicines'} />
       <VoiceBar
-        onSpeech={onSpeech}
+        onSpeech={voice.onSpeech}
         note={voice.note}
         example={`Say "${isAgri ? 'Urea 45' : 'Dolo 650'}, ten ${isAgri ? 'bags' : 'strips'}, MRP thirty, batch AB123", then "next". Check the boxes before saving.`}
       />
-      {voice.waiting ? (
-        <VoiceChoices
-          names={voice.waiting.choices}
-          onPick={(id) => {
-            const med = voice.waiting?.choices.find((x) => x.id === id);
-            if (med) showVoice(choose(current(), med, voiceDeps));
-          }}
-          onCancel={() => showVoice({ ...current(), waiting: null })}
-        />
+      {voice.choices ? (
+        <VoiceChoices names={voice.choices} onPick={voice.pick} onCancel={voice.cancel} />
       ) : null}
       <PSearch
         value={search}

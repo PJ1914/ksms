@@ -29,6 +29,9 @@ import { useLoad } from '@/hooks/useLoad';
 import { useSubmit } from '@/hooks/useSubmit';
 import { formatDate, trimZeros } from '@/utils/format';
 import { buyingFeedback } from '@/utils/buying';
+import { VoiceBar } from '@/voice/VoiceBar';
+import { useFormVoice } from '@/voice/useFormVoice';
+import type { VoiceBoxes } from '@/voice/single-item';
 
 type Mode = 'OPENING' | 'ADD' | 'REMOVE';
 const TITLES: Record<Mode, string> = {
@@ -89,6 +92,7 @@ export default function StockAdjustScreen() {
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState<string | null>(null);
   const [supplierId, setSupplierId] = useState('');
+  const voice = useFormVoice();
 
   if (loading) return <Loading />;
   if (!data) return <ErrorText message={loadError ?? 'Could not load this product.'} />;
@@ -198,6 +202,40 @@ export default function StockAdjustScreen() {
     sellingPrice,
   };
 
+  const batchBoxes = tracked && mode !== 'REMOVE';
+  const spoken: VoiceBoxes = {
+    number: {
+      quantity: (v, said) => {
+        if (pack) {
+          if (!said || said === pack.unitCode) return setStrips(v);
+          if (said === product.baseUnit.code) return setLoose(v);
+          return `This is counted in ${pack.unitCode} and ${product.baseUnit.code}, not ${said}.`;
+        }
+        if (!said) return setQuantity(v);
+        const match = product.conversions.find((x) => x.unitCode === said);
+        if (!match) return `${product.name} is not counted in ${said}.`;
+        setUnitId(match.unitId);
+        setQuantity(v);
+      },
+      ...(mode !== 'REMOVE'
+        ? {
+            cost: (v: string) => {
+              setCostTouched(true);
+              setUnitCost(v);
+            },
+          }
+        : {}),
+      ...(batchBoxes && isMedicine ? { mrp: (v: string) => setMrp(v) } : {}),
+    },
+    ...(batchBoxes
+      ? {
+          batch: setBatchNumber,
+          expiry: (v: string) => setExpiryDate(isMedicine ? v : (expiryFromTyped(v) ?? '')),
+        }
+      : {}),
+    ...(batchBoxes && isMedicine ? { made: setMadeOn } : {}),
+  };
+
   async function save() {
     if (pack && !splitQty)
       return setError('Enter strips and loose as whole numbers, like 5 and 3.');
@@ -227,6 +265,15 @@ export default function StockAdjustScreen() {
               ])
             : `${trimZeros(stock.quantityOnHand)} ${stock.baseUnitCode}`
         }`}
+      />
+      <VoiceBar
+        onSpeech={(text, final) => voice.apply(spoken, text, final)}
+        note={voice.note}
+        example={
+          mode === 'REMOVE'
+            ? 'Say how many, for example "quantity five".'
+            : 'Say "quantity ten, buying price forty".'
+        }
       />
 
       {pack ? (

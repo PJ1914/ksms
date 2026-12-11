@@ -1,3 +1,6 @@
+import { VoiceBar } from '@/voice/VoiceBar';
+import { useFormVoice } from '@/voice/useFormVoice';
+import type { VoiceBoxes } from '@/voice/single-item';
 import { MonthField } from '@/components/DatePicker';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -66,6 +69,7 @@ export default function NewMedicineScreen() {
   const canStock = can('stock.adjust');
   const params = useLocalSearchParams<{ barcode?: string }>();
   const [name, setName] = useState('');
+  const voice = useFormVoice();
   const [genericName, setGenericName] = useState('');
   const [strength, setStrength] = useState('');
   const [manufacturer, setManufacturer] = useState('');
@@ -322,6 +326,29 @@ export default function NewMedicineScreen() {
     }
   }
 
+  const spoken: VoiceBoxes = {
+    name: { value: name, set: setName },
+    number: {
+      mrp: (v) => setMrp(decimals(v)),
+      sell: (v) => setSellPrice(decimals(v)),
+      cost: (v) => setCost(decimals(v)),
+      ...(canStock
+        ? {
+            quantity: (v: string, said?: string) => {
+              if (said === 'TAB' || said === 'CAP') {
+                if (!counted) return `This is counted in ${packWord}s, not loose pieces.`;
+                return setLoose(digits(v));
+              }
+              if (said && said !== (counted ? 'STRIP' : packWord.toUpperCase()))
+                return `This is counted in ${counted ? 'strip' : packWord}s, not ${said}.`;
+              setStrips(digits(v));
+            },
+          }
+        : {}),
+    },
+    ...(canStock ? { batch: setBatch, expiry: setExpiry, made: setMfd } : {}),
+  };
+
   return (
     <>
       <ScrollView
@@ -343,6 +370,12 @@ export default function NewMedicineScreen() {
             note="Name, pack, prices and the stock on your shelf."
           />
         )}
+
+        <VoiceBar
+          onSpeech={(text, final) => voice.apply(spoken, text, final)}
+          note={voice.note}
+          example='Say "Dolo 650, MRP thirty, ten strips, batch AB123, expiry March 2027".'
+        />
 
         <Field
           label="Brand name"

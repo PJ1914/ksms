@@ -33,6 +33,8 @@ import { useSubmit } from '@/hooks/useSubmit';
 import { colors } from '@/theme/colors';
 import { friendlyError } from '@/utils/errors';
 import { trimZeros } from '@/utils/format';
+import { VoiceBar, VoiceChoices } from '@/voice/VoiceBar';
+import { usePurchaseVoice } from '@/voice/usePurchaseVoice';
 
 /** What we know about a product on the form, beyond what is sent to the server. */
 interface LineMeta {
@@ -80,6 +82,8 @@ export default function NewPurchaseScreen() {
     setScanKey(null);
   }
 
+  const voice = usePurchaseVoice({ lines, setLines, meta, setMeta, onError: setError });
+
   async function save() {
     const problem = validatePurchaseForm(form);
     if (problem) return setError(problem);
@@ -122,6 +126,14 @@ export default function NewPurchaseScreen() {
       )}
 
       <SectionTitle>Items bought</SectionTitle>
+      <VoiceBar
+        onSpeech={voice.onSpeech}
+        note={voice.note}
+        example='Say the item, then "ten bags, cost 240, batch AB123", then "next".'
+      />
+      {voice.choices ? (
+        <VoiceChoices names={voice.choices} onPick={voice.pick} onCancel={voice.cancel} />
+      ) : null}
       {lines.map((l) => {
         const m = meta[l.key];
         const unit = m?.units.find((u) => u.unitId === l.unitId);

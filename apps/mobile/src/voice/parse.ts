@@ -5,7 +5,7 @@
  * Only recognised phrases become commands. Words left over are offered as a product name, and the caller adds a
  * line only if the shop really has a product by that name, so other talk does nothing.
  */
-export type VoiceField = 'quantity' | 'free' | 'cost' | 'mrp' | 'gst' | 'discount';
+export type VoiceField = 'quantity' | 'free' | 'cost' | 'mrp' | 'gst' | 'discount' | 'sell';
 
 export type VoiceCommand =
   | { type: 'product'; text: string; asked: boolean }
@@ -110,6 +110,8 @@ const FIELD_WORDS: Record<string, VoiceField> = {
   mrp: 'mrp',
   gst: 'gst',
   discount: 'discount',
+  sell: 'sell',
+  price: 'sell',
 };
 
 /** Words that carry no meaning between a field name and its value, or around a product name. */
@@ -127,7 +129,6 @@ const FILLER = new Set([
   'at',
   'to',
   'date',
-  'price',
   'per',
   'uh',
   'um',
@@ -143,6 +144,8 @@ function normalise(text: string): string[] {
       // "M.R.P." and "m r p" are one word; so is "g s t"
       .replace(/\bm\.?\s?r\.?\s?p\b\.?/g, ' mrp ')
       .replace(/\bg\.?\s?s\.?\s?t\b\.?/g, ' gst ')
+      .replace(/\b(buying|cost|purchase) (price|rate)\b/g, ' cost ')
+      .replace(/\b(selling|sale) (price|rate)\b/g, ' sell ')
       .replace(/(\d),(?=\d{3}\b)/g, '$1')
       .replace(/%/g, ' percent ')
       .replace(/-/g, ' ')

@@ -25,6 +25,10 @@ import { buyingFeedback } from '@/utils/buying';
 import { friendlyError } from '@/utils/errors';
 import { type LabelScan, parseLabelCode, scanProblem, scanSummary } from '@/utils/label-scan';
 import { todayInIndia } from '@/utils/today';
+import { VoiceBar } from '@/voice/VoiceBar';
+import { useFormVoice } from '@/voice/useFormVoice';
+import { expiryFromTyped } from '@/pharmacy/stock-text';
+import type { VoiceBoxes } from '@/voice/single-item';
 import {
   SELL_BY,
   type SellBy,
@@ -58,6 +62,7 @@ export default function NewProductScreen() {
   const [more, setMore] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
   const [price, setPrice] = useState('');
+  const voice = useFormVoice();
   const [mrp, setMrp] = useState('');
   const [barcode, setBarcode] = useState(params.barcode ?? '');
   const [openingQuantity, setOpeningQuantity] = useState('');
@@ -128,6 +133,32 @@ export default function NewProductScreen() {
   const unitLabel = sellBy === 'KG' ? '1 kg' : sellBy === 'L' ? '1 litre' : '1 piece';
   const unitCode = sellBy === 'KG' ? 'kg' : sellBy === 'L' ? 'L' : 'pcs';
   const canAdjustStock = can('stock.adjust');
+
+  const spoken: VoiceBoxes = {
+    name: { value: name, set: setName },
+    number: {
+      sell: setPrice,
+      mrp: (v) => {
+        setMore(true);
+        setMrp(v);
+      },
+      ...(canAdjustStock
+        ? {
+            cost: (v: string) => setOpeningCost(v),
+            quantity: (v: string, said?: string) => {
+              const mine = sellBy === 'KG' ? 'KG' : sellBy === 'L' ? 'L' : 'PCS';
+              if (said && said !== mine && !(mine === 'PCS' && said === 'PACKET'))
+                return `Stock here is counted in ${unitCode}, not ${said}.`;
+              setOpeningQuantity(v);
+            },
+          }
+        : {}),
+    },
+    expiry: (v) => {
+      setExpiry('yes');
+      setExpiryDate(expiryFromTyped(v) ?? '');
+    },
+  };
 
   async function save(another: boolean) {
     const input = {
@@ -233,6 +264,12 @@ export default function NewProductScreen() {
             note="Name, price and how it is sold are enough to start billing."
           />
         )}
+
+        <VoiceBar
+          onSpeech={(text, final) => voice.apply(spoken, text, final)}
+          note={voice.note}
+          example='Say "Parle G, selling price ten, quantity fifty, buying price eight".'
+        />
 
         <Field
           label="Product name"

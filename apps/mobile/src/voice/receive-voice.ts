@@ -63,6 +63,9 @@ export function fill<P extends VoiceProduct, L extends VoiceLine<P>>(
   }
   const line = state.lines[state.lines.length - 1];
   if (!line) return { ...state, note: 'Say the name of the item first.' };
+  if (command.type === 'number' && command.field === 'sell') {
+    return { ...state, note: 'Say "cost" for what you paid, or "MRP" for the printed price.' };
+  }
 
   let patch: Partial<VoiceLine>;
   let key: Key;
@@ -73,7 +76,7 @@ export function fill<P extends VoiceProduct, L extends VoiceLine<P>>(
     key = command.field;
     patch = { [command.field]: command.value };
   } else {
-    key = command.field;
+    key = command.field as Key;
     patch = { [command.field]: command.value };
     if (command.unit && command.unit !== line.unitCode) {
       const unit = line.med.units.find((u) => u.isPurchaseUnit && u.code === command.unit);
