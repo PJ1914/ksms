@@ -234,6 +234,7 @@ export default function NewPurchaseScreen() {
         hint="Point the camera at the QR code or barcode on the pack."
         onScanned={(code) => fillLine(parseLabelCode(code))}
         onLabelRead={fillLine}
+        needsPackDetails
         onClose={() => setScanKey(null)}
       />
 

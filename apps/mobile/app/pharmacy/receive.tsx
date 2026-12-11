@@ -494,8 +494,10 @@ export default function ReceiveStockScreen() {
         title={scanFor === 'add' ? 'Scan a medicine pack' : 'Scan the pack'}
         hint="Point the camera at the QR code or barcode on the strip or box."
         onScanned={(code) => void onPackScanned(parseLabelCode(code))}
-        // a label photo has no product code, so it can fill a line but not choose the medicine
-        onLabelRead={scanFor !== 'add' ? (l) => void onPackScanned(l) : undefined}
+        onLabelRead={(l) => void onPackScanned(l)}
+        needsPackDetails
+        // a label photo has no product code, so on its own it cannot choose the medicine
+        labelAfterCodeOnly={scanFor === 'add'}
         onClose={() => setScanFor(null)}
       />
       <SupplierSheet

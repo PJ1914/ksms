@@ -30,6 +30,8 @@ const ALLOWED: Record<string, string[]> = {
   agri: ['audit', 'catalog', 'pharmacy'],
   // Shared, read-only medicine catalogue (ADR-002): reference data with no organization_id. Imports nothing.
   'medicine-catalogue': [],
+  // Reads pack label photos through Gemini (LABEL_READER.md). Stateless: no table. Imports nothing.
+  'label-reader': [],
   sales: [
     'audit',
     'organization',

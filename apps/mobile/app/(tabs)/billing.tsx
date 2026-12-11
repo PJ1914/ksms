@@ -22,6 +22,7 @@ import {
 import { usePagedList } from '@/hooks/useLoad';
 import { listLocalHeldBills } from '@/sync/cache-store';
 import { useSync } from '@/sync/SyncProvider';
+import { useBottomBarSpace } from '@/pharmacy/Shell';
 import { colors } from '@/theme/colors';
 import { formatINR, isPositive } from '@/utils/currency';
 import { formatDateTime } from '@/utils/format';
@@ -30,6 +31,7 @@ import { todayInIndia } from '@/utils/today';
 /** Today's bills, held bills and the button to start one (the same for every kind of shop). */
 export default function BillingScreen() {
   const { can, branch } = useAuth();
+  const endSpace = useBottomBarSpace();
   const { cart } = useCart();
   const { db } = useSync();
   const [localUnsyncedCount, setLocalUnsyncedCount] = useState(0);
@@ -118,7 +120,7 @@ export default function BillingScreen() {
                       onLoadMore={() => void bills.loadMore()}
                     />
                   }
-                  contentContainerStyle={{ paddingBottom: 24 }}
+                  contentContainerStyle={{ paddingBottom: endSpace }}
                   ListEmptyComponent={
                     <EmptyState
                       art={illustrations.emptyBills}

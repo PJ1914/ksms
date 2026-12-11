@@ -257,14 +257,27 @@ export function parseMonthYear(text: string): Ymd | null {
 // Labels are matched with "no letter before" rather than \b, because a photo often loses the
 // spaces between fields: "MFG.JUL.2026EXP.JUN.2028".
 const DATE = String.raw`(\d{1,2}\s*[/\-.]\s*\d{1,2}\s*[/\-.]\s*\d{2,4}|\d{1,2}\s*[/\-.]\s*\d{2,4}|[A-Za-z0][A-Za-z0-9]{2}[A-Za-z]{0,6}\.?\s*[-/,.]?\s*\d{2,4})`;
+// The value may contain spaces: dot-matrix print is unevenly spaced, so "6T00126" is often read as
+// "6T 00126". It runs to the end of the line and is then cut at the next label (see batchValue).
 const BATCH_RE =
-  /(?<![A-Za-z])(?:batch\s*(?:no\.?|number|#)?|b\s*\.?\s*no\.?|lot\s*(?:no\.?)?)\s*[:.-]?\s*([A-Z0-9][A-Z0-9/-]{1,19})/gi;
+  /(?<![A-Za-z])(?:batch\s*(?:no\.?|number|#)?|b\s*\.?\s*no\.?|lot\s*(?:no\.?)?)\s*[:.-]?\s*([A-Z0-9][A-Z0-9/. \t-]{1,30})/gi;
+/** Where the next field starts on the same line as a batch: " Exp", " MRP", "MR.P", " 08/2027". */
+const AFTER_BATCH =
+  /[ \t]+(?:exp|mf[gd]|mrp|m\.?\s*r\.?\s*p|rs\b|price|date|dt\b|pkd|use|best|lic|for|per|incl|mfg)|m\.r\.?p|mr\.p|(?:exp|mf[gd])\.|[ \t]+\d{1,2}[/.-]\d{2,4}(?!\d)/i;
+
+/** "6T 00126" -> "6T00126"; "BONA301 MR.PRs.305.00" -> "BONA301". Null when it is not a batch. */
+function batchValue(raw: string): string | null {
+  const at = raw.search(AFTER_BATCH);
+  const v = (at >= 0 ? raw.slice(0, at) : raw).replace(/[ \t]+/g, '').replace(/[./-]+$/, '');
+  return v.length >= 2 && v.length <= 20 && batchLike(v) ? v.toUpperCase() : null;
+}
 const EXP_RE = new RegExp(
   String.raw`(?<![A-Za-z])(?:exp(?:iry)?\.?(?:\s*(?:date|dt\.?))?|use\s*before|best\s*before)\s*[:.\-]?\s*${DATE}`,
   'i',
 );
+// "MFG.DT.APR.2025" on foil strips: "DT" is short for date
 const MFG_RE = new RegExp(
-  String.raw`(?<![A-Za-z])(?:mf[gds](?:\.?\s*date)?|manufactured(?:\s*on)?|pkd|packed(?:\s*on)?)\.?\s*[:.\-]?\s*${DATE}`,
+  String.raw`(?<![A-Za-z])(?:mf[gds](?:\.?\s*(?:date|dt\.?))?|manufactured(?:\s*on)?|pkd|packed(?:\s*on)?)\.?\s*[:.\-]?\s*${DATE}`,
   'i',
 );
 // the amount must not be the start of a date ("MRP" printed above "10/2027")
@@ -289,9 +302,10 @@ export function parseLabelText(text: string): LabelScan | null {
   const out = empty('text');
   let found = false;
   for (const b of text.matchAll(BATCH_RE)) {
-    // "Batch Exp 08/27" must not read "Exp" as a batch
-    if (batchLike(b[1]!)) {
-      out.batch = b[1]!.toUpperCase();
+    // "Batch Exp 08/27" must not read "Exp" as a batch; only the first line after the label counts
+    const v = batchValue(b[1]!.split('\n')[0]!);
+    if (v) {
+      out.batch = v;
       found = true;
       break;
     }
@@ -379,9 +393,16 @@ export function parseLabelPhoto(blocks: string[]): LabelScan | null {
   }
 
   if (!out.mrp && /m\s*\.?\s*r\s*\.?\s*p|retail\s*price/i.test(text)) {
+    const lines = clean.flatMap((b) => b.split('\n').map((l) => l.trim()));
     const amount =
       /(?:rs\.?|₹)\s*(\d{1,6}\.\d{2})(?!\d)/i.exec(text)?.[1] ??
-      clean.find((b) => /^\d{1,6}\.\d{2}$/.test(b));
+      // the reader often turns "₹" into another sign: take the amount on the MRP line itself
+      lines
+        .filter((l) => /m\s*\.?\s*r\s*\.?\s*p/i.test(l))
+        .map((l) => /(?<![\d/.])(\d{1,6}\.\d{2})(?!\d)/.exec(l)?.[1])
+        .find(Boolean) ??
+      // values printed in their own box, apart from the labels
+      lines.find((l) => /^\d{1,6}\.\d{2}$/.test(l));
     if (amount && new Decimal(amount).gt(0)) out.mrp = new Decimal(amount).toFixed(2);
   }
 
@@ -456,9 +477,80 @@ export function scanProblem(l: LabelScan): string | null {
     : 'Nothing could be read from that code. Type the details from the pack.';
 }
 
+/** Fields the server read from a label photo (each may be missing). */
+export interface LabelFields {
+  batch?: string | null;
+  /** "MM/YYYY" */
+  expiry?: string | null;
+  /** "MM/YYYY" */
+  made?: string | null;
+  /** decimal string */
+  mrp?: string | null;
+  packSize?: string | null;
+}
+
+/** True when the phone's own reading is missing something worth asking the server for. */
+export function needsServerRead(l: LabelScan | null): boolean {
+  return !l || !l.batch || !l.expiry || !l.mrp;
+}
+
+/**
+ * Combines the phone's reading with the server's. The server looked at the photo itself rather than
+ * at loose text, so its value wins where both read a field; the phone's value fills what it missed.
+ * Anything malformed from the server is ignored. Null when neither read anything.
+ */
+export function mergeLabelReads(
+  phone: LabelScan | null,
+  server: LabelFields | null,
+): LabelScan | null {
+  const out: LabelScan = { ...(phone ?? empty('photo')), source: 'photo' };
+  if (server) {
+    const batch = server.batch?.replace(/\s+/g, '').toUpperCase();
+    if (batch && /^[A-Z0-9][A-Z0-9/-]{1,19}$/.test(batch)) out.batch = batch;
+    const exp = server.expiry ? parseMonthYear(server.expiry) : null;
+    if (exp) {
+      out.expiry = fmtMonth(exp);
+      out.expiryIso = fmtIso(exp);
+    }
+    const made = server.made ? parseMonthYear(server.made) : null;
+    if (made) out.made = fmtMonth(made);
+    if (server.mrp && /^\d{1,6}(\.\d{1,2})?$/.test(server.mrp) && new Decimal(server.mrp).gt(0)) {
+      out.mrp = new Decimal(server.mrp).toFixed(2);
+    }
+    if (server.packSize && /^[1-9]\d{0,2}$/.test(server.packSize)) out.packSize = server.packSize;
+  }
+  return hasPackDetails(out) ? out : null;
+}
+
 /** True when the code carried anything beyond the product number. */
 export function hasPackDetails(l: LabelScan): boolean {
   return !!(l.batch || l.expiry || l.made || l.mrp);
+}
+
+/**
+ * What the scanner should do with a code when the screen needs batch and expiry:
+ * done = the code has both; label = keep the product number and read the printed text too;
+ * ignore = a web link or junk with nothing to keep, so carry on scanning.
+ * Most Indian packs print batch and expiry as text only, away from the barcode.
+ */
+export function afterCodeScan(code: LabelScan): 'done' | 'label' | 'ignore' {
+  if (code.batch && code.expiry) return 'done';
+  return code.barcode || hasPackDetails(code) ? 'label' : 'ignore';
+}
+
+/** The product number from the code plus the printed details. The code wins: it has no misreads. */
+export function combineCodeAndLabel(code: LabelScan, label: LabelScan): LabelScan {
+  return {
+    barcode: code.barcode,
+    barcodes: code.barcodes,
+    batch: code.batch ?? label.batch,
+    expiry: code.expiry ?? label.expiry,
+    expiryIso: code.expiry ? code.expiryIso : label.expiryIso,
+    made: code.made ?? label.made,
+    mrp: code.mrp ?? label.mrp,
+    packSize: code.packSize ?? label.packSize,
+    source: 'photo',
+  };
 }
 
 /** The line shown under the form after a scan, or null when there was nothing to fill. */

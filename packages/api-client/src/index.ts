@@ -34,7 +34,9 @@ export function createApiClient(opts: ApiClientOptions) {
     body?: unknown,
     idempotencyKey?: string,
   ): Promise<T> {
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    // a FormData body (a photo upload) gets its multipart content type, with boundary, from fetch
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+    const headers: Record<string, string> = isForm ? {} : { 'content-type': 'application/json' };
     const token = await opts.getAccessToken();
     if (token) headers['authorization'] = `Bearer ${token}`;
     const branch = opts.getBranchId?.();
@@ -49,7 +51,7 @@ export function createApiClient(opts: ApiClientOptions) {
       res = await fetch(`${opts.baseUrl}${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
         signal: controller?.signal,
       });
     } finally {
@@ -74,6 +76,8 @@ export function createApiClient(opts: ApiClientOptions) {
     get: <T>(path: string) => request<T>('GET', path),
     post: <T>(path: string, body?: unknown, idempotencyKey?: string) =>
       request<T>('POST', path, body, idempotencyKey),
+    /** POST a multipart form (file uploads). */
+    postForm: <T>(path: string, form: FormData) => request<T>('POST', path, form),
     put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
     patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
     delete: <T>(path: string) => request<T>('DELETE', path),

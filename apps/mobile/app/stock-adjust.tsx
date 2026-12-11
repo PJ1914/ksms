@@ -427,6 +427,7 @@ export default function StockAdjustScreen() {
         hint="Point the camera at the QR code or barcode on the pack."
         onScanned={(code) => fillFromScan(parseLabelCode(code))}
         onLabelRead={fillFromScan}
+        needsPackDetails={tracked}
         onClose={() => setScanning(false)}
       />
     </Screen>

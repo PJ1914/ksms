@@ -665,6 +665,7 @@ export default function NewMedicineScreen() {
         hint="Point the camera at the barcode or QR code on the strip or box."
         onScanned={(code) => fillFromScan(parseLabelCode(code))}
         onLabelRead={fillFromScan}
+        needsPackDetails={canStock}
         onClose={() => setScanning(false)}
       />
     </>

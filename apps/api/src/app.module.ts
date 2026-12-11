@@ -15,6 +15,8 @@ import { DatabaseModule } from './database/database.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
+import { LABEL_READ_THROTTLED } from './modules/label-reader/label-reader.controller';
+import { LabelReaderModule } from './modules/label-reader/label-reader.module';
 import { MedicineCatalogueModule } from './modules/medicine-catalogue/medicine-catalogue.module';
 import { AgriModule } from './modules/agri/agri.module';
 import { PharmacyModule } from './modules/pharmacy/pharmacy.module';
@@ -102,6 +104,13 @@ function platformLoginEmail(req: { body?: unknown }): string | null {
           limit: env.RECONCILE_THROTTLE_LIMIT,
           skipIf: (ctx) => !Reflect.getMetadata(RECONCILE_THROTTLED, ctx.getHandler()),
         },
+        {
+          // Label photos read on the server cost money per call: at most LABEL_READ_THROTTLE_LIMIT a minute.
+          name: 'label-read',
+          ttl: 60_000,
+          limit: env.LABEL_READ_THROTTLE_LIMIT,
+          skipIf: (ctx) => !Reflect.getMetadata(LABEL_READ_THROTTLED, ctx.getHandler()),
+        },
       ],
     }),
     DatabaseModule,
@@ -124,6 +133,7 @@ function platformLoginEmail(req: { body?: unknown }): string | null {
     PharmacyModule,
     AgriModule,
     MedicineCatalogueModule,
+    LabelReaderModule,
     ReportingModule,
     SyncModule,
     NotificationsModule,
